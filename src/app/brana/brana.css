@@ -412,6 +412,7 @@
   /* Jen CO u ruční položky Pouze Dnes. Tučnost a ostatní text zůstávají. */
   .brana-seznam-akci li.brana-akce--pouze-dnes .brana-akce-typ {
     color: inherit;
+    font-weight: 500;
   }
 
   .brana-akce-cas {
