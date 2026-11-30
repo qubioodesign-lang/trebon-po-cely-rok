@@ -300,6 +300,7 @@ function doVerejneAkce(udalost: BranaKonkretniUdalost): BranaReferencniAkce {
           verejneRozliseni: udalost.verejneRozliseni ?? null,
         }
       : {}),
+    ...(udalost.pouzeDnes === true ? { pouzeDnes: true as const } : {}),
   };
 }
 

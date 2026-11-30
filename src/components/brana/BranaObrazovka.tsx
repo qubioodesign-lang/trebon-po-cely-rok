@@ -234,6 +234,9 @@ export function BranaObrazovka({
               return (
                 <li
                   key={`${blok}-${akce.mistoNeboTyp}-${akce.nazev}-${akce.cas}-${indexVBloku}`}
+                  className={
+                    akce.pouzeDnes === true ? "brana-akce--pouze-dnes" : undefined
+                  }
                 >
                   <div className="brana-akce-obsah">
                     <div className="brana-akce-radek">

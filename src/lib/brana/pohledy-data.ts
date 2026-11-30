@@ -19,6 +19,11 @@ export type BranaReferencniAkce = {
    */
   verejneCo?: string | null;
   verejneRozliseni?: string | null;
+  /**
+   * Jen ruční položka s uloženým „Pouze Dnes“.
+   * Chybí u běžné položky. Mění jen barvu CO ve veřejném seznamu.
+   */
+  pouzeDnes?: true;
 };
 
 /**

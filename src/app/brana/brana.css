@@ -409,6 +409,11 @@
     font-weight: 700;
   }
 
+  /* Jen CO u ruční položky Pouze Dnes. Tučnost a ostatní text zůstávají. */
+  .brana-seznam-akci li.brana-akce--pouze-dnes .brana-akce-typ {
+    color: inherit;
+  }
+
   .brana-akce-cas {
     @apply shrink-0 justify-self-end whitespace-nowrap text-[calc(0.9375rem*0.875)] text-white/75;
   }
