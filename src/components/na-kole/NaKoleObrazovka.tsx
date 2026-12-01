@@ -1,0 +1,188 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { BranaIkonaObalka, BranaIkonaSdileni } from "@/components/brana/BranaIkony";
+import { BranaAtmosferaVez } from "@/components/brana/BranaAtmosferaVez";
+import {
+  dalsiZmenaDenniDobyVPraze,
+  jeNocniRezimVPraze,
+} from "@/lib/brana/cas";
+import {
+  naKoleHref,
+  NA_KOLE_POHLEDY,
+  type NaKolePohled,
+  type NaKoleVypisMista,
+  type NaKoleVzhled,
+} from "@/lib/na-kole/pohledy";
+import { NA_KOLE_UKAZKOVA_AKTUALIZACE, NA_KOLE_UVOD } from "@/lib/na-kole/ukazkova-data";
+import {
+  NaKoleIkonaJidlo,
+  NaKoleIkonaKava,
+  NaKoleIkonaKolo,
+  NaKoleIkonaPivo,
+  NaKoleIkonaSipka,
+  NaKoleIkonaSpendlík,
+} from "./NaKoleIkony";
+import { NaKolePozadi } from "./NaKolePozadi";
+import { NaKoleSwipe, pripravitNaKoleListovani } from "./NaKoleSwipe";
+
+type NaKoleObrazovkaProps = {
+  pohled: NaKolePohled;
+  vynucenyVzhled: NaKoleVzhled | null;
+  vychoziNoc: boolean;
+  datum: string;
+  vetaDnes: string | null;
+  vyber: NaKoleVypisMista[];
+  ostatni: NaKoleVypisMista[];
+};
+
+function RadekMista({ misto }: { misto: NaKoleVypisMista }) {
+  return (
+    <li className="na-kole-misto">
+      <div className="na-kole-misto-nazev-radek">
+        <p className="na-kole-misto-nazev">
+          <span className="na-kole-misto-jmeno">{misto.nazev}</span>
+          {misto.lokalita ? (
+            <span className="na-kole-misto-lokalita"> · {misto.lokalita}</span>
+          ) : null}
+        </p>
+        <span className="na-kole-spendlik">
+          <NaKoleIkonaSpendlík className="na-kole-spendlik-ikona" />
+        </span>
+      </div>
+      <p className="na-kole-misto-provoz">
+        {misto.radky.map((radek) => (
+          <span key={radek} className="na-kole-misto-provoz-radek">
+            {radek}
+          </span>
+        ))}
+      </p>
+    </li>
+  );
+}
+
+export function NaKoleObrazovka({
+  pohled,
+  vynucenyVzhled,
+  vychoziNoc,
+  datum,
+  vetaDnes,
+  vyber,
+  ostatni,
+}: NaKoleObrazovkaProps) {
+  const [nocRezim, setNocRezim] = useState(vychoziNoc);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (vynucenyVzhled) {
+      setNocRezim(vynucenyVzhled === "noc");
+      return;
+    }
+
+    setNocRezim(jeNocniRezimVPraze());
+
+    const naplanuj = () => {
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+      }
+      const dalsi = dalsiZmenaDenniDobyVPraze();
+      const prodleva = Math.max(dalsi.getTime() - Date.now(), 0) + 50;
+      timeoutRef.current = setTimeout(() => {
+        setNocRezim(jeNocniRezimVPraze());
+        naplanuj();
+      }, prodleva);
+    };
+
+    naplanuj();
+
+    return () => {
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+      }
+    };
+  }, [vynucenyVzhled]);
+
+  return (
+    <div className="na-kole-root" data-na-kole-vzhled={nocRezim ? "noc" : "den"}>
+      <NaKolePozadi nocRezim={nocRezim} />
+      <div className="na-kole-obrazovka">
+        <div className="na-kole-horni-celek">
+          <header className="na-kole-horni-lista">
+            <div className="na-kole-ikona-misto">
+              <BranaIkonaObalka />
+            </div>
+            <p className="na-kole-nadpis">
+              <span className="na-kole-znacka">BRÁNA</span>
+              <span className="na-kole-podtitul"> do Třeboně</span>
+            </p>
+            <div className="na-kole-ikona-misto">
+              <BranaIkonaSdileni />
+            </div>
+          </header>
+
+          <div className="na-kole-prepinac">
+            <div className="na-kole-prepinac-strana">
+              <span className="na-kole-prepinac-stred">
+                <NaKoleIkonaSipka className="na-kole-sipka" />
+                <BranaAtmosferaVez className="na-kole-radnice" />
+                <span>Ve městě</span>
+              </span>
+            </div>
+            <p className="na-kole-aktualizace">{NA_KOLE_UKAZKOVA_AKTUALIZACE}</p>
+            <div className="na-kole-prepinac-strana na-kole-prepinac-strana--aktivni">
+              <span className="na-kole-prepinac-stred">
+                <NaKoleIkonaKolo className="na-kole-kolo" />
+                <span>Na kole</span>
+              </span>
+            </div>
+          </div>
+
+          <p className="na-kole-datum">{datum}</p>
+
+          <nav className="na-kole-navigace" aria-label="Období">
+            {NA_KOLE_POHLEDY.map((polozka) => (
+              <Link
+                key={polozka.id}
+                href={naKoleHref(polozka.cesta, vynucenyVzhled)}
+                prefetch
+                className={
+                  polozka.id === pohled
+                    ? "na-kole-nav-polozka na-kole-nav-polozka--vybrana"
+                    : "na-kole-nav-polozka"
+                }
+                onClick={() => pripravitNaKoleListovani(pohled, polozka.id)}
+              >
+                {polozka.label}
+              </Link>
+            ))}
+          </nav>
+          <hr className="na-kole-oddelovac" aria-hidden />
+        </div>
+
+        <NaKoleSwipe aktivniPohled={pohled} vzhled={vynucenyVzhled}>
+          <p className="na-kole-uvod">
+            {NA_KOLE_UVOD}
+            <span className="na-kole-uvod-znacky" aria-hidden>
+              <NaKoleIkonaKava className="na-kole-uvod-ikona" />
+              <NaKoleIkonaPivo className="na-kole-uvod-ikona" />
+              <NaKoleIkonaJidlo className="na-kole-uvod-ikona" />
+            </span>
+          </p>
+          {vetaDnes ? <p className="na-kole-dnes-veta">{vetaDnes}</p> : null}
+          <ul className="na-kole-seznam">
+            {vyber.map((misto) => (
+              <RadekMista key={misto.id} misto={misto} />
+            ))}
+          </ul>
+          {ostatni.length > 0 ? <p className="na-kole-predel">Dále A–Z</p> : null}
+          <ul className="na-kole-seznam">
+            {ostatni.map((misto) => (
+              <RadekMista key={misto.id} misto={misto} />
+            ))}
+          </ul>
+        </NaKoleSwipe>
+      </div>
+    </div>
+  );
+}
