@@ -9,7 +9,7 @@
   /* Měď kulturní BRÁNY (--brand-accent). Den i noc mají stejný odstín. */
   --na-kole-med: #cf9168;
   --na-kole-znacna: var(--na-kole-med);
-  /* Šedozelený denní závoj. Jednolitá část končí jako u noci, dole zůstává fotografie. */
+  /* Šedozelený denní závoj. Jednolitá část končí na 80 %, dole jen nálada fotografie. */
   --na-kole-zavoj-barva: 36 52 42;
   --na-kole-zavoj-kryti: 0.74;
   /* Noční závoj. Schválený, neměnit spolu s denní hranicí. */
@@ -80,8 +80,10 @@
   background: linear-gradient(
     180deg,
     rgb(var(--na-kole-zavoj-barva) / var(--na-kole-zavoj-kryti)) 0%,
-    rgb(var(--na-kole-zavoj-barva) / var(--na-kole-zavoj-kryti)) 70%,
-    rgb(var(--na-kole-zavoj-barva) / calc(var(--na-kole-zavoj-kryti) * 0.58)) 86%,
+    rgb(var(--na-kole-zavoj-barva) / var(--na-kole-zavoj-kryti)) 80%,
+    rgb(var(--na-kole-zavoj-barva) / calc(var(--na-kole-zavoj-kryti) * 0.9)) 86%,
+    rgb(var(--na-kole-zavoj-barva) / calc(var(--na-kole-zavoj-kryti) * 0.68)) 91%,
+    rgb(var(--na-kole-zavoj-barva) / calc(var(--na-kole-zavoj-kryti) * 0.42)) 96%,
     rgb(var(--na-kole-zavoj-barva) / calc(var(--na-kole-zavoj-kryti) * 0.26)) 100%
   );
 }
