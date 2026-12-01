@@ -48,6 +48,7 @@ export function NaKolePozadi({ nocRezim }: NaKolePozadiProps) {
         style={{ ["--na-kole-pozadi-url" as string]: `url("${NOC}")` }}
       >
         <div className="na-kole-pozadi-obraz" />
+        <div className="na-kole-pozadi-zavoj na-kole-pozadi-zavoj--noc" />
       </div>
     </div>
   );

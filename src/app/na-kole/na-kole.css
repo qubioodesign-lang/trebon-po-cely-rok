@@ -9,49 +9,26 @@
   /* Měď kulturní BRÁNY (--brand-accent). Den i noc mají stejný odstín. */
   --na-kole-med: #cf9168;
   --na-kole-znacna: var(--na-kole-med);
-  /* Jediná síla oddělení zeleně od pozadí. Den i noc. */
-  --na-kole-zelena-oddeleni: 0 0 1px rgb(0 0 0 / 0.5);
+  /* Šedozelený denní závoj. Jednolitá část končí níže, dole zůstává fotografie. */
   --na-kole-zavoj-barva: 36 52 42;
   --na-kole-zavoj-kryti: 0.74;
+  /* Noční závoj. Jednolitá část sahá níž než denní. */
+  --na-kole-zavoj-noc-barva: 16 22 20;
+  --na-kole-zavoj-noc-kryti: 1;
 
   position: relative;
   min-height: 100dvh;
   color: #fff;
-  font-family: var(--font-inter), Inter, sans-serif;
+  font-family: var(--font-inter), Inter, Manrope, "Plus Jakarta Sans", system-ui, sans-serif;
+  font-feature-settings: "kern" 1, "liga" 1;
+  line-height: 1.375;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-/*
- * Oddělení zeleně od pozadí, jen ve veřejné části Na kole.
- * Text nese stín. Tahový symbol ho text-shadow nevykreslí, proto stejnou
- * hodnotu dostane jako drop-shadow. Nový zelený prvek: třída na-kole-zelene.
- */
+/* Charakteristická měď. Řez určuje role, stejně jako v brana.css. */
 .na-kole-zelene {
   color: var(--na-kole-znacna);
-}
-
-.na-kole-root :is(
-  .na-kole-zelene,
-  .na-kole-prepinac-strana--aktivni,
-  .na-kole-nav-polozka--vybrana,
-  .na-kole-dnes-veta,
-  .na-kole-misto-nazev
-) {
-  text-shadow: var(--na-kole-zelena-oddeleni);
-}
-
-.na-kole-root :is(
-  .na-kole-zelene,
-  .na-kole-prepinac-strana--aktivni,
-  .na-kole-nav-polozka--vybrana,
-  .na-kole-dnes-veta,
-  .na-kole-misto-nazev,
-  .na-kole-misto-lokalita
-) {
-  font-weight: 600;
-}
-
-.na-kole-root :is(.na-kole-zelene, .na-kole-prepinac-strana--aktivni) svg {
-  filter: drop-shadow(var(--na-kole-zelena-oddeleni));
 }
 
 .na-kole-root[data-na-kole-vzhled="den"] {
@@ -103,9 +80,19 @@
   background: linear-gradient(
     180deg,
     rgb(var(--na-kole-zavoj-barva) / var(--na-kole-zavoj-kryti)) 0%,
-    rgb(var(--na-kole-zavoj-barva) / var(--na-kole-zavoj-kryti)) 48%,
-    rgb(var(--na-kole-zavoj-barva) / calc(var(--na-kole-zavoj-kryti) * 0.58)) 74%,
+    rgb(var(--na-kole-zavoj-barva) / var(--na-kole-zavoj-kryti)) 58%,
+    rgb(var(--na-kole-zavoj-barva) / calc(var(--na-kole-zavoj-kryti) * 0.58)) 80%,
     rgb(var(--na-kole-zavoj-barva) / calc(var(--na-kole-zavoj-kryti) * 0.26)) 100%
+  );
+}
+
+.na-kole-pozadi-zavoj--noc {
+  background: linear-gradient(
+    180deg,
+    rgb(var(--na-kole-zavoj-noc-barva) / var(--na-kole-zavoj-noc-kryti)) 0%,
+    rgb(var(--na-kole-zavoj-noc-barva) / var(--na-kole-zavoj-noc-kryti)) 70%,
+    rgb(var(--na-kole-zavoj-noc-barva) / calc(var(--na-kole-zavoj-noc-kryti) * 0.42)) 86%,
+    rgb(var(--na-kole-zavoj-noc-barva) / calc(var(--na-kole-zavoj-noc-kryti) * 0.14)) 100%
   );
 }
 
@@ -191,6 +178,7 @@
 
 .na-kole-prepinac-strana--aktivni {
   color: var(--na-kole-znacna);
+  font-weight: 500;
 }
 
 .na-kole-prepinac-stred {
@@ -262,6 +250,7 @@
 
 .na-kole-nav-polozka--vybrana {
   color: var(--na-kole-znacna);
+  font-weight: 500;
 }
 
 .na-kole-oddelovac {
@@ -302,6 +291,7 @@
   margin: 0.7rem 0 0;
   color: var(--na-kole-znacna);
   font-size: 0.9375rem;
+  font-weight: 600;
   line-height: 1.375;
 }
 
@@ -331,6 +321,7 @@
   min-width: 0;
   color: var(--na-kole-znacna);
   font-size: 0.9375rem;
+  font-weight: 500;
   line-height: 1.375;
 }
 
