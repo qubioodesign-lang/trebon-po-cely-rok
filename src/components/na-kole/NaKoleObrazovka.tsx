@@ -12,6 +12,7 @@ import {
   naKoleHref,
   NA_KOLE_POHLEDY,
   type NaKolePohled,
+  type NaKoleVetaDnes,
   type NaKoleVypisMista,
   type NaKoleVzhled,
 } from "@/lib/na-kole/pohledy";
@@ -37,7 +38,7 @@ type NaKoleObrazovkaProps = {
   vychoziNoc: boolean;
   datum: string;
   orientace: string;
-  vetaDnes: string | null;
+  vetaDnes: NaKoleVetaDnes | null;
   vyber: NaKoleVypisMista[];
   ostatni: NaKoleVypisMista[];
 };
@@ -203,7 +204,14 @@ export function NaKoleObrazovka({
               </span>
             </span>
           </p>
-          {vetaDnes ? <p className="na-kole-dnes-veta">{vetaDnes}</p> : null}
+          {vetaDnes ? (
+            <p className="na-kole-dnes-veta">
+              {vetaDnes.pred}
+              <span className="na-kole-dnes-pocet">{vetaDnes.pocet}</span>
+              <NaKoleIkonaKolo className="na-kole-dnes-kolo" />
+              {vetaDnes.po}
+            </p>
+          ) : null}
           <ul className="na-kole-seznam">
             {vyber.map((misto) => (
               <RadekMista key={misto.id} misto={misto} />

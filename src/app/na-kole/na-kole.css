@@ -416,15 +416,27 @@
 }
 
 .na-kole-dnes-veta {
-  margin: 0.7rem 0 0;
+  margin: 12px 0 0;
   color: var(--na-kole-znacna);
   font-size: 0.9375rem;
   font-weight: 600;
   line-height: 1.375;
 }
 
+.na-kole-dnes-pocet {
+  color: #fff;
+}
+
+.na-kole-dnes-kolo {
+  width: auto;
+  height: 0.72em;
+  margin: 0 0.28em 0 0.16em;
+  color: #fff;
+  vertical-align: -0.05em;
+}
+
 .na-kole-seznam {
-  margin: 0.85rem 0 0;
+  margin: 12px 0 0;
   padding: 0;
   list-style: none;
 }
@@ -434,12 +446,12 @@
 }
 
 .na-kole-misto + .na-kole-misto {
-  margin-top: 1.15rem;
+  margin-top: 12px;
 }
 
 .na-kole-misto-nazev-radek {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 1.15rem;
+  grid-template-columns: minmax(0, 1fr) auto;
   column-gap: 0.75rem;
   align-items: start;
 }
@@ -454,19 +466,30 @@
 }
 
 .na-kole-spendlik {
+  position: relative;
   display: flex;
   justify-content: flex-end;
+  align-items: flex-start;
   padding-top: 0.12rem;
-  color: rgb(255 255 255 / 0.82);
+  color: #fff;
+}
+
+.na-kole-spendlik::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: -0.45rem;
+  width: 2.75rem;
+  height: 2.75rem;
 }
 
 .na-kole-spendlik-ikona {
-  width: 0.95rem;
-  height: 0.95rem;
+  width: calc(0.95rem * 1.25);
+  height: calc(0.95rem * 1.25);
 }
 
 .na-kole-misto-provoz {
-  margin: 0.2rem 0 0;
+  margin: 2px 0 0;
   color: #fff;
   font-size: 0.9375rem;
   font-weight: 400;

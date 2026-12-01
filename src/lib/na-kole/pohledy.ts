@@ -207,16 +207,26 @@ export function seraditMista(mista: readonly NaKoleMisto[]): {
   return { vyber, ostatni };
 }
 
-export function textOtevrenychZastavek(pocet: number): string {
+export type NaKoleVetaDnes = {
+  pred: string;
+  pocet: number;
+  po: string;
+};
+
+export function vetaOtevrenychZastavek(pocet: number): NaKoleVetaDnes {
   const slovo =
     pocet === 1 ? "zastávka" : pocet >= 2 && pocet <= 4 ? "zastávky" : "zastávek";
-  return `Dnes otevřeno ${pocet} ${slovo}`;
+  return {
+    pred: "Dnes otevřeno ",
+    pocet,
+    po: ` ${slovo}`,
+  };
 }
 
 export function sestavitNaKolePohled(pohled: NaKolePohled, dnes: BranaDatum): {
   vyber: NaKoleVypisMista[];
   ostatni: NaKoleVypisMista[];
-  vetaDnes: string | null;
+  vetaDnes: NaKoleVetaDnes | null;
 } {
   const mista = NA_KOLE_UKAZKOVA_MISTA;
   const { vyber, ostatni } = seraditMista(mista);
@@ -227,7 +237,7 @@ export function sestavitNaKolePohled(pohled: NaKolePohled, dnes: BranaDatum): {
   return {
     vyber: srovnatVypis(vyber, pohled, dnes),
     ostatni: srovnatVypis(ostatni, pohled, dnes),
-    vetaDnes: pohled === "dnes" ? textOtevrenychZastavek(otevreno) : null,
+    vetaDnes: pohled === "dnes" ? vetaOtevrenychZastavek(otevreno) : null,
   };
 }
 
