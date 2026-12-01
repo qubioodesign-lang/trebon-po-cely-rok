@@ -44,7 +44,7 @@ export function NaKoleIkonaPivo({ className }: { className?: string }) {
   return (
     <svg
       className={className}
-      viewBox="4.4 2.6 16.4 16.4"
+      viewBox="5.2 2.8 15.4 18.2"
       fill="none"
       stroke="currentColor"
       strokeWidth="1.7"
@@ -52,14 +52,10 @@ export function NaKoleIkonaPivo({ className }: { className?: string }) {
       strokeLinejoin="round"
       aria-hidden
     >
-      <path d="M6.5 4.6c.7-1.15 1.55-1.15 2.25 0" />
-      <path d="M8.75 4.6c.7-1.15 1.55-1.15 2.25 0" />
-      <path d="M11 4.6c.7-1.15 1.55-1.15 2.25 0" />
-      <path d="M13.25 4.6c.65-1.15 1.45-1.15 2.1 0" />
-      <path d="M5.5 6.3h11.2" />
-      <path d="M6.5 7.7c.9.4 1.7.4 2.6 0s1.7-.4 2.6 0 1.6.4 2.5 0" />
-      <path d="M6.4 6.3 7.6 17.5h6.6l1.2-11.2" />
-      <path d="M15.2 8.3h.5a2.25 2.25 0 0 1 2.25 2.25v.7a2.25 2.25 0 0 1-2.25 2.25H15.3" />
+      <path d="M7.2 5.4c.75-.7 1.5-.7 2.25 0s1.5.7 2.25 0 1.45-.7 2.2 0" />
+      <path d="M6.4 6.8h10.2" />
+      <path d="M7.2 6.8 8.2 17.2h6.2l1-10.4" />
+      <path d="M15.2 8.6h.6a1.85 1.85 0 0 1 0 3.7h-.6" />
     </svg>
   );
 }
@@ -71,7 +67,7 @@ export function NaKoleIkonaJidlo({ className }: { className?: string }) {
       viewBox="4.2 3.2 15.6 17.2"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.7"
+      strokeWidth="1.6"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden

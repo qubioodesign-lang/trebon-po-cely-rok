@@ -401,14 +401,14 @@
   display: inline-flex;
   align-items: center;
   gap: 0.34rem;
-  margin-left: 0.4rem;
+  margin-left: 0.6rem;
   color: #fff;
   vertical-align: -0.28rem;
 }
 
 .na-kole-uvod-ikona {
   width: auto;
-  height: calc(1.15rem * 1.225);
+  height: 18px;
 }
 
 .na-kole-dnes-veta {
