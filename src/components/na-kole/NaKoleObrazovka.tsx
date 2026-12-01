@@ -126,19 +126,20 @@ export function NaKoleObrazovka({
               <span className="na-kole-prepinac-stred">
                 <NaKoleIkonaSipka className="na-kole-sipka" />
                 <BranaAtmosferaVez className="na-kole-radnice" />
-                <span>Ve městě</span>
+                <span className="na-kole-prepinac-popis">Ve městě</span>
               </span>
             </div>
-            <p className="na-kole-aktualizace">{NA_KOLE_UKAZKOVA_AKTUALIZACE}</p>
+            <div className="na-kole-prepinac-osa">
+              <p className="na-kole-aktualizace">{NA_KOLE_UKAZKOVA_AKTUALIZACE}</p>
+              <p className="na-kole-datum">{datum}</p>
+            </div>
             <div className="na-kole-prepinac-strana na-kole-prepinac-strana--aktivni">
               <span className="na-kole-prepinac-stred">
                 <NaKoleIkonaKolo className="na-kole-kolo" />
-                <span>Na kole</span>
+                <span className="na-kole-prepinac-popis">Na kole</span>
               </span>
             </div>
           </div>
-
-          <p className="na-kole-datum">{datum}</p>
 
           <nav className="na-kole-navigace" aria-label="Období">
             {NA_KOLE_POHLEDY.map((polozka) => (
