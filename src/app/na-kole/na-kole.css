@@ -416,6 +416,10 @@
 }
 
 .na-kole-dnes-veta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  max-width: 100%;
   margin: 12px 0 0;
   color: var(--na-kole-znacna);
   font-size: 0.9375rem;
@@ -423,16 +427,25 @@
   line-height: 1.375;
 }
 
+/* Honor 70 má 360 CSS px. Od této šířky věta zůstane na jednom řádku. */
+@media (min-width: 360px) {
+  .na-kole-dnes-veta {
+    flex-wrap: nowrap;
+  }
+}
+
 .na-kole-dnes-pocet {
   color: #fff;
 }
 
 .na-kole-dnes-kolo {
+  display: inline-block;
+  flex: 0 0 auto;
   width: auto;
   height: 0.72em;
   margin: 0 0.28em 0 0.16em;
   color: #fff;
-  vertical-align: -0.05em;
+  vertical-align: middle;
 }
 
 .na-kole-seznam {
