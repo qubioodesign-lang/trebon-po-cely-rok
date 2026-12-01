@@ -18,6 +18,7 @@ import {
 } from "@/lib/na-kole/pohledy";
 import {
   NA_KOLE_UKAZKOVA_AKTUALIZACE,
+  NA_KOLE_UKAZKOVE_PROLNUTI,
   NA_KOLE_UKAZKOVY_VZTAH,
   NA_KOLE_UVOD_DODATEK,
   NA_KOLE_UVOD_RADEK,
@@ -217,7 +218,37 @@ export function NaKoleObrazovka({
               <RadekMista key={misto.id} misto={misto} />
             ))}
           </ul>
-          {ostatni.length > 0 ? <p className="na-kole-predel">Dále A–Z</p> : null}
+          {ostatni.length > 0 ? (
+            <>
+              <div className="na-kole-propojeni">
+                <svg
+                  className="na-kole-propojeni-znacka"
+                  viewBox="0 0 24 24"
+                  aria-hidden
+                >
+                  <circle
+                    cx="12"
+                    cy="12"
+                    r="10.35"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.4"
+                  />
+                  <path
+                    d="M7.6 12h7.3M12.2 8.6 16.1 12l-3.9 3.4"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.4"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                <p className="na-kole-propojeni-text">Nakouknout do Třeboně</p>
+                <p className="na-kole-propojeni-popis">{NA_KOLE_UKAZKOVE_PROLNUTI}</p>
+              </div>
+              <p className="na-kole-predel">Dále A–Z</p>
+            </>
+          ) : null}
           <ul className="na-kole-seznam">
             {ostatni.map((misto) => (
               <RadekMista key={misto.id} misto={misto} />

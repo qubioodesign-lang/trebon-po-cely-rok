@@ -61,6 +61,9 @@ export const NA_KOLE_UKAZKOVY_VZTAH = "1\u00a0458";
 export const NA_KOLE_UVOD_RADEK = "Zastávky na kole v Třeboňské pánvi";
 export const NA_KOLE_UVOD_DODATEK = "i kousek dál";
 
+/** Ukázkový text prolnutí. Není napojený na galerii ani na navigaci. */
+export const NA_KOLE_UKAZKOVE_PROLNUTI = "Náměstí se obléklo do bílé";
+
 export const NA_KOLE_UKAZKOVA_MISTA: readonly NaKoleMisto[] = [
   {
     id: "zlata-stoka",
