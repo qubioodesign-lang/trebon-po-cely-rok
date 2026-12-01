@@ -18,7 +18,8 @@ import {
 import {
   NA_KOLE_UKAZKOVA_AKTUALIZACE,
   NA_KOLE_UKAZKOVY_VZTAH,
-  NA_KOLE_UVOD,
+  NA_KOLE_UVOD_DODATEK,
+  NA_KOLE_UVOD_RADEK,
 } from "@/lib/na-kole/ukazkova-data";
 import {
   NaKoleIkonaJidlo,
@@ -192,11 +193,14 @@ export function NaKoleObrazovka({
 
         <NaKoleSwipe aktivniPohled={pohled} vzhled={vynucenyVzhled}>
           <p className="na-kole-uvod">
-            {NA_KOLE_UVOD}
-            <span className="na-kole-uvod-znacky" aria-hidden>
-              <NaKoleIkonaKava className="na-kole-uvod-ikona" />
-              <NaKoleIkonaPivo className="na-kole-uvod-ikona" />
-              <NaKoleIkonaJidlo className="na-kole-uvod-ikona" />
+            <span className="na-kole-uvod-radek">{NA_KOLE_UVOD_RADEK}</span>
+            <span className="na-kole-uvod-radek">
+              {NA_KOLE_UVOD_DODATEK}
+              <span className="na-kole-uvod-znacky" aria-hidden>
+                <NaKoleIkonaKava className="na-kole-uvod-ikona" />
+                <NaKoleIkonaPivo className="na-kole-uvod-ikona" />
+                <NaKoleIkonaJidlo className="na-kole-uvod-ikona" />
+              </span>
             </span>
           </p>
           {vetaDnes ? <p className="na-kole-dnes-veta">{vetaDnes}</p> : null}

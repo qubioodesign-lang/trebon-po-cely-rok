@@ -24,7 +24,7 @@ export function NaKoleIkonaKava({ className }: { className?: string }) {
   return (
     <svg
       className={className}
-      viewBox="0 0 24 24"
+      viewBox="3 1.2 17.8 18.2"
       fill="none"
       stroke="currentColor"
       strokeWidth="1.7"
@@ -32,10 +32,10 @@ export function NaKoleIkonaKava({ className }: { className?: string }) {
       strokeLinejoin="round"
       aria-hidden
     >
-      <path d="M4.5 9h12v6.5A3.5 3.5 0 0 1 13 19H8a3.5 3.5 0 0 1-3.5-3.5V9Z" />
-      <path d="M16.5 10.5h1.2a2.3 2.3 0 0 1 0 4.6h-1.2" />
-      <path d="M8 5.5c.5.8.5 1.3 0 2.1" />
-      <path d="M11.5 5.5c.5.8.5 1.3 0 2.1" />
+      <path d="M7.4 1.8c.55.85.55 1.35 0 2.2" />
+      <path d="M11.2 1.8c.55.85.55 1.35 0 2.2" />
+      <path d="M3.6 6.6h12.6v6.8a3.4 3.4 0 0 1-3.4 3.4H7a3.4 3.4 0 0 1-3.4-3.4V6.6Z" />
+      <path d="M16.2 8.2h1.3a2.5 2.5 0 0 1 0 5h-1.3" />
     </svg>
   );
 }
@@ -44,7 +44,7 @@ export function NaKoleIkonaPivo({ className }: { className?: string }) {
   return (
     <svg
       className={className}
-      viewBox="0 0 24 24"
+      viewBox="4.4 2.6 16.4 16.4"
       fill="none"
       stroke="currentColor"
       strokeWidth="1.7"
@@ -52,9 +52,14 @@ export function NaKoleIkonaPivo({ className }: { className?: string }) {
       strokeLinejoin="round"
       aria-hidden
     >
-      <path d="M6 7.5h9.5V16a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V7.5Z" />
-      <path d="M15.5 9.5H17a2 2 0 0 1 0 4h-1.5" />
-      <path d="M8.2 7.6c.7-1.4 1.4-1.4 2.1 0 .7-1.4 1.4-1.4 2.1 0" />
+      <path d="M6.5 4.6c.7-1.15 1.55-1.15 2.25 0" />
+      <path d="M8.75 4.6c.7-1.15 1.55-1.15 2.25 0" />
+      <path d="M11 4.6c.7-1.15 1.55-1.15 2.25 0" />
+      <path d="M13.25 4.6c.65-1.15 1.45-1.15 2.1 0" />
+      <path d="M5.5 6.3h11.2" />
+      <path d="M6.5 7.7c.9.4 1.7.4 2.6 0s1.7-.4 2.6 0 1.6.4 2.5 0" />
+      <path d="M6.4 6.3 7.6 17.5h6.6l1.2-11.2" />
+      <path d="M15.2 8.3h.5a2.25 2.25 0 0 1 2.25 2.25v.7a2.25 2.25 0 0 1-2.25 2.25H15.3" />
     </svg>
   );
 }
@@ -63,7 +68,7 @@ export function NaKoleIkonaJidlo({ className }: { className?: string }) {
   return (
     <svg
       className={className}
-      viewBox="0 0 24 24"
+      viewBox="4.2 3.2 15.6 17.2"
       fill="none"
       stroke="currentColor"
       strokeWidth="1.7"
@@ -71,13 +76,13 @@ export function NaKoleIkonaJidlo({ className }: { className?: string }) {
       strokeLinejoin="round"
       aria-hidden
     >
-      <path d="M7 4v7" />
-      <path d="M5 4v7" />
-      <path d="M9 4v7" />
-      <path d="M5 7.5h4" />
-      <path d="M7 11v9" />
-      <path d="M16 4v9c1.8 0 3-1.2 3-3.2S17.8 4 16 4Z" />
-      <path d="M16 13v7" />
+      <path d="M7.4 3.6v6.6" />
+      <path d="M5.2 3.6v6.6" />
+      <path d="M9.6 3.6v6.6" />
+      <path d="M5.2 7.2h4.4" />
+      <path d="M7.4 10.2v9.4" />
+      <path d="M15.4 3.6v8.4c1.9 0 3.2-1.3 3.2-3.4S17.3 3.6 15.4 3.6Z" />
+      <path d="M15.4 12v7.6" />
     </svg>
   );
 }

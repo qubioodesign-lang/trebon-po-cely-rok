@@ -377,28 +377,38 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 0.5rem 1.5rem 2rem;
+  padding: 0.625rem 1.5rem 2rem;
 }
 
 .na-kole-uvod {
-  margin: 0.35rem 0 0;
+  margin: 0;
   font-size: 0.9375rem;
   font-weight: 400;
   line-height: 1.375;
+  text-align: center;
+}
+
+.na-kole-uvod-radek {
+  display: block;
+  max-width: 100%;
+}
+
+.na-kole-uvod-radek:first-child {
+  white-space: nowrap;
 }
 
 .na-kole-uvod-znacky {
   display: inline-flex;
   align-items: center;
-  gap: 0.28rem;
+  gap: 0.34rem;
   margin-left: 0.4rem;
-  color: rgb(255 255 255 / 0.82);
-  vertical-align: -0.18rem;
+  color: #fff;
+  vertical-align: -0.28rem;
 }
 
 .na-kole-uvod-ikona {
-  width: 1.15rem;
-  height: 1.15rem;
+  width: auto;
+  height: calc(1.15rem * 1.225);
 }
 
 .na-kole-dnes-veta {
