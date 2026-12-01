@@ -15,7 +15,8 @@
     "test:brana-denni-doba": "npx tsx scripts/verify-brana-denni-doba.ts",
     "test:rotace-prolnuti": "npx tsx scripts/verify-rotace-prolnuti.ts",
     "test:brana-pozvanka": "npx tsx scripts/verify-brana-pozvanka-prolnuti.ts",
-    "test:prolnuti-vytvoreni": "npx tsx scripts/verify-prolnuti-vytvoreni.ts"
+    "test:prolnuti-vytvoreni": "npx tsx scripts/verify-prolnuti-vytvoreni.ts",
+    "test:na-kole-provoz": "npx tsx scripts/verify-na-kole-provoz.ts"
   },
   "dependencies": {
     "@vercel/blob": "^2.4.0",

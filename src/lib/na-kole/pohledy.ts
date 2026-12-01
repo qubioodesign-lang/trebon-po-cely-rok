@@ -23,7 +23,7 @@ export type NaKoleVypisMista = {
   radky: string[];
 };
 
-const DNY_OD_NEDELE = ["Ne", "Po", "Út", "St", "Čt", "Pá", "So"] as const;
+const ZKRATKY_OD_PONDELI = ["Po", "Út", "St", "Čt", "Pá", "So", "Ne"] as const;
 
 export function parseNaKoleVzhled(
   hodnota: string | string[] | undefined,
@@ -52,7 +52,7 @@ export function indexDneOdPondeli(datum: BranaDatum): number {
 
 export function textProvoznihoUdaje(udaj: NaKoleProvozniUdaj): string {
   if (udaj.stav === "otevreno") {
-    return `${udaj.od}–${udaj.do}`;
+    return udaj.intervaly.map((interval) => `${interval.od}–${interval.do}`).join(", ");
   }
   if (udaj.stav === "od") {
     return `Od ${udaj.od}`;
@@ -64,10 +64,30 @@ export function textProvoznihoUdaje(udaj: NaKoleProvozniUdaj): string {
 }
 
 export function jePotvrzeneOtevreni(udaj: NaKoleProvozniUdaj): boolean {
-  return udaj.stav === "otevreno" || udaj.stav === "od";
+  if (udaj.stav === "od") {
+    return true;
+  }
+  return udaj.stav === "otevreno" && udaj.intervaly.length > 0;
 }
 
-function udajVDen(misto: NaKoleMisto, datum: BranaDatum): NaKoleProvozniUdaj {
+function poradiData(datum: BranaDatum): number {
+  return datum.rok * 10_000 + datum.mesic * 100 + datum.den;
+}
+
+function jeVRozsahu(datum: BranaDatum, od: BranaDatum, konec: BranaDatum): boolean {
+  const poradi = poradiData(datum);
+  return poradi >= poradiData(od) && poradi <= poradiData(konec);
+}
+
+/** Pravidelný týden, pokud datum nepokrývá výjimka. Pozdější výjimka má přednost. */
+export function provozVDen(misto: NaKoleMisto, datum: BranaDatum): NaKoleProvozniUdaj {
+  const vyjimky = misto.vyjimky ?? [];
+  for (let index = vyjimky.length - 1; index >= 0; index -= 1) {
+    const vyjimka = vyjimky[index];
+    if (jeVRozsahu(datum, vyjimka.od, vyjimka.do)) {
+      return vyjimka.udaj;
+    }
+  }
   return misto.tyden[indexDneOdPondeli(datum)];
 }
 
@@ -98,13 +118,6 @@ function skupinyStejnehoProvozu(
   });
 
   return skupiny;
-}
-
-function zkratkaDne(datum: BranaDatum): string {
-  const den = new Date(
-    Date.UTC(datum.rok, datum.mesic - 1, datum.den, 12),
-  ).getUTCDay();
-  return DNY_OD_NEDELE[den];
 }
 
 function formatDatum(datum: BranaDatum): string {
@@ -145,25 +158,46 @@ export function textOrientacnihoObdobi(
   return formatRozsahDat(dny[0], dny[6]);
 }
 
-function radkyPohledu(
+function radkyTydne(misto: NaKoleMisto, dnes: BranaDatum): string[] {
+  const podlePondeli = obdobiTyden(dnes)
+    .map((datum) => ({
+      index: indexDneOdPondeli(datum),
+      udaj: provozVDen(misto, datum),
+    }))
+    .sort((a, b) => a.index - b.index);
+  const skupiny = skupinyStejnehoProvozu(podlePondeli.map((den) => den.udaj));
+
+  if (skupiny.length === 1 && skupiny[0].od === 0 && skupiny[0].doz === 6) {
+    return [`Denně ${skupiny[0].text}`];
+  }
+
+  return skupiny.map((skupina) => {
+    const od = ZKRATKY_OD_PONDELI[skupina.od];
+    const konec = ZKRATKY_OD_PONDELI[skupina.doz];
+    const nazev = skupina.od === skupina.doz ? od : `${od}–${konec}`;
+    return `${nazev} ${skupina.text}`;
+  });
+}
+
+export function radkyProvozu(
   misto: NaKoleMisto,
   pohled: NaKolePohled,
   dnes: BranaDatum,
 ): string[] {
   if (pohled === "dnes") {
-    return [textProvoznihoUdaje(udajVDen(misto, dnes))];
+    return [textProvoznihoUdaje(provozVDen(misto, dnes))];
   }
 
   if (pohled === "zitra") {
-    return [textProvoznihoUdaje(udajVDen(misto, pridatDny(dnes, 1)))];
+    return [textProvoznihoUdaje(provozVDen(misto, pridatDny(dnes, 1)))];
   }
 
   if (pohled === "vikend") {
     const sobota = vikendniSobota(dnes);
     const nedele = pridatDny(sobota, 1);
     const skupiny = skupinyStejnehoProvozu([
-      udajVDen(misto, sobota),
-      udajVDen(misto, nedele),
+      provozVDen(misto, sobota),
+      provozVDen(misto, nedele),
     ]);
     return skupiny.map((skupina) => {
       const dny = skupina.od === skupina.doz ? (skupina.od === 0 ? "So" : "Ne") : "So–Ne";
@@ -171,14 +205,14 @@ function radkyPohledu(
     });
   }
 
-  const dny = obdobiTyden(dnes);
-  const skupiny = skupinyStejnehoProvozu(dny.map((den) => udajVDen(misto, den)));
-  return skupiny.map((skupina) => {
-    const od = zkratkaDne(dny[skupina.od]);
-    const konec = zkratkaDne(dny[skupina.doz]);
-    const nazev = skupina.od === skupina.doz ? od : `${od}–${konec}`;
-    return `${nazev} ${skupina.text}`;
-  });
+  return radkyTydne(misto, dnes);
+}
+
+export function pocetOtevrenychZastavek(
+  mista: readonly NaKoleMisto[],
+  dnes: BranaDatum,
+): number {
+  return mista.filter((misto) => jePotvrzeneOtevreni(provozVDen(misto, dnes))).length;
 }
 
 function srovnatVypis(
@@ -190,7 +224,7 @@ function srovnatVypis(
     id: misto.id,
     nazev: misto.nazev,
     lokalita: misto.lokalita,
-    radky: radkyPohledu(misto, pohled, dnes),
+    radky: radkyProvozu(misto, pohled, dnes),
   }));
 }
 
@@ -230,9 +264,7 @@ export function sestavitNaKolePohled(pohled: NaKolePohled, dnes: BranaDatum): {
 } {
   const mista = NA_KOLE_UKAZKOVA_MISTA;
   const { vyber, ostatni } = seraditMista(mista);
-  const otevreno = mista.filter((misto) =>
-    jePotvrzeneOtevreni(udajVDen(misto, dnes)),
-  ).length;
+  const otevreno = pocetOtevrenychZastavek(mista, dnes);
 
   return {
     vyber: srovnatVypis(vyber, pohled, dnes),

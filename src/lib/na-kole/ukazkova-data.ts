@@ -4,11 +4,25 @@
  * Hodiny jsou ukázkové, neověřené a nejsou redakční záznam.
  */
 
+import type { BranaDatum } from "@/lib/brana/cas";
+
+export type NaKoleInterval = {
+  od: string;
+  do: string;
+};
+
 export type NaKoleProvozniUdaj =
-  | { stav: "otevreno"; od: string; do: string }
+  | { stav: "otevreno"; intervaly: readonly NaKoleInterval[] }
   | { stav: "od"; od: string }
   | { stav: "zavreno" }
   | { stav: "nezjisteno" };
+
+/** Včetně obou krajů. Pozdější záznam v seznamu má přednost. */
+export type NaKoleVyjimka = {
+  od: BranaDatum;
+  do: BranaDatum;
+  udaj: NaKoleProvozniUdaj;
+};
 
 export type NaKoleMisto = {
   id: string;
@@ -26,13 +40,32 @@ export type NaKoleMisto = {
     NaKoleProvozniUdaj,
     NaKoleProvozniUdaj,
   ];
+  vyjimky?: readonly NaKoleVyjimka[];
 };
 
 const otevreno = (od: string, doz: string): NaKoleProvozniUdaj => ({
   stav: "otevreno",
-  od,
-  do: doz,
+  intervaly: [{ od, do: doz }],
 });
+
+const vice = (
+  ...pary: readonly (readonly [string, string])[]
+): NaKoleProvozniUdaj => ({
+  stav: "otevreno",
+  intervaly: pary.map(([od, doz]) => ({ od, do: doz })),
+});
+
+const datum = (rok: number, mesic: number, den: number): BranaDatum => ({
+  rok,
+  mesic,
+  den,
+});
+
+const vyjimka = (
+  od: BranaDatum,
+  konec: BranaDatum,
+  udaj: NaKoleProvozniUdaj,
+): NaKoleVyjimka => ({ od, do: konec, udaj });
 
 const odHodiny = (od: string): NaKoleProvozniUdaj => ({ stav: "od", od });
 
@@ -93,6 +126,7 @@ export const NA_KOLE_UKAZKOVA_MISTA: readonly NaKoleMisto[] = [
     lokalita: "Rožmberk",
     poradiVyberu: 3,
     tyden: vsedniAVikend(zavreno, otevreno("9", "17"), otevreno("9", "17")),
+    vyjimky: [vyjimka(datum(2026, 12, 3), datum(2026, 12, 4), otevreno("10", "16"))],
   },
   {
     id: "cafe-pod-duby",
@@ -100,6 +134,7 @@ export const NA_KOLE_UKAZKOVA_MISTA: readonly NaKoleMisto[] = [
     lokalita: "Třeboň",
     poradiVyberu: 4,
     tyden: celyTyden(otevreno("8", "20")),
+    vyjimky: [vyjimka(datum(2026, 12, 2), datum(2026, 12, 2), zavreno)],
   },
   {
     id: "na-konci-aleje",
@@ -113,7 +148,7 @@ export const NA_KOLE_UKAZKOVA_MISTA: readonly NaKoleMisto[] = [
     nazev: "Borovanský mlýn",
     lokalita: null,
     poradiVyberu: null,
-    tyden: celyTyden(otevreno("10", "16")),
+    tyden: celyTyden(otevreno("10:30", "18")),
   },
   {
     id: "cesta-kolem-sveta",
@@ -121,6 +156,7 @@ export const NA_KOLE_UKAZKOVA_MISTA: readonly NaKoleMisto[] = [
     lokalita: null,
     poradiVyberu: null,
     tyden: celyTyden(nezjisteno),
+    vyjimky: [vyjimka(datum(2026, 12, 31), datum(2027, 1, 2), otevreno("10", "18"))],
   },
   {
     id: "hospoda-v-rakosi",
@@ -129,10 +165,10 @@ export const NA_KOLE_UKAZKOVA_MISTA: readonly NaKoleMisto[] = [
     poradiVyberu: null,
     tyden: [
       zavreno,
-      otevreno("11", "22"),
-      otevreno("11", "22"),
-      otevreno("11", "22"),
-      otevreno("11", "22"),
+      vice(["11", "14"], ["17", "22"]),
+      vice(["11", "14"], ["17", "22"]),
+      vice(["11", "14"], ["17", "22"]),
+      vice(["11", "14"], ["17", "22"]),
       otevreno("11", "23"),
       otevreno("11", "21"),
     ],
@@ -143,6 +179,7 @@ export const NA_KOLE_UKAZKOVA_MISTA: readonly NaKoleMisto[] = [
     lokalita: null,
     poradiVyberu: null,
     tyden: celyTyden(zavreno),
+    vyjimky: [vyjimka(datum(2026, 12, 5), datum(2026, 12, 5), otevreno("14", "17"))],
   },
   {
     id: "lovecka-chata",
@@ -163,7 +200,7 @@ export const NA_KOLE_UKAZKOVA_MISTA: readonly NaKoleMisto[] = [
     nazev: "Přístaviště u výtoku",
     lokalita: "Nová řeka",
     poradiVyberu: null,
-    tyden: vsedniAVikend(otevreno("9", "12"), otevreno("9", "15"), nezjisteno),
+    tyden: vsedniAVikend(otevreno("9:30", "12"), otevreno("9", "15"), nezjisteno),
   },
   {
     id: "sadky",
@@ -177,7 +214,15 @@ export const NA_KOLE_UKAZKOVA_MISTA: readonly NaKoleMisto[] = [
     nazev: "U křížku",
     lokalita: null,
     poradiVyberu: null,
-    tyden: vsedniAVikend(odHodiny("11"), nezjisteno, nezjisteno),
+    tyden: [
+      otevreno("8", "9"),
+      otevreno("9", "10"),
+      otevreno("10", "11"),
+      otevreno("11", "12"),
+      otevreno("12", "13"),
+      otevreno("13", "14"),
+      otevreno("14", "15"),
+    ],
   },
   {
     id: "vytopna",
