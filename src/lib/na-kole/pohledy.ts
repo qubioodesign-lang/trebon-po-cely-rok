@@ -217,7 +217,7 @@ export function vetaOtevrenychZastavek(pocet: number): NaKoleVetaDnes {
   const slovo =
     pocet === 1 ? "zastávka" : pocet >= 2 && pocet <= 4 ? "zastávky" : "zastávek";
   return {
-    pred: "Dnes otevřeno ",
+    pred: "Dnes otevřeno\u00A0",
     pocet,
     po: ` ${slovo}`,
   };
