@@ -1,10 +1,14 @@
 /*
  * Veřejná část Na kole. Kulturní brana.css se nemění.
- * Ladění zeleně a denního závoje je jen v proměnných níže.
+ * Ladění probarvení a denního závoje je jen v proměnných níže.
  */
 .na-kole-root {
   --na-kole-akcent: #cf9168;
+  /* Uložená zeleň. Návrat: --na-kole-znacna: var(--na-kole-zelena); */
   --na-kole-zelena: #95c17d;
+  /* Měď kulturní BRÁNY (--brand-accent). Den i noc mají stejný odstín. */
+  --na-kole-med: #cf9168;
+  --na-kole-znacna: var(--na-kole-med);
   /* Jediná síla oddělení zeleně od pozadí. Den i noc. */
   --na-kole-zelena-oddeleni: 0 0 1px rgb(0 0 0 / 0.5);
   --na-kole-zavoj-barva: 36 52 42;
@@ -22,7 +26,7 @@
  * hodnotu dostane jako drop-shadow. Nový zelený prvek: třída na-kole-zelene.
  */
 .na-kole-zelene {
-  color: var(--na-kole-zelena);
+  color: var(--na-kole-znacna);
 }
 
 .na-kole-root :is(
@@ -186,7 +190,7 @@
 }
 
 .na-kole-prepinac-strana--aktivni {
-  color: var(--na-kole-zelena);
+  color: var(--na-kole-znacna);
 }
 
 .na-kole-prepinac-stred {
@@ -257,7 +261,7 @@
 }
 
 .na-kole-nav-polozka--vybrana {
-  color: var(--na-kole-zelena);
+  color: var(--na-kole-znacna);
 }
 
 .na-kole-oddelovac {
@@ -296,7 +300,7 @@
 
 .na-kole-dnes-veta {
   margin: 0.7rem 0 0;
-  color: var(--na-kole-zelena);
+  color: var(--na-kole-znacna);
   font-size: 0.9375rem;
   line-height: 1.375;
 }
@@ -325,7 +329,7 @@
 .na-kole-misto-nazev {
   margin: 0;
   min-width: 0;
-  color: var(--na-kole-zelena);
+  color: var(--na-kole-znacna);
   font-size: 0.9375rem;
   line-height: 1.375;
 }
