@@ -20,23 +20,6 @@ export function NaKoleIkonaKolo({ className }: { className?: string }) {
   );
 }
 
-export function NaKoleIkonaSipka({ className }: { className?: string }) {
-  return (
-    <svg
-      className={className}
-      viewBox="0 0 12 12"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.1"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-    >
-      <path d="M7.4 2.4 L4 6 L7.4 9.6" />
-    </svg>
-  );
-}
-
 export function NaKoleIkonaKava({ className }: { className?: string }) {
   return (
     <svg

@@ -21,7 +21,6 @@ import {
   NaKoleIkonaKava,
   NaKoleIkonaKolo,
   NaKoleIkonaPivo,
-  NaKoleIkonaSipka,
   NaKoleIkonaSpendlík,
 } from "./NaKoleIkony";
 import { NaKolePozadi } from "./NaKolePozadi";
@@ -122,17 +121,19 @@ export function NaKoleObrazovka({
           </header>
 
           <div className="na-kole-prepinac">
+            <p className="na-kole-aktualizace">{NA_KOLE_UKAZKOVA_AKTUALIZACE}</p>
             <div className="na-kole-prepinac-strana">
               <span className="na-kole-prepinac-stred">
-                <NaKoleIkonaSipka className="na-kole-sipka" />
                 <BranaAtmosferaVez className="na-kole-radnice" />
-                <span className="na-kole-prepinac-popis">Ve městě</span>
+                <span className="na-kole-prepinac-popis">
+                  <span className="na-kole-sipka na-kole-sipka--vlevo" aria-hidden>
+                    ←
+                  </span>
+                  Ve městě
+                </span>
               </span>
             </div>
-            <div className="na-kole-prepinac-osa">
-              <p className="na-kole-aktualizace">{NA_KOLE_UKAZKOVA_AKTUALIZACE}</p>
-              <p className="na-kole-datum">{datum}</p>
-            </div>
+            <p className="na-kole-datum">{datum}</p>
             <div className="na-kole-prepinac-strana na-kole-prepinac-strana--aktivni">
               <span className="na-kole-prepinac-stred">
                 <NaKoleIkonaKolo className="na-kole-kolo" />
