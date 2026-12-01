@@ -2,6 +2,7 @@ import { dnesVPraze, formatDenDatum, jeNocniRezimVPraze } from "@/lib/brana/cas"
 import {
   parseNaKoleVzhled,
   sestavitNaKolePohled,
+  textOrientacnihoObdobi,
   type NaKolePohled,
 } from "@/lib/na-kole/pohledy";
 import { NaKoleObrazovka } from "./NaKoleObrazovka";
@@ -22,6 +23,7 @@ export function NaKoleStranka({ pohled, vzhled }: NaKoleStrankaProps) {
       vynucenyVzhled={vynucenyVzhled}
       vychoziNoc={vynucenyVzhled ? vynucenyVzhled === "noc" : jeNocniRezimVPraze()}
       datum={formatDenDatum(dnes)}
+      orientace={textOrientacnihoObdobi(pohled, dnes)}
       vetaDnes={sestava.vetaDnes}
       vyber={sestava.vyber}
       ostatni={sestava.ostatni}

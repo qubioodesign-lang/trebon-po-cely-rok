@@ -55,6 +55,9 @@ function vsedniAVikend(
 /** Ukázkový řádek Aktualizováno. Není napojený na redakci. */
 export const NA_KOLE_UKAZKOVA_AKTUALIZACE = "Aktualizováno dnes v 9:40";
 
+/** Ukázkové počítadlo. Později bude společné s kulturní BRÁNOU. */
+export const NA_KOLE_UKAZKOVY_VZTAH = "1\u00a0458";
+
 export const NA_KOLE_UVOD =
   "Zastávky na kole v Třeboňské pánvi i kousek dál";
 

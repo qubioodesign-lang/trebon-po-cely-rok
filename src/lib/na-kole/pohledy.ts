@@ -1,4 +1,4 @@
-import { pridatDny, type BranaDatum } from "@/lib/brana/cas";
+import { formatDenDatum, pridatDny, type BranaDatum } from "@/lib/brana/cas";
 import {
   NA_KOLE_UKAZKOVA_MISTA,
   type NaKoleMisto,
@@ -23,7 +23,7 @@ export type NaKoleVypisMista = {
   radky: string[];
 };
 
-const DNY = ["Po", "Út", "St", "Čt", "Pá", "So", "Ne"] as const;
+const DNY_OD_NEDELE = ["Ne", "Po", "Út", "St", "Čt", "Pá", "So"] as const;
 
 export function parseNaKoleVzhled(
   hodnota: string | string[] | undefined,
@@ -71,10 +71,6 @@ function udajVDen(misto: NaKoleMisto, datum: BranaDatum): NaKoleProvozniUdaj {
   return misto.tyden[indexDneOdPondeli(datum)];
 }
 
-function pondeliTyden(datum: BranaDatum): BranaDatum {
-  return pridatDny(datum, -indexDneOdPondeli(datum));
-}
-
 /** Sobota právě probíhajícího kalendářního týdne. V neděli je to včerejšek. */
 function vikendniSobota(datum: BranaDatum): BranaDatum {
   return pridatDny(datum, 5 - indexDneOdPondeli(datum));
@@ -104,12 +100,49 @@ function skupinyStejnehoProvozu(
   return skupiny;
 }
 
-function textSkupiny(skupina: SkupinaDnu): string {
-  const dny =
-    skupina.od === skupina.doz
-      ? DNY[skupina.od]
-      : `${DNY[skupina.od]}–${DNY[skupina.doz]}`;
-  return `${dny} ${skupina.text}`;
+function zkratkaDne(datum: BranaDatum): string {
+  const den = new Date(
+    Date.UTC(datum.rok, datum.mesic - 1, datum.den, 12),
+  ).getUTCDay();
+  return DNY_OD_NEDELE[den];
+}
+
+function formatDatum(datum: BranaDatum): string {
+  return `${datum.den}. ${datum.mesic}.`;
+}
+
+/** Rozsah dat. Ve stejném měsíci „1.–7. 12.“, přes přelom „30. 11. – 6. 12.“ */
+function formatRozsahDat(od: BranaDatum, konec: BranaDatum): string {
+  if (od.rok === konec.rok && od.mesic === konec.mesic && od.den === konec.den) {
+    return formatDenDatum(od);
+  }
+  if (od.rok === konec.rok && od.mesic === konec.mesic) {
+    return `${od.den}.–${konec.den}. ${od.mesic}.`;
+  }
+  return `${formatDatum(od)} – ${formatDatum(konec)}`;
+}
+
+/** Sedm kalendářních dnů včetně dneška. */
+function obdobiTyden(dnes: BranaDatum): BranaDatum[] {
+  return Array.from({ length: 7 }, (_, index) => pridatDny(dnes, index));
+}
+
+export function textOrientacnihoObdobi(
+  pohled: NaKolePohled,
+  dnes: BranaDatum,
+): string {
+  if (pohled === "dnes") {
+    return formatDenDatum(dnes);
+  }
+  if (pohled === "zitra") {
+    return formatDenDatum(pridatDny(dnes, 1));
+  }
+  if (pohled === "vikend") {
+    const sobota = vikendniSobota(dnes);
+    return formatRozsahDat(sobota, pridatDny(sobota, 1));
+  }
+  const dny = obdobiTyden(dnes);
+  return formatRozsahDat(dny[0], dny[6]);
 }
 
 function radkyPohledu(
@@ -138,11 +171,14 @@ function radkyPohledu(
     });
   }
 
-  const pondeli = pondeliTyden(dnes);
-  const dny = Array.from({ length: 7 }, (_, index) =>
-    udajVDen(misto, pridatDny(pondeli, index)),
-  );
-  return skupinyStejnehoProvozu(dny).map(textSkupiny);
+  const dny = obdobiTyden(dnes);
+  const skupiny = skupinyStejnehoProvozu(dny.map((den) => udajVDen(misto, den)));
+  return skupiny.map((skupina) => {
+    const od = zkratkaDne(dny[skupina.od]);
+    const konec = zkratkaDne(dny[skupina.doz]);
+    const nazev = skupina.od === skupina.doz ? od : `${od}–${konec}`;
+    return `${nazev} ${skupina.text}`;
+  });
 }
 
 function srovnatVypis(
