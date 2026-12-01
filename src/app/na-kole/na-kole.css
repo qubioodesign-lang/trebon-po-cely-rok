@@ -4,9 +4,9 @@
  */
 .na-kole-root {
   --na-kole-akcent: #cf9168;
-  --na-kole-zelena: #d5e6c8;
-  --na-kole-zavoj-barva: 78 96 82;
-  --na-kole-zavoj-kryti: 0.22;
+  --na-kole-zelena: #46c45e;
+  --na-kole-zavoj-barva: 36 52 42;
+  --na-kole-zavoj-kryti: 0.74;
 
   position: relative;
   min-height: 100dvh;
@@ -15,7 +15,7 @@
 }
 
 .na-kole-root[data-na-kole-vzhled="den"] {
-  background-color: #6f8474;
+  background-color: #24302a;
 }
 
 .na-kole-root[data-na-kole-vzhled="noc"] {
@@ -62,9 +62,10 @@
   inset: 0;
   background: linear-gradient(
     180deg,
-    rgb(var(--na-kole-zavoj-barva) / calc(var(--na-kole-zavoj-kryti) + 0.1)) 0%,
-    rgb(var(--na-kole-zavoj-barva) / var(--na-kole-zavoj-kryti)) 36%,
-    rgb(var(--na-kole-zavoj-barva) / calc(var(--na-kole-zavoj-kryti) * 0.5)) 100%
+    rgb(var(--na-kole-zavoj-barva) / var(--na-kole-zavoj-kryti)) 0%,
+    rgb(var(--na-kole-zavoj-barva) / var(--na-kole-zavoj-kryti)) 48%,
+    rgb(var(--na-kole-zavoj-barva) / calc(var(--na-kole-zavoj-kryti) * 0.58)) 74%,
+    rgb(var(--na-kole-zavoj-barva) / calc(var(--na-kole-zavoj-kryti) * 0.26)) 100%
   );
 }
 
@@ -221,7 +222,7 @@
 }
 
 .na-kole-nav-polozka--vybrana {
-  color: var(--na-kole-akcent);
+  color: var(--na-kole-zelena);
   font-weight: 500;
 }
 
