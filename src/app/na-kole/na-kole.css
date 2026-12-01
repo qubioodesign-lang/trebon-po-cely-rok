@@ -4,7 +4,7 @@
  */
 .na-kole-root {
   --na-kole-akcent: #cf9168;
-  --na-kole-zelena: #83b66b;
+  --na-kole-zelena: #95c17d;
   /* Jediná síla oddělení zeleně od pozadí. Den i noc. */
   --na-kole-zelena-oddeleni: 0 0 1px rgb(0 0 0 / 0.5);
   --na-kole-zavoj-barva: 36 52 42;
@@ -33,6 +33,17 @@
   .na-kole-misto-nazev
 ) {
   text-shadow: var(--na-kole-zelena-oddeleni);
+}
+
+.na-kole-root :is(
+  .na-kole-zelene,
+  .na-kole-prepinac-strana--aktivni,
+  .na-kole-nav-polozka--vybrana,
+  .na-kole-dnes-veta,
+  .na-kole-misto-nazev,
+  .na-kole-misto-lokalita
+) {
+  font-weight: 600;
 }
 
 .na-kole-root :is(.na-kole-zelene, .na-kole-prepinac-strana--aktivni) svg {
@@ -176,7 +187,6 @@
 
 .na-kole-prepinac-strana--aktivni {
   color: var(--na-kole-zelena);
-  font-weight: 500;
 }
 
 .na-kole-prepinac-stred {
@@ -248,7 +258,6 @@
 
 .na-kole-nav-polozka--vybrana {
   color: var(--na-kole-zelena);
-  font-weight: 500;
 }
 
 .na-kole-oddelovac {
@@ -289,7 +298,6 @@
   margin: 0.7rem 0 0;
   color: var(--na-kole-zelena);
   font-size: 0.9375rem;
-  font-weight: 600;
   line-height: 1.375;
 }
 
@@ -319,12 +327,7 @@
   min-width: 0;
   color: var(--na-kole-zelena);
   font-size: 0.9375rem;
-  font-weight: 500;
   line-height: 1.375;
-}
-
-.na-kole-misto-lokalita {
-  font-weight: 400;
 }
 
 .na-kole-spendlik {
