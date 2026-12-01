@@ -315,7 +315,7 @@
   justify-content: space-between;
   gap: 0.5rem;
   margin: 0;
-  padding: 0.625rem 1.5rem 0;
+  padding: 0.625rem 1.5rem 0.75rem;
   color: var(--na-kole-znacna);
   font-size: 0.9375rem;
   font-weight: 600;
@@ -377,7 +377,7 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 0.625rem 1.5rem 2rem;
+  padding: 0.5rem 1.5rem 2rem;
 }
 
 .na-kole-uvod {
@@ -409,6 +409,10 @@
 .na-kole-uvod-ikona {
   width: auto;
   height: 18px;
+}
+
+.na-kole-uvod-ikona--pivo {
+  height: calc(18px * 1.1);
 }
 
 .na-kole-dnes-veta {
