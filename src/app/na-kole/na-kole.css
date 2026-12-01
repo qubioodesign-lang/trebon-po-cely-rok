@@ -130,6 +130,7 @@
   width: 2.75rem;
   height: 2.75rem;
   color: #fff;
+  opacity: 0.7;
 }
 
 .na-kole-nadpis {
@@ -210,33 +211,35 @@
 .na-kole-sipka--vlevo {
   right: calc(100% + 0.28rem);
   transform: translateY(-50%);
-  animation: na-kole-sipka-vlevo 1.15s ease-in-out 3;
+  animation: na-kole-sipka-vlevo 1.7s ease-in-out infinite;
 }
 
 .na-kole-sipka--vpravo {
   left: calc(100% + 0.28rem);
   transform: translateY(-50%);
-  animation: na-kole-sipka-vpravo 1.15s ease-in-out 3;
+  animation: na-kole-sipka-vpravo 1.7s ease-in-out infinite;
 }
 
 @keyframes na-kole-sipka-vlevo {
   0%,
+  68%,
   100% {
     transform: translateY(-50%);
   }
 
-  45% {
+  30% {
     transform: translateY(-50%) translateX(-3px);
   }
 }
 
 @keyframes na-kole-sipka-vpravo {
   0%,
+  68%,
   100% {
     transform: translateY(-50%);
   }
 
-  45% {
+  30% {
     transform: translateY(-50%) translateX(3px);
   }
 }
