@@ -201,7 +201,7 @@ export function NaKoleObrazovka({
               <span className="na-kole-uvod-znacky" aria-hidden>
                 <NaKoleIkonaKava className="na-kole-uvod-ikona" />
                 <NaKoleIkonaPivo className="na-kole-uvod-ikona na-kole-uvod-ikona--pivo" />
-                <NaKoleIkonaJidlo className="na-kole-uvod-ikona" />
+                <NaKoleIkonaJidlo className="na-kole-uvod-ikona na-kole-uvod-ikona--jidlo" />
               </span>
             </span>
           </p>

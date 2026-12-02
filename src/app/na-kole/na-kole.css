@@ -415,6 +415,11 @@
   height: calc(18px * 1.1);
 }
 
+/* Vidlička s nožem vyplňuje rámeček. Pivo má v rámečku volný okraj, proto je opticky menší. */
+.na-kole-uvod-ikona--jidlo {
+  height: calc(18px * 0.86);
+}
+
 .na-kole-dnes-veta {
   display: flex;
   align-items: center;
