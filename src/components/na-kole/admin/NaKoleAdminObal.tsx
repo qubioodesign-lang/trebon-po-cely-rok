@@ -15,8 +15,7 @@ type NaKoleAdminObalProps = {
   children: React.ReactNode;
 };
 
-const ODKAZ =
-  "inline-flex min-h-11 items-center text-sm";
+const ODKAZ = "inline-flex min-h-11 items-center text-sm";
 
 /**
  * Obal administrace Na kole.
@@ -29,13 +28,13 @@ export function NaKoleAdminObal({
 }: NaKoleAdminObalProps) {
   return (
     <>
-      <header className="brana-admin-hlavicka space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <header className="sticky top-0 z-10 space-y-1 border-b border-text-velmiJemny/20 bg-krem px-4 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <h1 className="brana-admin-nadpis min-w-0">{NA_KOLE_ADMIN_NADPIS}</h1>
           <NaKoleAdminOdhlaseni />
         </div>
 
-        <nav className="flex flex-wrap gap-x-4" aria-label="Hlavní části administrace">
+        <nav className="flex flex-wrap gap-x-3" aria-label="Hlavní části administrace">
           {NA_KOLE_ADMIN_HLAVNI_CASTI.map((cast) => {
             const aktivni = cast.id === aktivniCast;
 
@@ -56,7 +55,7 @@ export function NaKoleAdminObal({
 
         {aktivniCast === "sprava" ? (
           <nav
-            className="flex flex-wrap gap-x-4 border-t border-text-velmiJemny/15 pt-3"
+            className="flex flex-wrap gap-x-3 border-t border-text-velmiJemny/15 pt-1"
             aria-label="Sekce správy"
           >
             {NA_KOLE_ADMIN_SPRAVA_SEKCE.map((sekce) => {
@@ -79,7 +78,7 @@ export function NaKoleAdminObal({
         ) : null}
       </header>
 
-      <main className="brana-obal flex min-w-0 flex-1 flex-col">{children}</main>
+      <main className="flex min-w-0 flex-1 flex-col px-4 pb-6 pt-3">{children}</main>
     </>
   );
 }

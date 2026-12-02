@@ -21,6 +21,14 @@ type NacteniProSeznam = {
 
 export const NA_KOLE_VYCHOZI_NAROCNOST = 2;
 
+export type CastFormulareMista = "misto" | "zdroje";
+
+export type ChybaFormulareMista = {
+  ok: false;
+  hlaska: string;
+  cast: CastFormulareMista;
+};
+
 const VZOR_ID = /^[a-z0-9](?:[a-z0-9-]{0,78}[a-z0-9])?$/;
 const nezjisteno: NaKoleStavDne = { stav: "nezjisteno" };
 
@@ -90,16 +98,53 @@ function tydenNezjisteno(): NaKoleTyden {
   return Object.fromEntries(NA_KOLE_DNY.map((den) => [den, nezjisteno])) as NaKoleTyden;
 }
 
+export function castFormulareZCesty(cesta: string): CastFormulareMista {
+  if (
+    cesta.includes(".zdroje") ||
+    cesta.includes("kategorieNarocnosti") ||
+    cesta.endsWith(".poznamka")
+  ) {
+    return "zdroje";
+  }
+  return "misto";
+}
+
+export function otevritCast<T>(otevrene: ReadonlySet<T>, cast: T): Set<T> {
+  const dalsi = new Set(otevrene);
+  dalsi.add(cast);
+  return dalsi;
+}
+
+export function prepnoutCast<T>(otevrene: ReadonlySet<T>, cast: T): Set<T> {
+  const dalsi = new Set(otevrene);
+  if (dalsi.has(cast)) dalsi.delete(cast);
+  else dalsi.add(cast);
+  return dalsi;
+}
+
+/** Jen skutečný https odkaz se smí otevřít v nové záložce. */
+export function odkazZdrojeKOtevreni(odkaz: string): string | null {
+  try {
+    const url = new URL(odkaz.trim());
+    if (url.protocol !== "https:" || url.username !== "" || url.password !== "") return null;
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
 function zdrojeZNavrhu(
   zdroje: readonly ZapisZdrojeFormulare[],
-): { ok: true; zdroje: NaKoleZdroj[] } | { ok: false; hlaska: string } {
+): { ok: true; zdroje: NaKoleZdroj[] } | ChybaFormulareMista {
   const hotove: NaKoleZdroj[] = [];
   for (const [index, zdroj] of zdroje.entries()) {
     const nazev = zdroj.nazev.trim();
     const odkaz = zdroj.odkaz.trim();
     const poznamka = zdroj.poznamka.trim();
     if (nazev === "" && odkaz === "" && poznamka === "") continue;
-    if (nazev === "") return { ok: false, hlaska: "Každý zdroj potřebuje název." };
+    if (nazev === "") {
+      return { ok: false, hlaska: "Každý zdroj potřebuje název.", cast: "zdroje" };
+    }
     const id = VZOR_ID.test(zdroj.id) ? zdroj.id : `z${index + 1}`;
     hotove.push({
       id,
@@ -113,28 +158,33 @@ function zdrojeZNavrhu(
 
 function overitMisto(
   misto: unknown,
-): { ok: true; misto: NaKoleMisto } | { ok: false; hlaska: string } {
+): { ok: true; misto: NaKoleMisto } | ChybaFormulareMista {
   const vysledek = validovatNaKoleDokument({
     verze: NA_KOLE_VERZE_DOKUMENTU,
     mista: [misto],
   });
   if (!vysledek.ok) {
-    return { ok: false, hlaska: vysledek.chyby[0]?.zprava ?? "Údaje nejsou platné." };
+    const chyba = vysledek.chyby[0];
+    return {
+      ok: false,
+      hlaska: chyba?.zprava ?? "Údaje nejsou platné.",
+      cast: castFormulareZCesty(chyba?.cesta ?? ""),
+    };
   }
   const ulozene = vysledek.dokument.mista[0];
-  if (!ulozene) return { ok: false, hlaska: "Údaje nejsou platné." };
+  if (!ulozene) return { ok: false, hlaska: "Údaje nejsou platné.", cast: "misto" };
   return { ok: true, misto: ulozene };
 }
 
 export function sestavitNoveMisto(
   navrh: NavrhMistaFormulare,
-): { ok: true; misto: NaKoleMisto } | { ok: false; hlaska: string } {
+): { ok: true; misto: NaKoleMisto } | ChybaFormulareMista {
   const id = idZNazvu(navrh.nazev);
-  if (!id) return { ok: false, hlaska: "Název je potřeba doplnit." };
+  if (!id) return { ok: false, hlaska: "Název je potřeba doplnit.", cast: "misto" };
   const zdroje = zdrojeZNavrhu(navrh.zdroje);
   if (!zdroje.ok) return zdroje;
   if (navrh.kategorieNarocnosti !== 1 && navrh.kategorieNarocnosti !== 2 && navrh.kategorieNarocnosti !== 3) {
-    return { ok: false, hlaska: "Náročnost správy musí být 1, 2, nebo 3." };
+    return { ok: false, hlaska: "Náročnost správy musí být 1, 2, nebo 3.", cast: "zdroje" };
   }
   return overitMisto({
     id,
@@ -161,11 +211,11 @@ export function sestavitNoveMisto(
 export function sestavitUpravuMista(
   puvodni: NaKoleMisto,
   navrh: NavrhMistaFormulare,
-): { ok: true; misto: NaKoleMisto } | { ok: false; hlaska: string } {
+): { ok: true; misto: NaKoleMisto } | ChybaFormulareMista {
   const zdroje = zdrojeZNavrhu(navrh.zdroje);
   if (!zdroje.ok) return zdroje;
   if (navrh.kategorieNarocnosti !== 1 && navrh.kategorieNarocnosti !== 2 && navrh.kategorieNarocnosti !== 3) {
-    return { ok: false, hlaska: "Náročnost správy musí být 1, 2, nebo 3." };
+    return { ok: false, hlaska: "Náročnost správy musí být 1, 2, nebo 3.", cast: "zdroje" };
   }
   const kopie = JSON.parse(JSON.stringify(puvodni)) as NaKoleMisto;
   return overitMisto({

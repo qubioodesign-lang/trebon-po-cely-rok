@@ -18,6 +18,9 @@ const NAROCNOST = {
   3: "vlastní zjišťování",
 } as const;
 
+const TLACITKO =
+  "inline-flex min-h-11 items-center rounded-sm border border-text-velmiJemny/30 px-3 text-sm text-text-jemny";
+
 type SeznamMistProps = {
   mista: readonly NaKoleMisto[];
   pocatecniHledani: string;
@@ -44,68 +47,68 @@ export function SeznamMist({ mista, pocatecniHledani, hlaska }: SeznamMistProps)
       : `${naKoleAdminCesta("sprava/mista/nove")}?q=${encodeURIComponent(dotaz)}`;
 
   return (
-    <section className="min-w-0 space-y-6" aria-labelledby="na-kole-admin-mista">
-      <header className="space-y-3">
+    <section className="min-w-0" aria-labelledby="na-kole-admin-mista">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h2 id="na-kole-admin-mista" className="brana-nadpis-sekce">
           Místa
+          <span className="ml-2 font-light text-text-jemny">{mista.length}</span>
         </h2>
-        <p className="brana-text-jemny">Evidovaná místa: {mista.length}</p>
-        {hlaska ? <p className="text-sm text-text">{hlaska}</p> : null}
-        <Link href={noveHref} className="tlacitko-klidne">
+        <Link href={noveHref} className={TLACITKO}>
           Přidat místo
         </Link>
-      </header>
+      </div>
 
-      <label className="block space-y-2 text-sm text-text">
-        <span>Hledat podle názvu nebo místopisu</span>
-        <input
-          type="search"
-          value={hledani}
-          onChange={(udalost) => setHledani(udalost.target.value)}
-          className="min-h-11 w-full border border-text-velmiJemny/25 bg-transparent px-3 text-base text-text outline-none focus:border-text-jemny/50"
-        />
-      </label>
+      {hlaska ? <p className="mt-1 text-sm text-text">{hlaska}</p> : null}
 
-      <p className="brana-text-velmi-jemny">
-        Náročnost správy: 1 {NAROCNOST[1]}, 2 {NAROCNOST[2]}, 3 {NAROCNOST[3]}.
-      </p>
+      <input
+        type="search"
+        value={hledani}
+        aria-label="Hledat podle názvu nebo místopisu"
+        placeholder="Název nebo místopis"
+        onChange={(udalost) => setHledani(udalost.target.value)}
+        className="mt-2 min-h-11 w-full border border-text-velmiJemny/25 bg-transparent px-2 text-base text-text outline-none focus:border-text-jemny/50"
+      />
 
       {zobrazena.length === 0 ? (
-        <p className="brana-text-jemny">
+        <p className="mt-3 text-sm text-text-jemny">
           {mista.length === 0 ? "Zatím tu není žádné místo." : "Nic nevyhovuje hledání."}
         </p>
       ) : (
-        <ul className="divide-y divide-text-velmiJemny/15 border-y border-text-velmiJemny/15">
+        <ul className="mt-2 divide-y divide-text-velmiJemny/15">
           {zobrazena.map((misto) => (
-            <li key={misto.id} id={`misto-${misto.id}`} className="scroll-mt-40">
+            <li key={misto.id} id={`misto-${misto.id}`} className="scroll-mt-28">
               <Link
                 href={adresaMista(misto.id, hledani)}
-                className="flex min-h-11 min-w-0 items-start gap-3 py-3"
+                className={`flex min-h-11 min-w-0 items-center gap-2 py-1 ${
+                  misto.verejne ? "" : "text-text-jemny"
+                }`}
               >
                 <span
-                  className="mt-1.5 inline-block h-2.5 w-2.5 shrink-0 rounded-full"
+                  className="inline-block h-2 w-2 shrink-0 rounded-full"
                   style={{ backgroundColor: BARVY[misto.kategorieNarocnosti] }}
                   aria-hidden
                 />
-                <span className="min-w-0">
-                  <span className="block text-sm font-medium text-text">
+                <span className="min-w-0 flex-1">
+                  <span className={`block truncate text-sm ${misto.verejne ? "text-text" : "text-text-jemny"}`}>
+                    {misto.vyber.zarazeno ? (
+                      <span aria-label="ve Výběru" className="mr-1">
+                        ★
+                      </span>
+                    ) : null}
                     {misto.nazev}
+                    {misto.mistopis ? (
+                      <span className="font-light text-text-jemny"> · {misto.mistopis}</span>
+                    ) : null}
                     <span className="sr-only">
                       {`, náročnost ${misto.kategorieNarocnosti}, ${NAROCNOST[misto.kategorieNarocnosti]}`}
                     </span>
                   </span>
-                  {misto.mistopis ? (
-                    <span className="block text-sm font-light text-text-jemny">
-                      {misto.mistopis}
-                    </span>
-                  ) : null}
-                  <span className="mt-1 block text-sm font-light text-text-jemny">
-                    {misto.vyber.zarazeno ? "ve Výběru" : "mimo Výběr"}
-                    {misto.verejne ? "" : " · skryté"}
-                  </span>
-                  <span className="mt-2 block text-sm font-light text-text-velmiJemny">
-                    Provoz
-                  </span>
+                </span>
+                {misto.verejne ? null : (
+                  <span className="shrink-0 text-sm text-text-jemny">Skryté</span>
+                )}
+                <span className="shrink-0 text-sm text-text-velmiJemny" aria-hidden>
+                  ›
                 </span>
               </Link>
             </li>

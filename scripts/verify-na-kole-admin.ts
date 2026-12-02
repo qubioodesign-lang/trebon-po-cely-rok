@@ -14,7 +14,10 @@ import {
   jeChybaNacteni,
   jePrazdnyDokument,
   maSeZachovatFormular,
+  odkazZdrojeKOtevreni,
+  otevritCast,
   prazdnyNavrhMista,
+  prepnoutCast,
   seraditMistaAbecedne,
   sestavitNoveMisto,
   sestavitUpravuMista,
@@ -198,6 +201,29 @@ overit(
     maSeZachovatFormular({ stav: "odmitnuto" }) &&
     !maSeZachovatFormular({ stav: "ulozeno" }) &&
     !sestavitNoveMisto(navrh({ nazev: " " })).ok,
+);
+
+const rozepsane = navrh({ nazev: "Hájenka", poznamka: "uvnitř" });
+const sbalene = prepnoutCast(new Set(["misto", "zdroje"]), "zdroje");
+const obe = otevritCast(otevritCast(new Set<"misto" | "zdroje">(), "misto"), "zdroje");
+const chybaMapy = sestavitNoveMisto(navrh({ odkazMapy: "https://example.com" }));
+const chybaZdroje = sestavitNoveMisto(
+  navrh({
+    zdroje: [{ id: "web", nazev: "Web", odkaz: "http://example.com", poznamka: "nechat" }],
+  }),
+);
+overit(
+  "sbalení části nemění rozpracované údaje",
+  sbalene.has("misto") && !sbalene.has("zdroje") && rozepsane.nazev === "Hájenka" && rozepsane.poznamka === "uvnitř",
+);
+overit("lze otevřít více částí najednou", obe.has("misto") && obe.has("zdroje"));
+overit("chyba mapy patří k místu", !chybaMapy.ok && chybaMapy.cast === "misto");
+overit("chyba zdroje patří ke zdrojům", !chybaZdroje.ok && chybaZdroje.cast === "zdroje");
+overit(
+  "otevře se jen bezpečný https odkaz",
+  odkazZdrojeKOtevreni("https://example.com/zdroj") !== null &&
+    odkazZdrojeKOtevreni("http://example.com") === null &&
+    odkazZdrojeKOtevreni("javascript:alert(1)") === null,
 );
 
 async function hlavni(): Promise<void> {

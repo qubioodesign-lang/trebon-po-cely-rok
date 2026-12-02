@@ -15,7 +15,7 @@ import { NA_KOLE_VERZE_DOKUMENTU, validovatNaKoleDokument, type NaKoleMisto } fr
 export type VysledekAkceMista =
   | { stav: "ulozeno"; id: string; hlaska: string }
   | { stav: "odmitnuto"; hlaska: string }
-  | { stav: "neulozeno"; hlaska: string };
+  | { stav: "neulozeno"; hlaska: string; cast?: "misto" | "zdroje" };
 
 function prevest(
   vysledek: { stav: string; hlaska?: string },
@@ -46,7 +46,7 @@ export async function ulozitNoveMistoAkce(
   navrh: NavrhMistaFormulare,
 ): Promise<VysledekAkceMista> {
   const sestavene = sestavitNoveMisto(navrh);
-  if (!sestavene.ok) return { stav: "neulozeno", hlaska: sestavene.hlaska };
+  if (!sestavene.ok) return { stav: "neulozeno", hlaska: sestavene.hlaska, cast: sestavene.cast };
   const vysledek = await ulozitNoveMisto(sestavene.misto);
   return prevest(vysledek, sestavene.misto.id, "Uloženo.");
 }
@@ -59,7 +59,7 @@ export async function ulozitMistoAkce(
     return { stav: "neulozeno", hlaska: "Původní místo není platné. Nic nebylo uloženo." };
   }
   const sestavene = sestavitUpravuMista(puvodni, navrh);
-  if (!sestavene.ok) return { stav: "neulozeno", hlaska: sestavene.hlaska };
+  if (!sestavene.ok) return { stav: "neulozeno", hlaska: sestavene.hlaska, cast: sestavene.cast };
   const vysledek = await ulozitUpravuMista(puvodni, sestavene.misto);
   return prevest(vysledek, puvodni.id, "Uloženo.");
 }
