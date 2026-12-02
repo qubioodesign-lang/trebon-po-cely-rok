@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef, type FocusEvent, type MouseEvent } from "react";
 import { NA_KOLE_DNY, type NaKoleDen } from "@/lib/na-kole/model";
 import {
   NA_KOLE_DNU_VIKEND,
@@ -191,6 +192,88 @@ export function RadekDne({
   );
 }
 
+/**
+ * První vstup do vyplněného pole označí celou původní hodnotu.
+ * Další klepnutí ve stejném poli nechá kurzor na zvolené číslici.
+ * Klepnutí hodnotu nemaže.
+ */
+function useOznaceniHodnoty() {
+  const poVstupu = useRef(false);
+  const casovac = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  function zrusitOdlozeneOznaceni() {
+    if (casovac.current === null) return;
+    clearTimeout(casovac.current);
+    casovac.current = null;
+  }
+
+  function oznacit(pole: HTMLInputElement, puvodni: string) {
+    if (document.activeElement !== pole || pole.value !== puvodni) return;
+    const delka = pole.value.length;
+    if (delka === 0) return;
+    pole.setSelectionRange(0, delka);
+  }
+
+  function onFocus(udalost: FocusEvent<HTMLInputElement>) {
+    const pole = udalost.currentTarget;
+    const puvodni = pole.value;
+    poVstupu.current = true;
+    oznacit(pole, puvodni);
+    zrusitOdlozeneOznaceni();
+    casovac.current = setTimeout(() => {
+      casovac.current = null;
+      poVstupu.current = false;
+      oznacit(pole, puvodni);
+    }, 10);
+  }
+
+  function onMouseUp(udalost: MouseEvent<HTMLInputElement>) {
+    if (!poVstupu.current) return;
+    udalost.preventDefault();
+  }
+
+  function onBlur() {
+    poVstupu.current = false;
+    zrusitOdlozeneOznaceni();
+  }
+
+  return { onFocus, onMouseUp, onBlur };
+}
+
+function CiselnePole({
+  hodnota,
+  oznaceni,
+  className,
+  poOpusteni,
+  onChange,
+}: {
+  hodnota: string;
+  oznaceni: string;
+  className: string;
+  poOpusteni: (hodnota: string) => string;
+  onChange: (hodnota: string) => void;
+}) {
+  const vstup = useOznaceniHodnoty();
+  return (
+    <input
+      type="text"
+      inputMode="numeric"
+      autoComplete="off"
+      aria-label={oznaceni}
+      value={hodnota}
+      onChange={(udalost) => onChange(udalost.target.value)}
+      onFocus={vstup.onFocus}
+      onMouseUp={vstup.onMouseUp}
+      onBlur={(udalost) => {
+        vstup.onBlur();
+        const zapis = poOpusteni(udalost.target.value);
+        if (zapis !== udalost.target.value) onChange(zapis);
+      }}
+      className={className}
+    />
+  );
+}
+
 /** Společné datum pro sezony, výjimky a později platnost i kontroly. */
 export function PoleData({
   hodnota,
@@ -202,17 +285,11 @@ export function PoleData({
   onChange: (hodnota: string) => void;
 }) {
   return (
-    <input
-      type="text"
-      inputMode="numeric"
-      autoComplete="off"
-      aria-label={oznaceni}
-      value={hodnota}
-      onChange={(udalost) => onChange(udalost.target.value)}
-      onBlur={(udalost) => {
-        const zapis = zapisData(udalost.target.value);
-        if (zapis !== udalost.target.value) onChange(zapis);
-      }}
+    <CiselnePole
+      hodnota={hodnota}
+      oznaceni={oznaceni}
+      onChange={onChange}
+      poOpusteni={zapisData}
       className="nk-pole min-w-0"
     />
   );
@@ -229,17 +306,11 @@ export function PoleCasu({
   onChange: (hodnota: string) => void;
 }) {
   return (
-    <input
-      type="text"
-      inputMode="numeric"
-      autoComplete="off"
-      aria-label={oznaceni}
-      value={hodnota}
-      onChange={(udalost) => onChange(udalost.target.value)}
-      onBlur={(udalost) => {
-        const zapis = zapisCasu(udalost.target.value);
-        if (zapis !== udalost.target.value) onChange(zapis);
-      }}
+    <CiselnePole
+      hodnota={hodnota}
+      oznaceni={oznaceni}
+      onChange={onChange}
+      poOpusteni={zapisCasu}
       className="nk-pole"
     />
   );

@@ -856,6 +856,20 @@ overit(
     obsluha.includes('inputMode="numeric"'),
 );
 overit(
+  "vyplněný čas a datum se při vstupu celé označí",
+    obsluha.includes("function useOznaceniHodnoty") &&
+    obsluha.includes("setSelectionRange(0, delka)") &&
+    obsluha.includes("pole.value !== puvodni") &&
+    obsluha.includes("if (delka === 0) return") &&
+    obsluha.includes("udalost.preventDefault()") &&
+    obsluha.includes("function CiselnePole") &&
+    obsluha.includes("poOpusteni={zapisData}") &&
+    obsluha.includes("poOpusteni={zapisCasu}") &&
+    obsluha.includes('inputMode="numeric"') &&
+    !obsluha.includes('type="date"') &&
+    !obsluha.includes('type="time"'),
+);
+overit(
   "plán zapisuje schválené Učení",
   plan.includes("3B.4") &&
     plan.includes("Samostatná historie") &&
