@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { jeAdminPrihlasen } from "@/lib/autentizace";
 import { list } from "@/lib/blob-sit";
-import { provestZkouskuUloziste } from "@/lib/na-kole/zkouska-uloziste";
 import {
   jeNaKoleTestovaciBeh,
   duvodCteniZChyby,
@@ -29,7 +28,7 @@ async function cistPresPojistku(): Promise<VysledekCteniTokenu> {
   }
 }
 
-export async function GET(pozadavek: Request) {
+export async function GET() {
   const rozhodnuti = rozhodnoutKontroluUloziste({
     testovaciBeh: jeNaKoleTestovaciBeh(),
     prihlasen: await jeAdminPrihlasen(),
@@ -40,19 +39,6 @@ export async function GET(pozadavek: Request) {
 
   if (rozhodnuti.status !== 200) {
     return NextResponse.json(rozhodnuti.telo, { status: rozhodnuti.status });
-  }
-
-  if (new URL(pozadavek.url).searchParams.get("zkouska") === "zapis") {
-    const zkouska = await provestZkouskuUloziste();
-    const hotovo =
-      zkouska.zapis === "ok" &&
-      zkouska.cteni === "shoda" &&
-      zkouska.smazani === "ok" &&
-      zkouska.prazdne === "ano";
-    return NextResponse.json(
-      { uloziste: rozhodnuti.telo.uloziste, ...zkouska },
-      { status: hotovo ? 200 : 409 },
-    );
   }
 
   const cteni = {

@@ -21,12 +21,6 @@ import {
   vykonatAzPoPojistce,
   vysledekCteniSeznamu,
 } from "../src/lib/na-kole/pojistka-blob";
-import {
-  NA_KOLE_ZKOUSKA_CESTA,
-  NA_KOLE_ZKOUSKA_OBSAH,
-  provestZkouskuUloziste,
-  vyhodnotitZkousku,
-} from "../src/lib/na-kole/zkouska-uloziste";
 
 const VYCHOZI_ENV = process.env.VERCEL_ENV;
 const VYCHOZI_VETEV = process.env.VERCEL_GIT_COMMIT_REF;
@@ -93,7 +87,6 @@ function hotovo(nazev: string) {
   console.log(`OK ${nazev}`);
 }
 
-async function spustit() {
 try {
   nastavitBeh("preview", NA_KOLE_TESTOVACI_VETEV);
   nastavitOidc("oidc-pro-test");
@@ -303,101 +296,29 @@ try {
   const vyskytu = diagnostika.split("cistPresPojistku(").length - 1;
   if (vyskytu !== 4) chyba("diagnostika nečte každý token samostatně");
   if (
-    !diagnostika.includes('get("zkouska") === "zapis"') ||
-    !diagnostika.includes("provestZkouskuUloziste") ||
-    diagnostika.includes("downloadUrl")
+    diagnostika.includes("zkouska") ||
+    diagnostika.includes("provestZkouskuUloziste") ||
+    fs.existsSync(path.join(process.cwd(), "src", "lib", "na-kole", "zkouska-uloziste.ts"))
   ) {
-    chyba("zkouška zápisu není za stejným přihlášením");
+    chyba("zápisový test přes adresu zůstal");
   }
   hotovo("diagnostika čte tři tokeny přes pojistku a bez adres");
 
-  const cestaZkousky = path.join(process.cwd(), "src", "lib", "na-kole", "zkouska-uloziste.ts");
-  const zkouskaZdroj = fs.readFileSync(cestaZkousky, "utf8");
+  const dokument = fs.readFileSync(
+    path.join(process.cwd(), "docs", "na-kole-vyvojove-prostredi.md"),
+    "utf8",
+  );
   if (
-    zkouskaZdroj.includes('from "@vercel/blob"') ||
-    !zkouskaZdroj.includes('from "@/lib/blob-sit"') ||
-    !zkouskaZdroj.includes("NA_KOLE_ZKOUSKA_CESTA") ||
-    !zkouskaZdroj.includes('access: "private"') ||
-    !zkouskaZdroj.includes("addRandomSuffix: false") ||
-    !zkouskaZdroj.includes("allowOverwrite: false") ||
-    zkouskaZdroj.includes("downloadUrl") ||
-    zkouskaZdroj.includes("token:") ||
-    zkouskaZdroj.includes("console.")
+    !dokument.includes("během ověřování bezpečnosti úložiště") ||
+    !dokument.includes("Veřejnou část NA KOLE") ||
+    !dokument.includes("na-kole-etapa-1") ||
+    !dokument.includes("brana-na-kole-test") ||
+    !dokument.includes("na-kole-prostredi-overeno") ||
+    dokument.includes("vercel_blob")
   ) {
-    chyba("zkouška obchází pojistku nebo pouští adresu");
+    chyba("dokument prostředí neříká rozsah zákazu veřejných stránek");
   }
-  hotovo("zkouška používá put, get, del a list jen přes pojistku");
-
-  const pamet = new Map<string, string>();
-  const uspesna = await vyhodnotitZkousku({
-    seznam: async () => ({ pocet: pamet.size, dalsi: false }),
-    zapis: async (cesta, obsah) => {
-      pamet.set(cesta, obsah);
-      return { cesta };
-    },
-    cist: async (cesta) => {
-      const text = pamet.get(cesta);
-      if (text === undefined) throw new Error("chybi");
-      return text;
-    },
-    smazat: async (cesta) => {
-      if (!pamet.delete(cesta)) throw new Error("chybi");
-    },
-  });
-  if (
-    uspesna.zapis !== "ok" ||
-    uspesna.cteni !== "shoda" ||
-    uspesna.smazani !== "ok" ||
-    uspesna.prazdne !== "ano" ||
-    pamet.size !== 0 ||
-    uspesna.duvod
-  ) {
-    chyba("úspěšná zkouška nenechala úložiště prázdné");
-  }
-  hotovo("zkouška zapíše, ověří obsah, smaže jen svůj soubor a skončí prázdná");
-
-  let zapisVolan = false;
-  const obsazeno = await vyhodnotitZkousku({
-    seznam: async () => ({ pocet: 1, dalsi: false }),
-    zapis: async () => {
-      zapisVolan = true;
-      return { cesta: NA_KOLE_ZKOUSKA_CESTA };
-    },
-    cist: async () => NA_KOLE_ZKOUSKA_OBSAH,
-    smazat: async () => undefined,
-  });
-  if (obsazeno.zapis !== "stop" || obsazeno.duvod !== "obsazeno" || zapisVolan) {
-    chyba("obsazené úložiště zkouška přesto zapisuje");
-  }
-  hotovo("zkouška do neprázdného úložiště nezapíše");
-
-  let smazaniVolano = false;
-  const neshoda = await vyhodnotitZkousku({
-    seznam: async () => ({ pocet: 0, dalsi: false }),
-    zapis: async (cesta) => ({ cesta }),
-    cist: async () => "jiny obsah",
-    smazat: async () => {
-      smazaniVolano = true;
-    },
-  });
-  if (neshoda.zapis !== "ok" || neshoda.cteni !== "neshoda" || neshoda.duvod !== "neshoda" || smazaniVolano) {
-    chyba("při neshodě obsahu zkouška maže");
-  }
-  hotovo("neshoda obsahu zkoušku zastaví před smazáním");
-
-  nastavitBeh("preview", NA_KOLE_TESTOVACI_VETEV);
-  nastavitOidc(undefined);
-  nastavitKontext(undefined);
-  const bezOidc = await provestZkouskuUloziste();
-  if (
-    bezOidc.zapis !== "stop" ||
-    bezOidc.duvod !== "pojistka" ||
-    bezOidc.cteni !== "neprovedeno" ||
-    bezOidc.smazani !== "neprovedeno"
-  ) {
-    chyba("bez OIDC zkouška neskončila před sítí");
-  }
-  hotovo("bez OIDC zkouška síť nezavolá");
+  hotovo("dokument popisuje prostředí a dočasný zákaz veřejných stránek");
 
   nastavitBeh("production", "main");
   if (jeNaKoleTestovaciBeh()) chyba("produkce je omylem testovací běh");
@@ -455,9 +376,3 @@ try {
 }
 
 console.log(`Všechny kontroly prošly: ${ok}`);
-}
-
-spustit().catch((chybaBeh) => {
-  console.error(chybaBeh instanceof Error ? chybaBeh.message : "zkouška selhala");
-  process.exit(1);
-});
