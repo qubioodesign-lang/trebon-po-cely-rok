@@ -24,7 +24,7 @@ export function NaKoleAdminOdhlaseni() {
       type="button"
       onClick={handleOdhlaseni}
       disabled={probiha}
-      className="odkaz-jemny text-sm"
+      className="odkaz-jemny inline-flex min-h-11 items-center text-sm"
     >
       odhlásit se
     </button>

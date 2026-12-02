@@ -7,5 +7,5 @@ export default async function StrankaNaKoleAdmin() {
     return null;
   }
 
-  redirect(naKoleAdminCesta("sprava/zastavky"));
+  redirect(naKoleAdminCesta("sprava/mista"));
 }

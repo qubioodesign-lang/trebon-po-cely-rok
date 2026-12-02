@@ -2,6 +2,7 @@ import Link from "next/link";
 import { NaKoleAdminOdhlaseni } from "@/components/na-kole/admin/NaKoleAdminOdhlaseni";
 import {
   NA_KOLE_ADMIN_HLAVNI_CASTI,
+  NA_KOLE_ADMIN_NADPIS,
   NA_KOLE_ADMIN_SPRAVA_SEKCE,
   naKoleAdminCesta,
   type NaKoleAdminHlavniCast,
@@ -13,6 +14,9 @@ type NaKoleAdminObalProps = {
   aktivniSpravaSekce?: NaKoleAdminSpravaSekce;
   children: React.ReactNode;
 };
+
+const ODKAZ =
+  "inline-flex min-h-11 items-center text-sm";
 
 /**
  * Obal administrace Na kole.
@@ -26,12 +30,12 @@ export function NaKoleAdminObal({
   return (
     <>
       <header className="brana-admin-hlavicka space-y-3">
-        <div className="flex items-center justify-between gap-4">
-          <h1 className="brana-admin-nadpis">administrace na kole</h1>
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <h1 className="brana-admin-nadpis min-w-0">{NA_KOLE_ADMIN_NADPIS}</h1>
           <NaKoleAdminOdhlaseni />
         </div>
 
-        <nav className="flex flex-wrap gap-4" aria-label="Hlavní části administrace">
+        <nav className="flex flex-wrap gap-x-4" aria-label="Hlavní části administrace">
           {NA_KOLE_ADMIN_HLAVNI_CASTI.map((cast) => {
             const aktivni = cast.id === aktivniCast;
 
@@ -39,11 +43,9 @@ export function NaKoleAdminObal({
               <Link
                 key={cast.id}
                 href={naKoleAdminCesta(cast.segment)}
-                className={
-                  aktivni
-                    ? "text-sm font-medium text-text"
-                    : "text-sm font-light text-text-jemny"
-                }
+                className={`${ODKAZ} ${
+                  aktivni ? "font-medium text-text" : "font-light text-text-jemny"
+                }`}
                 aria-current={aktivni ? "page" : undefined}
               >
                 {cast.label}
@@ -54,7 +56,7 @@ export function NaKoleAdminObal({
 
         {aktivniCast === "sprava" ? (
           <nav
-            className="flex flex-wrap gap-4 border-t border-text-velmiJemny/15 pt-3"
+            className="flex flex-wrap gap-x-4 border-t border-text-velmiJemny/15 pt-3"
             aria-label="Sekce správy"
           >
             {NA_KOLE_ADMIN_SPRAVA_SEKCE.map((sekce) => {
@@ -64,11 +66,9 @@ export function NaKoleAdminObal({
                 <Link
                   key={sekce.id}
                   href={naKoleAdminCesta(sekce.segment)}
-                  className={
-                    aktivni
-                      ? "text-sm font-medium text-text"
-                      : "text-sm font-light text-text-jemny"
-                  }
+                  className={`${ODKAZ} ${
+                    aktivni ? "font-medium text-text" : "font-light text-text-jemny"
+                  }`}
                   aria-current={aktivni ? "page" : undefined}
                 >
                   {sekce.label}
@@ -79,7 +79,7 @@ export function NaKoleAdminObal({
         ) : null}
       </header>
 
-      <main className="brana-obal flex flex-1 flex-col">{children}</main>
+      <main className="brana-obal flex min-w-0 flex-1 flex-col">{children}</main>
     </>
   );
 }

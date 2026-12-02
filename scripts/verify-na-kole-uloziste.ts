@@ -619,12 +619,14 @@ async function hlavni(): Promise<void> {
   const docasnaStranka = join(root, "src/app/na-kole/admin/zkouska-uloziste");
   const napojeniZalohy = join(root, "src/lib/na-kole/zaloha/sit.ts");
   const zkouskaZalohy = join(root, "src/lib/na-kole/zaloha/zkouska.ts");
+  const spravaMist = join(root, "src/lib/na-kole/admin/mista-sit.ts");
   const ostatniNaKole = textSlozky(
     join(root, "src/lib/na-kole"),
     (cesta) =>
       cesta.includes(`${join("na-kole", "uloziste")}`) ||
       cesta === napojeniZalohy ||
-      cesta === zkouskaZalohy,
+      cesta === zkouskaZalohy ||
+      cesta === spravaMist,
   );
   const sitZalohy = readFileSync(napojeniZalohy, "utf8");
   const blob = readFileSync(join(root, "src/lib/na-kole/uloziste/blob.ts"), "utf8");
@@ -642,6 +644,11 @@ async function hlavni(): Promise<void> {
       sitZalohy.includes("vytvoritBlobUlozisteNaKole") &&
       sitZalohy.includes("jeAdminPrihlasen") &&
       sitZalohy.includes("jeNaKoleTestovaciBeh") &&
+      readFileSync(spravaMist, "utf8").includes("jeAdminPrihlasen") &&
+      readFileSync(spravaMist, "utf8").includes("jeNaKoleTestovaciBeh") &&
+      readFileSync(spravaMist, "utf8").includes("ulozitNaKolePrikaz") &&
+      readFileSync(spravaMist, "utf8").includes("nacistUlozenyNaKoleDokument") &&
+      !readFileSync(spravaMist, "utf8").includes("BLOB_READ_WRITE_TOKEN") &&
       blob.includes("jeNaKoleTestovaciBeh") &&
       blob.includes("allowOverwrite: etag !== null") &&
       blob.includes("useCache: false") &&

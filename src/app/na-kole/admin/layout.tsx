@@ -25,7 +25,7 @@ export default async function NaKoleAdminLayout({
   const prihlasen = await jeAdminPrihlasen();
 
   return (
-    <div className="brana-admin-root flex min-h-dvh flex-1 flex-col">
+    <div className="brana-admin-root flex min-h-dvh min-w-0 flex-1 flex-col overflow-x-hidden">
       {prihlasen ? children : <NaKoleAdminPrihlaseni />}
     </div>
   );
