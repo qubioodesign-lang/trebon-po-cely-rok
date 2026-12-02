@@ -619,14 +619,12 @@ async function hlavni(): Promise<void> {
   const docasnaStranka = join(root, "src/app/na-kole/admin/zkouska-uloziste");
   const napojeniZalohy = join(root, "src/lib/na-kole/zaloha/sit.ts");
   const zkouskaZalohy = join(root, "src/lib/na-kole/zaloha/zkouska.ts");
-  const zkouskaZalohySit = join(root, "src/lib/na-kole/zaloha/zkouska-sit.ts");
   const ostatniNaKole = textSlozky(
     join(root, "src/lib/na-kole"),
     (cesta) =>
       cesta.includes(`${join("na-kole", "uloziste")}`) ||
       cesta === napojeniZalohy ||
-      cesta === zkouskaZalohy ||
-      cesta === zkouskaZalohySit,
+      cesta === zkouskaZalohy,
   );
   const sitZalohy = readFileSync(napojeniZalohy, "utf8");
   const blob = readFileSync(join(root, "src/lib/na-kole/uloziste/blob.ts"), "utf8");

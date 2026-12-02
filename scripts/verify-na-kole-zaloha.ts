@@ -1127,27 +1127,17 @@ async function hlavni(): Promise<void> {
   const docasnaZkouska = join(root, "src/app/na-kole/admin/zkouska-zalohy");
   const cteniStavu = join(root, "src/app/na-kole/admin/stav-zaloh");
   const slozkaUklidu = join(root, "src/app/na-kole/admin/uklid-zalohy");
-  const aplikace = cestySouboru(join(root, "src/app")).filter(
-    (cesta) =>
-      !cesta.startsWith(docasnaZkouska) &&
-      !cesta.startsWith(cteniStavu) &&
-      !cesta.startsWith(slozkaUklidu) &&
-      readFileSync(cesta, "utf8").includes("na-kole/zaloha"),
+  const aplikace = cestySouboru(join(root, "src/app")).filter((cesta) =>
+    readFileSync(cesta, "utf8").includes("na-kole/zaloha"),
   );
   const textUklidu = readFileSync(join(root, "src/lib/na-kole/zaloha/uklid.ts"), "utf8");
-  const textUkliduSit = readFileSync(join(root, "src/lib/na-kole/zaloha/uklid-sit.ts"), "utf8");
-  const strankaUklidu = readFileSync(join(slozkaUklidu, "page.tsx"), "utf8");
-  const akceUklidu = readFileSync(join(slozkaUklidu, "actions.ts"), "utf8");
-  const strankaStavu = readFileSync(join(cteniStavu, "page.tsx"), "utf8");
   const bezneCteni = sit.slice(sit.indexOf("nacistZalohu: async"), sit.indexOf("ulozitZalohu:"));
   const cteniSdk = sit.slice(
     sit.indexOf("async function cistZalohuPodleSdk"),
     sit.indexOf("async function cistZalohuProPotvrzeniSmazani"),
   );
-  const prehledSit = sit.slice(sit.indexOf("export function nacistPrehledZalohNaKole"));
   const sdk = readFileSync(join(root, "node_modules/@vercel/blob/dist/index.js"), "utf8");
   const getSdk = sdk.slice(sdk.indexOf("// src/get.ts"), sdk.indexOf("// src/list.ts"));
-  const zkouskaSit = readFileSync(join(root, "src/lib/na-kole/zaloha/zkouska-sit.ts"), "utf8");
   const cestaZiveho = "na-kole/dokument.json";
   const cestaZalohy = cestaZalohyNaKole(idUplne);
   overit(
@@ -1164,9 +1154,11 @@ async function hlavni(): Promise<void> {
       sit.includes("vyhradneProSpravce") &&
       sit.includes("jeNaKoleTestovaciBeh") &&
       !sit.includes(cestaZiveho) &&
-      existsSync(docasnaZkouska) &&
-      existsSync(cteniStavu) &&
-      existsSync(slozkaUklidu) &&
+      !existsSync(docasnaZkouska) &&
+      !existsSync(cteniStavu) &&
+      !existsSync(slozkaUklidu) &&
+      !existsSync(join(root, "src/lib/na-kole/zaloha/zkouska-sit.ts")) &&
+      !existsSync(join(root, "src/lib/na-kole/zaloha/uklid-sit.ts")) &&
       readFileSync(join(root, "src/lib/na-kole/zaloha/obalka.ts"), "utf8").includes(
         ID_BEZPECNOSTNI_ZALOHY_UKLIDU,
       ) &&
@@ -1175,19 +1167,9 @@ async function hlavni(): Promise<void> {
       !textUklidu.includes("vytvoritZalohu") &&
       !textUklidu.includes("ulozitZivy") &&
       !textUklidu.includes("put(") &&
-      textUkliduSit.includes("smazatJednuZalohuNaKole") &&
-      textUkliduSit.includes("overitAbsenciZalohyNaKole") &&
-      textUkliduSit.includes("jeAdminPrihlasen") &&
-      textUkliduSit.includes("jeNaKoleTestovaciBeh") &&
-      !textUkliduSit.includes("vytvoritZalohuDokumentuNaKole") &&
-      !textUkliduSit.includes("ulozitNaKolePrikaz") &&
-      sit.includes("export function overitAbsenciZalohyNaKole") &&
       sit.includes("cistZalohuPodleSdk(id)") &&
-      strankaUklidu.includes("jeAdminPrihlasen") &&
-      strankaUklidu.includes("jeNaKoleTestovaciBeh") &&
-      !strankaUklidu.includes("del(") &&
-      !strankaUklidu.includes("put(") &&
-      akceUklidu.includes("spustitUklidZalohyAkce") &&
+      !sit.includes("nacistPrehledZalohNaKole") &&
+      !sit.includes("overitAbsenciZalohyNaKole") &&
       bezneCteni.includes("vysledek === null || !vysledek.stream") &&
       bezneCteni.includes('return { stav: "nedostupne" }') &&
       !bezneCteni.includes("vyhodnotitTeloGetPriPotvrzeniSmazani") &&
@@ -1201,26 +1183,15 @@ async function hlavni(): Promise<void> {
           sit.indexOf("async function cistZalohuPodleSdk"),
         )
         .includes("cistZalohuPodleSdk") &&
-      prehledSit.includes("cistZalohuProPrehled") &&
-      prehledSit.includes("list(") &&
-      !prehledSit.includes("del(") &&
-      !prehledSit.includes("put(") &&
-      strankaStavu.includes("jeAdminPrihlasen") &&
-      strankaStavu.includes("jeNaKoleTestovaciBeh") &&
-      strankaStavu.includes("nacistPrehledZalohNaKole") &&
-      !strankaStavu.includes("del(") &&
-      !strankaStavu.includes("put(") &&
+      sit.includes("vytvoritZalohuDokumentuNaKole") &&
+      sit.includes("obnovitDokumentNaKoleZeZalohy") &&
+      sit.includes("smazatJednuZalohuNaKole") &&
+      sit.includes("nacistUlozenyNaKoleDokument") &&
       getSdk.includes("if (response.status === 404)") &&
       getSdk.includes("return null;") &&
       getSdk.includes("if (response.status === 304)") &&
       getSdk.includes("stream: null") &&
       getSdk.includes('throw new BlobError("Response body is null")') &&
-      zkouskaSit.includes("vytvoritZalohuDokumentuNaKole") &&
-      zkouskaSit.includes("obnovitDokumentNaKoleZeZalohy") &&
-      zkouskaSit.includes("nacistUlozenyNaKoleDokument") &&
-      zkouskaSit.includes("ulozitNaKolePrikaz") &&
-      zkouskaSit.includes("jeAdminPrihlasen") &&
-      zkouskaSit.includes("jeNaKoleTestovaciBeh") &&
       cestaZalohy === `${NA_KOLE_PREFIX_ZALOH}${idUplne}.json` &&
       !cestaZiveho.startsWith(NA_KOLE_PREFIX_ZALOH),
   );
