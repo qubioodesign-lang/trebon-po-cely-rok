@@ -1,13 +1,17 @@
 import {
-  NA_KOLE_DNY,
   NA_KOLE_VERZE_DOKUMENTU,
   validovatNaKoleDokument,
   type NaKoleDokument,
   type NaKoleMisto,
-  type NaKoleStavDne,
-  type NaKoleTyden,
   type NaKoleZdroj,
 } from "@/lib/na-kole/model";
+import {
+  prelozitHlaseniProvozu,
+  sestavitTyden,
+  tydenFormulareNezjisteno,
+  tydenFormulareZTydne,
+  type TydenFormulare,
+} from "@/lib/na-kole/admin/provoz";
 
 type NacteniProSeznam = {
   stav: string;
@@ -15,13 +19,13 @@ type NacteniProSeznam = {
 };
 
 /**
- * Údaje formuláře místa. Provoz, sezony, výjimky, Výběr a kontrola
- * se tu nemění a při úpravě se berou z uloženého místa.
+ * Údaje formuláře místa. Sezony, výjimky, Výběr, kontrola a platnost
+ * běžného provozu se při úpravě berou z uloženého místa.
  */
 
 export const NA_KOLE_VYCHOZI_NAROCNOST = 2;
 
-export type CastFormulareMista = "misto" | "zdroje";
+export type CastFormulareMista = "misto" | "provoz" | "zdroje";
 
 export type ChybaFormulareMista = {
   ok: false;
@@ -30,7 +34,6 @@ export type ChybaFormulareMista = {
 };
 
 const VZOR_ID = /^[a-z0-9](?:[a-z0-9-]{0,78}[a-z0-9])?$/;
-const nezjisteno: NaKoleStavDne = { stav: "nezjisteno" };
 
 export type ZapisZdrojeFormulare = {
   id: string;
@@ -47,6 +50,7 @@ export type NavrhMistaFormulare = {
   kategorieNarocnosti: 1 | 2 | 3;
   poznamka: string;
   zdroje: readonly ZapisZdrojeFormulare[];
+  tyden: TydenFormulare;
 };
 
 export function prazdnyNavrhMista(): NavrhMistaFormulare {
@@ -58,6 +62,7 @@ export function prazdnyNavrhMista(): NavrhMistaFormulare {
     kategorieNarocnosti: NA_KOLE_VYCHOZI_NAROCNOST,
     poznamka: "",
     zdroje: [],
+    tyden: tydenFormulareNezjisteno(),
   };
 }
 
@@ -75,6 +80,7 @@ export function navrhZMista(misto: NaKoleMisto): NavrhMistaFormulare {
       odkaz: zdroj.odkaz ?? "",
       poznamka: zdroj.poznamka ?? "",
     })),
+    tyden: tydenFormulareZTydne(misto.bezny.tyden),
   };
 }
 
@@ -94,11 +100,15 @@ function volitelnyText(hodnota: string): string | null {
   return text === "" ? null : text;
 }
 
-function tydenNezjisteno(): NaKoleTyden {
-  return Object.fromEntries(NA_KOLE_DNY.map((den) => [den, nezjisteno])) as NaKoleTyden;
-}
-
 export function castFormulareZCesty(cesta: string): CastFormulareMista {
+  if (
+    cesta.includes(".bezny") ||
+    cesta.includes(".sezony") ||
+    cesta.includes(".vyjimky") ||
+    cesta.includes(".tyden")
+  ) {
+    return "provoz";
+  }
   if (
     cesta.includes(".zdroje") ||
     cesta.includes("kategorieNarocnosti") ||
@@ -165,10 +175,13 @@ function overitMisto(
   });
   if (!vysledek.ok) {
     const chyba = vysledek.chyby[0];
+    const cesta = chyba?.cesta ?? "";
+    const cast = castFormulareZCesty(cesta);
+    const zprava = chyba?.zprava ?? "Údaje nejsou platné.";
     return {
       ok: false,
-      hlaska: chyba?.zprava ?? "Údaje nejsou platné.",
-      cast: castFormulareZCesty(chyba?.cesta ?? ""),
+      hlaska: cast === "provoz" ? prelozitHlaseniProvozu(cesta, zprava) : zprava,
+      cast,
     };
   }
   const ulozene = vysledek.dokument.mista[0];
@@ -183,6 +196,8 @@ export function sestavitNoveMisto(
   if (!id) return { ok: false, hlaska: "Název je potřeba doplnit.", cast: "misto" };
   const zdroje = zdrojeZNavrhu(navrh.zdroje);
   if (!zdroje.ok) return zdroje;
+  const tyden = sestavitTyden(navrh.tyden);
+  if (!tyden.ok) return { ok: false, hlaska: tyden.hlaska, cast: "provoz" };
   if (navrh.kategorieNarocnosti !== 1 && navrh.kategorieNarocnosti !== 2 && navrh.kategorieNarocnosti !== 3) {
     return { ok: false, hlaska: "Náročnost správy musí být 1, 2, nebo 3.", cast: "zdroje" };
   }
@@ -201,19 +216,21 @@ export function sestavitNoveMisto(
       nejblizsiKontrola: null,
       pravidelnost: "individualni",
     },
-    bezny: { platnost: { typ: "neomezena" }, tyden: tydenNezjisteno() },
+    bezny: { platnost: { typ: "neomezena" }, tyden: tyden.tyden },
     sezony: [],
     vyjimky: [],
   });
 }
 
-/** Úprava mění jen údaje formuláře. Provoz a ostatní uložené části zůstávají. */
+/** Úprava mění údaje formuláře včetně běžného týdne. Ostatní uložené části zůstávají. */
 export function sestavitUpravuMista(
   puvodni: NaKoleMisto,
   navrh: NavrhMistaFormulare,
 ): { ok: true; misto: NaKoleMisto } | ChybaFormulareMista {
   const zdroje = zdrojeZNavrhu(navrh.zdroje);
   if (!zdroje.ok) return zdroje;
+  const tyden = sestavitTyden(navrh.tyden);
+  if (!tyden.ok) return { ok: false, hlaska: tyden.hlaska, cast: "provoz" };
   if (navrh.kategorieNarocnosti !== 1 && navrh.kategorieNarocnosti !== 2 && navrh.kategorieNarocnosti !== 3) {
     return { ok: false, hlaska: "Náročnost správy musí být 1, 2, nebo 3.", cast: "zdroje" };
   }
@@ -228,6 +245,7 @@ export function sestavitUpravuMista(
     kategorieNarocnosti: navrh.kategorieNarocnosti,
     zdroje: zdroje.zdroje,
     poznamka: volitelnyText(navrh.poznamka),
+    bezny: { platnost: kopie.bezny.platnost, tyden: tyden.tyden },
   });
 }
 

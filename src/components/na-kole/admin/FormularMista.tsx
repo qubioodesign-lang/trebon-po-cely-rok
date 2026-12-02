@@ -17,8 +17,10 @@ import {
   type NavrhMistaFormulare,
   type ZapisZdrojeFormulare,
 } from "@/lib/na-kole/admin/mista";
+import { prazdnyDen, type DenFormulare } from "@/lib/na-kole/admin/provoz";
 import { naKoleAdminCesta } from "@/lib/na-kole/admin/sekce";
 import type { NaKoleMisto } from "@/lib/na-kole/model";
+import { TydenniProvoz } from "@/components/na-kole/admin/TydenniProvoz";
 
 const NAROCNOST = [
   { hodnota: 1, barva: "#3f7d4e", text: "1 spolehlivý zdroj" },
@@ -133,6 +135,7 @@ export function FormularMista({
     () => new Set(rezim === "nove" ? ["misto"] : []),
   );
   const [rozbaleneZdroje, setRozbaleneZdroje] = useState<Set<string>>(() => new Set());
+  const [vzor, setVzor] = useState<DenFormulare>(() => prazdnyDen("otevreno"));
 
   const zpet = adresaZpet(hledani, puvodni?.id ?? null);
 
@@ -183,6 +186,7 @@ export function FormularMista({
       }
       if (dalsi) {
         setNavrh(prazdnyNavrhMista());
+        setVzor(prazdnyDen("otevreno"));
         setOtevrene(new Set(["misto"]));
         setRozbaleneZdroje(new Set());
         setHlaska("Uloženo.");
@@ -307,9 +311,16 @@ export function FormularMista({
                 ) : null}
 
                 {cast.id === "provoz" ? (
-                  <p className="text-sm text-text-jemny">
-                    Otevírací dobu, sezony a výjimky doplníme v další etapě. Nové místo má provoz nezjištěný.
-                  </p>
+                  <TydenniProvoz
+                    tyden={navrh.tyden}
+                    onChange={(tyden) => zmenit({ tyden })}
+                    vzor={vzor}
+                    onVzor={(den) => {
+                      setVzor(den);
+                      setHlaska(null);
+                    }}
+                    onHlaseni={setHlaska}
+                  />
                 ) : null}
 
                 {cast.id === "zdroje" ? (

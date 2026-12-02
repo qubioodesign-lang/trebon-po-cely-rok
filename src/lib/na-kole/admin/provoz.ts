@@ -1,0 +1,322 @@
+import {
+  NA_KOLE_DNY,
+  NA_KOLE_MEZE,
+  NA_KOLE_VERZE_DOKUMENTU,
+  validovatNaKoleDokument,
+  type NaKoleDen,
+  type NaKoleMisto,
+  type NaKoleStavDne,
+  type NaKoleTyden,
+} from "@/lib/na-kole/model";
+
+/**
+ * Rozpracovaná otevírací doba pro administraci.
+ * Stejný tvar dne půjde použít u sezon a výjimek.
+ * Vyhodnocení na datum zůstává v datovém modelu.
+ */
+
+export type StavDneFormulare = "otevreno" | "od" | "zavreno" | "nezjisteno";
+
+export type IntervalFormulare = {
+  od: string;
+  do: string;
+};
+
+export type DenFormulare = {
+  stav: StavDneFormulare;
+  od: string;
+  intervaly: IntervalFormulare[];
+};
+
+export type TydenFormulare = Record<NaKoleDen, DenFormulare>;
+
+export const NA_KOLE_DNU_VSEDNI: readonly NaKoleDen[] = [
+  "pondeli",
+  "utery",
+  "streda",
+  "ctvrtek",
+  "patek",
+];
+
+export const NA_KOLE_DNU_VIKEND: readonly NaKoleDen[] = ["sobota", "nedele"];
+
+export const NAZVY_DNU: Record<NaKoleDen, { kratce: string; sesta: string }> = {
+  pondeli: { kratce: "Po", sesta: "pondělí" },
+  utery: { kratce: "Út", sesta: "úterý" },
+  streda: { kratce: "St", sesta: "středy" },
+  ctvrtek: { kratce: "Čt", sesta: "čtvrtka" },
+  patek: { kratce: "Pá", sesta: "pátku" },
+  sobota: { kratce: "So", sesta: "soboty" },
+  nedele: { kratce: "Ne", sesta: "neděle" },
+};
+
+const VZOR_CASU = /^([01]\d|2[0-3]):([0-5]\d)$/;
+const VZOR_CASU_S_SEKUNDAMI = /^([01]\d|2[0-3]):([0-5]\d):[0-5]\d$/;
+
+export function prazdnyDen(stav: StavDneFormulare = "nezjisteno"): DenFormulare {
+  return {
+    stav,
+    od: "",
+    intervaly: stav === "otevreno" ? [{ od: "", do: "" }] : [],
+  };
+}
+
+export function tydenFormulareNezjisteno(): TydenFormulare {
+  return Object.fromEntries(NA_KOLE_DNY.map((den) => [den, prazdnyDen()])) as TydenFormulare;
+}
+
+export function denFormulareZeStavu(stav: NaKoleStavDne): DenFormulare {
+  if (stav.stav === "otevreno") {
+    return {
+      stav: "otevreno",
+      od: "",
+      intervaly: stav.intervaly.map((interval) => ({ od: interval.od, do: interval.do })),
+    };
+  }
+  if (stav.stav === "od") return { stav: "od", od: stav.od, intervaly: [] };
+  return { stav: stav.stav, od: "", intervaly: [] };
+}
+
+export function tydenFormulareZTydne(tyden: NaKoleTyden): TydenFormulare {
+  return Object.fromEntries(
+    NA_KOLE_DNY.map((den) => [den, denFormulareZeStavu(tyden[den])]),
+  ) as TydenFormulare;
+}
+
+export function kopirovatDen(den: DenFormulare): DenFormulare {
+  return {
+    stav: den.stav,
+    od: den.od,
+    intervaly: den.intervaly.map((interval) => ({ ...interval })),
+  };
+}
+
+export function zmenitDen(
+  tyden: TydenFormulare,
+  den: NaKoleDen,
+  hodnota: DenFormulare,
+): TydenFormulare {
+  return { ...tyden, [den]: kopirovatDen(hodnota) };
+}
+
+export function aplikovatNaDny(
+  tyden: TydenFormulare,
+  dny: readonly NaKoleDen[],
+  vzor: DenFormulare,
+): TydenFormulare {
+  const dalsi = { ...tyden };
+  for (const den of dny) dalsi[den] = kopirovatDen(vzor);
+  return dalsi;
+}
+
+export function zmenitStav(den: DenFormulare, stav: StavDneFormulare): DenFormulare {
+  if (stav === "otevreno" && den.intervaly.length === 0) {
+    return { ...den, stav, intervaly: [{ od: "", do: "" }] };
+  }
+  return { ...den, stav };
+}
+
+export function zmenitOd(den: DenFormulare, od: string): DenFormulare {
+  return { ...den, od };
+}
+
+export function zmenitInterval(
+  den: DenFormulare,
+  index: number,
+  pole: "od" | "do",
+  hodnota: string,
+): DenFormulare {
+  return {
+    ...den,
+    intervaly: den.intervaly.map((interval, poradi) =>
+      poradi === index ? { ...interval, [pole]: hodnota } : interval,
+    ),
+  };
+}
+
+export function pridatInterval(den: DenFormulare): DenFormulare | { hlaska: string } {
+  if (den.intervaly.length >= NA_KOLE_MEZE.intervalu) {
+    return {
+      hlaska: `Intervalů je moc. Odeberte některý. Den jich může mít nejvýš ${NA_KOLE_MEZE.intervalu}.`,
+    };
+  }
+  return { ...den, stav: "otevreno", intervaly: [...den.intervaly, { od: "", do: "" }] };
+}
+
+export function odebratInterval(den: DenFormulare, index: number): DenFormulare {
+  if (den.intervaly.length <= 1) return den;
+  return { ...den, intervaly: den.intervaly.filter((_, poradi) => poradi !== index) };
+}
+
+/** Jen nápověda pro redaktora. Platnost času rozhoduje datový model. */
+export function pokracujeDoDalsihoDne(od: string, konec: string): boolean {
+  const casOd = kanonickyCas(od);
+  const casDo = kanonickyCas(konec);
+  if (!casOd || !casDo) return false;
+  return casDo < casOd;
+}
+
+export function pripravitDen(
+  den: DenFormulare,
+  umisteni: NaKoleDen | "zadani",
+): { ok: true; stav: NaKoleStavDne } | { ok: false; hlaska: string } {
+  const uvod = umisteni === "zadani" ? "V zadání nahoře" : `U ${NAZVY_DNU[umisteni].sesta}`;
+  if (den.stav === "zavreno") return { ok: true, stav: { stav: "zavreno" } };
+  if (den.stav === "nezjisteno") return { ok: true, stav: { stav: "nezjisteno" } };
+  if (den.stav === "od") {
+    if (den.od.trim() === "") {
+      return {
+        ok: false,
+        hlaska: `${uvod} doplňte čas, od kdy je otevřeno. Konec zatím neznáte, proto stačí začátek. Například 11:00.`,
+      };
+    }
+    const cas = kanonickyCas(den.od);
+    if (!cas) return { ok: false, hlaska: `${uvod} zadejte čas ve tvaru 14:00.` };
+    return overitModelem({ stav: "od", od: cas }, umisteni, uvod);
+  }
+
+  if (den.intervaly.length === 0) {
+    return {
+      ok: false,
+      hlaska: `${uvod} doplňte začátek a konec, například 14:00 a 20:00.`,
+    };
+  }
+  if (den.intervaly.length > NA_KOLE_MEZE.intervalu) {
+    return {
+      ok: false,
+      hlaska: `${uvod} je intervalů moc. Odeberte některý, nejvýš jich může být ${NA_KOLE_MEZE.intervalu}.`,
+    };
+  }
+
+  const intervaly: { od: string; do: string }[] = [];
+  for (const interval of den.intervaly) {
+    if (interval.od.trim() === "" || interval.do.trim() === "") {
+      return {
+        ok: false,
+        hlaska: `${uvod} doplňte začátek a konec, například 14:00 a 20:00.`,
+      };
+    }
+    const od = kanonickyCas(interval.od);
+    const konec = kanonickyCas(interval.do);
+    if (!od || !konec) return { ok: false, hlaska: `${uvod} zadejte čas ve tvaru 14:00.` };
+    if (od === konec) {
+      return {
+        ok: false,
+        hlaska: `${uvod} zadejte různý začátek a konec. Stejný čas neznamená otevřeno celý den.`,
+      };
+    }
+    intervaly.push({ od, do: konec });
+  }
+  return overitModelem({ stav: "otevreno", intervaly }, umisteni, uvod);
+}
+
+export function aplikovatPripravenyDen(
+  tyden: TydenFormulare,
+  dny: readonly NaKoleDen[],
+  vzor: DenFormulare,
+): { ok: true; tyden: TydenFormulare } | { ok: false; hlaska: string } {
+  const pripraveno = pripravitDen(vzor, "zadani");
+  if (!pripraveno.ok) return pripraveno;
+  return { ok: true, tyden: aplikovatNaDny(tyden, dny, denFormulareZeStavu(pripraveno.stav)) };
+}
+
+export function sestavitTyden(
+  tyden: TydenFormulare,
+): { ok: true; tyden: NaKoleTyden } | { ok: false; hlaska: string } {
+  const hotovo = {} as NaKoleTyden;
+  for (const den of NA_KOLE_DNY) {
+    const pripraveno = pripravitDen(tyden[den], den);
+    if (!pripraveno.ok) return pripraveno;
+    hotovo[den] = pripraveno.stav;
+  }
+  return { ok: true, tyden: hotovo };
+}
+
+export function prelozitHlaseniProvozu(cesta: string, zprava: string): string {
+  const den = denZCesty(cesta);
+  const uvod = den ? `U ${NAZVY_DNU[den].sesta}` : "V provozu";
+  return textHlaseni(zprava, uvod);
+}
+
+function denZCesty(cesta: string): NaKoleDen | null {
+  for (const den of NA_KOLE_DNY) {
+    if (cesta.includes(`.${den}`)) return den;
+  }
+  return null;
+}
+
+function textHlaseni(zprava: string, uvod: string): string {
+  if (zprava.includes("přes půlnoc")) {
+    return `${uvod} pokračuje provoz po půlnoci a kryje se s dalším dnem. Posuňte začátek dalšího dne, nebo u něj zvolte Zavřeno či Nezjištěno.`;
+  }
+  if (zprava.includes("překrývají")) {
+    return `${uvod} se intervaly překrývají. Upravte je tak, aby se nekryly.`;
+  }
+  if (zprava.includes("stejný čas")) {
+    return `${uvod} zadejte různý začátek a konec. Stejný čas neznamená otevřeno celý den.`;
+  }
+  if (zprava.includes("HH:MM")) {
+    return `${uvod} zadejte čas ve tvaru 14:00.`;
+  }
+  if (zprava.includes("aspoň jeden")) {
+    return `${uvod} doplňte začátek a konec, například 14:00 a 20:00.`;
+  }
+  if (zprava.includes("nejvýš")) {
+    return `${uvod} je intervalů moc. Odeberte některý, nejvýš jich může být ${NA_KOLE_MEZE.intervalu}.`;
+  }
+  if (zprava.toLowerCase().includes("null")) {
+    return `${uvod} zkontrolujte časy a uložte znovu.`;
+  }
+  return zprava;
+}
+
+function kanonickyCas(hodnota: string): string | null {
+  const text = hodnota.trim();
+  const sSekundami = VZOR_CASU_S_SEKUNDAMI.exec(text);
+  if (sSekundami) return `${sSekundami[1]}:${sSekundami[2]}`;
+  return VZOR_CASU.test(text) ? text : null;
+}
+
+function overitModelem(
+  stav: NaKoleStavDne,
+  umisteni: NaKoleDen | "zadani",
+  uvod: string,
+): { ok: true; stav: NaKoleStavDne } | { ok: false; hlaska: string } {
+  const den = umisteni === "zadani" ? "pondeli" : umisteni;
+  const tyden = Object.fromEntries(
+    NA_KOLE_DNY.map((klic) => [klic, { stav: "nezjisteno" }]),
+  ) as NaKoleTyden;
+  tyden[den] = stav;
+  const vysledek = validovatNaKoleDokument({
+    verze: NA_KOLE_VERZE_DOKUMENTU,
+    mista: [mistoProOvereni(tyden)],
+  });
+  if (vysledek.ok) {
+    const ulozeny = vysledek.dokument.mista[0]?.bezny.tyden[den];
+    return ulozeny ? { ok: true, stav: ulozeny } : { ok: false, hlaska: `${uvod} zkontrolujte časy a uložte znovu.` };
+  }
+  const zprava = vysledek.chyby[0]?.zprava ?? "Údaje nejsou platné.";
+  return { ok: false, hlaska: textHlaseni(zprava, uvod) };
+}
+
+function mistoProOvereni(tyden: NaKoleTyden): NaKoleMisto {
+  return {
+    id: "overeni-dne",
+    nazev: "Ověření dne",
+    mistopis: null,
+    odkazMapy: null,
+    verejne: true,
+    vyber: { zarazeno: false },
+    kategorieNarocnosti: 2,
+    zdroje: [],
+    poznamka: null,
+    kontrola: {
+      posledniOvereni: null,
+      nejblizsiKontrola: null,
+      pravidelnost: "individualni",
+    },
+    bezny: { platnost: { typ: "neomezena" }, tyden },
+    sezony: [],
+    vyjimky: [],
+  };
+}

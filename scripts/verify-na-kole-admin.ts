@@ -19,10 +19,21 @@ import {
   prazdnyNavrhMista,
   prepnoutCast,
   seraditMistaAbecedne,
+  navrhZMista,
   sestavitNoveMisto,
   sestavitUpravuMista,
   type NavrhMistaFormulare,
 } from "../src/lib/na-kole/admin/mista";
+import {
+  NA_KOLE_DNU_VIKEND,
+  NA_KOLE_DNU_VSEDNI,
+  aplikovatNaDny,
+  aplikovatPripravenyDen,
+  prazdnyDen,
+  tydenFormulareNezjisteno,
+  zmenitDen,
+  type DenFormulare,
+} from "../src/lib/na-kole/admin/provoz";
 import { NA_KOLE_DNY, validovatNaKoleDokument, type NaKoleMisto } from "../src/lib/na-kole/model";
 import {
   prikazOdebratMisto,
@@ -46,6 +57,14 @@ function overit(nazev: string, podminka: boolean): void {
 
 function navrh(zmena: Partial<NavrhMistaFormulare> = {}): NavrhMistaFormulare {
   return { ...prazdnyNavrhMista(), nazev: "Hájenka", mistopis: "u rybníka", ...zmena };
+}
+
+function denOtevreno(od: string, konec: string, dalsi?: { od: string; do: string }): DenFormulare {
+  return {
+    stav: "otevreno",
+    od: "",
+    intervaly: dalsi ? [{ od, do: konec }, dalsi] : [{ od, do: konec }],
+  };
 }
 
 function zapsat(zaklad: NaKoleDokument | null, prikaz: ReturnType<typeof prikazZalozitMisto>): NaKoleDokument | "zastaveno" {
@@ -154,7 +173,11 @@ if (zaklad.ok) {
 }
 
 if (bohate) {
-  const uprava = sestavitUpravuMista(bohate, navrh({ nazev: "Nová hájenka", verejne: false }));
+  const uprava = sestavitUpravuMista(bohate, {
+    ...navrhZMista(bohate),
+    nazev: "Nová hájenka",
+    verejne: false,
+  });
   overit("úprava zachová identifikátor", uprava.ok && uprava.misto.id === bohate.id);
   overit(
     "úprava zachová provoz, Výběr, kontrolu, sezony a výjimky",
@@ -219,6 +242,188 @@ overit(
 overit("lze otevřít více částí najednou", obe.has("misto") && obe.has("zdroje"));
 overit("chyba mapy patří k místu", !chybaMapy.ok && chybaMapy.cast === "misto");
 overit("chyba zdroje patří ke zdrojům", !chybaZdroje.ok && chybaZdroje.cast === "zdroje");
+
+const vsechny = aplikovatPripravenyDen(
+  tydenFormulareNezjisteno(),
+  NA_KOLE_DNY,
+  denOtevreno("11:00", "20:00"),
+);
+overit(
+  "stejná doba pro všechny dny",
+  vsechny.ok &&
+    NA_KOLE_DNY.every((den) => {
+      const stav = vsechny.tyden[den];
+      return stav.stav === "otevreno" && stav.intervaly[0]?.od === "11:00" && stav.intervaly[0]?.do === "20:00";
+    }),
+);
+const prazdneZadani = aplikovatPripravenyDen(
+  tydenFormulareNezjisteno(),
+  NA_KOLE_DNY,
+  prazdnyDen("otevreno"),
+);
+overit(
+  "prázdné zadání týden nemění a poradí čas",
+  !prazdneZadani.ok && prazdneZadani.hlaska.includes("14:00") && prazdneZadani.hlaska.includes("zadání"),
+);
+const vsedni = aplikovatPripravenyDen(
+  tydenFormulareNezjisteno(),
+  NA_KOLE_DNU_VSEDNI,
+  denOtevreno("14:00", "20:00"),
+);
+const sVikendem = vsedni.ok
+  ? aplikovatPripravenyDen(vsedni.tyden, NA_KOLE_DNU_VIKEND, denOtevreno("10:00", "22:00"))
+  : vsedni;
+overit(
+  "víkend má jinou dobu než pracovní dny",
+  sVikendem.ok &&
+    sVikendem.tyden.patek.stav === "otevreno" &&
+    sVikendem.tyden.patek.intervaly[0]?.od === "14:00" &&
+    sVikendem.tyden.sobota.stav === "otevreno" &&
+    sVikendem.tyden.sobota.intervaly[0]?.od === "10:00" &&
+    sVikendem.tyden.nedele.intervaly[0]?.do === "22:00",
+);
+const jenUtery = sVikendem.ok ? zmenitDen(sVikendem.tyden, "utery", prazdnyDen("zavreno")) : null;
+overit(
+  "změna jediného dne nechá ostatní dny",
+  jenUtery !== null &&
+    jenUtery.utery.stav === "zavreno" &&
+    jenUtery.pondeli.stav === "otevreno" &&
+    jenUtery.pondeli.intervaly[0]?.do === "20:00" &&
+    jenUtery.sobota.intervaly[0]?.od === "10:00",
+);
+const zavreneDny = aplikovatNaDny(tydenFormulareNezjisteno(), NA_KOLE_DNY, prazdnyDen("zavreno"));
+const nezjisteneDny = aplikovatNaDny(zavreneDny, NA_KOLE_DNY, prazdnyDen());
+overit(
+  "zavřeno a nezjištěno se liší",
+  zavreneDny.utery.stav === "zavreno" && nezjisteneDny.utery.stav === "nezjisteno",
+);
+const otevrenoOd = aplikovatPripravenyDen(tydenFormulareNezjisteno(), ["nedele"], {
+  stav: "od",
+  od: "11:00",
+  intervaly: [],
+});
+overit(
+  "otevřeno od nemění ostatní dny",
+  otevrenoOd.ok &&
+    otevrenoOd.tyden.nedele.stav === "od" &&
+    otevrenoOd.tyden.nedele.od === "11:00" &&
+    otevrenoOd.tyden.sobota.stav === "nezjisteno",
+);
+const dvaIntervaly = aplikovatPripravenyDen(
+  tydenFormulareNezjisteno(),
+  ["ctvrtek"],
+  denOtevreno("11:00", "14:00", { od: "17:00", do: "22:00" }),
+);
+overit(
+  "dva intervaly v jednom dni",
+  dvaIntervaly.ok &&
+    dvaIntervaly.tyden.ctvrtek.stav === "otevreno" &&
+    dvaIntervaly.tyden.ctvrtek.intervaly.length === 2 &&
+    dvaIntervaly.tyden.ctvrtek.intervaly[0]?.od === "11:00" &&
+    dvaIntervaly.tyden.ctvrtek.intervaly[1]?.od === "17:00",
+);
+const presPulnoc = sestavitNoveMisto(
+  navrh({ tyden: zmenitDen(tydenFormulareNezjisteno(), "sobota", denOtevreno("18:00", "02:00")) }),
+);
+overit(
+  "provoz přes půlnoc se uloží",
+  presPulnoc.ok &&
+    presPulnoc.misto.bezny.tyden.sobota.stav === "otevreno" &&
+    presPulnoc.misto.bezny.tyden.sobota.intervaly[0]?.do === "02:00" &&
+    presPulnoc.misto.bezny.tyden.nedele.stav === "nezjisteno",
+);
+const celyTydenPulnoc = sestavitNoveMisto(
+  navrh({
+    tyden: aplikovatNaDny(tydenFormulareNezjisteno(), NA_KOLE_DNY, denOtevreno("18:00", "02:00")),
+  }),
+);
+overit("celý týden přes půlnoc je platný", celyTydenPulnoc.ok);
+const kolizePulnoci = sestavitNoveMisto(
+  navrh({
+    tyden: {
+      ...tydenFormulareNezjisteno(),
+      sobota: denOtevreno("18:00", "02:00"),
+      nedele: denOtevreno("01:00", "12:00"),
+    },
+  }),
+);
+overit(
+  "přesah po půlnoci má návod a patří k provozu",
+  !kolizePulnoci.ok &&
+    kolizePulnoci.cast === "provoz" &&
+    kolizePulnoci.hlaska.includes("půlnoci") &&
+    kolizePulnoci.hlaska.includes("Zavřeno") &&
+    !kolizePulnoci.hlaska.toLowerCase().includes("null"),
+);
+const prekryv = sestavitNoveMisto(
+  navrh({
+    tyden: zmenitDen(
+      tydenFormulareNezjisteno(),
+      "pondeli",
+      denOtevreno("11:00", "18:00", { od: "17:00", do: "22:00" }),
+    ),
+  }),
+);
+overit(
+  "překryv intervalů má návod",
+  !prekryv.ok && prekryv.cast === "provoz" && prekryv.hlaska.includes("pondělí") && prekryv.hlaska.includes("překrývají"),
+);
+const stejnyCas = sestavitNoveMisto(
+  navrh({ tyden: zmenitDen(tydenFormulareNezjisteno(), "patek", denOtevreno("10:00", "10:00")) }),
+);
+overit(
+  "stejný čas není celý den",
+  !stejnyCas.ok && stejnyCas.cast === "provoz" && stejnyCas.hlaska.includes("Stejný čas"),
+);
+const bezZacatku = sestavitNoveMisto(
+  navrh({
+    tyden: zmenitDen(tydenFormulareNezjisteno(), "nedele", { stav: "od", od: "", intervaly: [] }),
+  }),
+);
+overit(
+  "chybějící začátek má návod",
+  !bezZacatku.ok && bezZacatku.cast === "provoz" && bezZacatku.hlaska.includes("11:00"),
+);
+const vseZavreno = sestavitNoveMisto(
+  navrh({ tyden: aplikovatNaDny(tydenFormulareNezjisteno(), NA_KOLE_DNY, prazdnyDen("zavreno")) }),
+);
+overit(
+  "všechny dny zavřeno se uloží",
+  vseZavreno.ok && NA_KOLE_DNY.every((den) => vseZavreno.misto.bezny.tyden[den].stav === "zavreno"),
+);
+if (presPulnoc.ok) {
+  const nactene = sestavitUpravuMista(presPulnoc.misto, navrhZMista(presPulnoc.misto));
+  overit(
+    "uložený provoz se znovu načte",
+    nactene.ok &&
+      JSON.stringify(nactene.misto.bezny.tyden) === JSON.stringify(presPulnoc.misto.bezny.tyden),
+  );
+}
+if (bohate) {
+  const zmenaDne = sestavitUpravuMista(bohate, {
+    ...navrhZMista(bohate),
+    tyden: zmenitDen(navrhZMista(bohate).tyden, "utery", prazdnyDen("zavreno")),
+  });
+  overit(
+    "změna dne zachová platnost, sezony, výjimky, kontrolu a Výběr",
+    zmenaDne.ok &&
+      zmenaDne.misto.bezny.tyden.utery.stav === "zavreno" &&
+      JSON.stringify(zmenaDne.misto.bezny.tyden.sobota) === JSON.stringify(bohate.bezny.tyden.sobota) &&
+      JSON.stringify(zmenaDne.misto.bezny.platnost) === JSON.stringify(bohate.bezny.platnost) &&
+      JSON.stringify(zmenaDne.misto.sezony) === JSON.stringify(bohate.sezony) &&
+      JSON.stringify(zmenaDne.misto.vyjimky) === JSON.stringify(bohate.vyjimky) &&
+      JSON.stringify(zmenaDne.misto.kontrola) === JSON.stringify(bohate.kontrola) &&
+      JSON.stringify(zmenaDne.misto.vyber) === JSON.stringify(bohate.vyber),
+  );
+}
+const rozepsanyProvoz = navrh({
+  tyden: zmenitDen(tydenFormulareNezjisteno(), "pondeli", denOtevreno("11:00", "20:00")),
+});
+const sbalenyProvoz = prepnoutCast(new Set(["provoz"]), "provoz");
+overit(
+  "sbalení provozu nemění rozpracovaný týden",
+  !sbalenyProvoz.has("provoz") && rozepsanyProvoz.tyden.pondeli.intervaly[0]?.od === "11:00",
+);
 overit(
   "otevře se jen bezpečný https odkaz",
   odkazZdrojeKOtevreni("https://example.com/zdroj") !== null &&
@@ -249,6 +454,7 @@ overit(
 const facebook = readFileSync(join(root, "src/app/na-kole/admin/sprava/facebook/page.tsx"), "utf8");
 const upozorneni = readFileSync(join(root, "src/app/na-kole/admin/sprava/upozorneni/page.tsx"), "utf8");
 const standard = readFileSync(join(root, "src/app/na-kole/admin/na-kole-admin.css"), "utf8");
+const obsluha = readFileSync(join(root, "src/components/na-kole/admin/TydenniProvoz.tsx"), "utf8");
 overit(
   "Facebook a upozornění nic neodesílají",
   facebook.includes("Facebook") &&
@@ -270,6 +476,16 @@ overit(
     standard.includes("font-weight: 600") &&
     standard.includes("font-size: 1rem") &&
     !standard.includes("min-width: 700px"),
+);
+overit(
+  "rychlé zadání je v administraci",
+  obsluha.includes("Všechny dny") &&
+    obsluha.includes("Po–Pá") &&
+    obsluha.includes("So–Ne") &&
+    obsluha.includes("Zavřeno všude") &&
+    obsluha.includes("Nezjištěno všude") &&
+    obsluha.includes("Další interval") &&
+    obsluha.includes("Nezjištěno není zavřeno"),
 );
 
 if (selhani > 0) {

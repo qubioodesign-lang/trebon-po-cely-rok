@@ -3,6 +3,7 @@
 import {
   sestavitNoveMisto,
   sestavitUpravuMista,
+  type CastFormulareMista,
   type NavrhMistaFormulare,
 } from "@/lib/na-kole/admin/mista";
 import {
@@ -15,7 +16,7 @@ import { NA_KOLE_VERZE_DOKUMENTU, validovatNaKoleDokument, type NaKoleMisto } fr
 export type VysledekAkceMista =
   | { stav: "ulozeno"; id: string; hlaska: string }
   | { stav: "odmitnuto"; hlaska: string }
-  | { stav: "neulozeno"; hlaska: string; cast?: "misto" | "zdroje" };
+  | { stav: "neulozeno"; hlaska: string; cast?: CastFormulareMista };
 
 function prevest(
   vysledek: { stav: string; hlaska?: string },
