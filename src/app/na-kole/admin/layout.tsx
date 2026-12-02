@@ -1,10 +1,22 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { NaKoleAdminPrihlaseni } from "@/components/na-kole/admin/NaKoleAdminPrihlaseni";
 import { jeAdminPrihlasen } from "@/lib/autentizace";
 import "../../brana/brana.css";
 import "./na-kole-admin.css";
 
 export const dynamic = "force-dynamic";
+
+/**
+ * Systémový kalendář data se na úzkém telefonu vejde jen při povoleném přiblížení.
+ * Zámek zůstává na veřejném webu. Týká se jen této administrace.
+ */
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 5,
+  userScalable: true,
+  themeColor: "#FAF8F5",
+};
 
 export const metadata: Metadata = {
   title: "Administrace Na kole",
