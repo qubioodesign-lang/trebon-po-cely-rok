@@ -4,6 +4,7 @@ import { list } from "@/lib/blob-sit";
 import { ziskatEnv } from "@/lib/env-blob";
 import {
   jeNaKoleTestovaciBeh,
+  duvodCteniZChyby,
   rozhodnoutKontroluUloziste,
   vysledekCteniSeznamu,
   type VysledekCteniTokenu,
@@ -28,8 +29,8 @@ async function cistJednimTokenem(
       pocet: seznam.blobs.length,
       dalsi: seznam.hasMore,
     });
-  } catch {
-    return vysledekCteniSeznamu(null);
+  } catch (chyba) {
+    return duvodCteniZChyby(chyba);
   }
 }
 

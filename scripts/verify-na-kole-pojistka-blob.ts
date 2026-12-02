@@ -5,9 +5,16 @@
 import fs from "fs";
 import path from "path";
 import {
+  BlobAccessError,
+  BlobStoreNotFoundError,
+  BlobStoreSuspendedError,
+  BlobUnknownError,
+} from "@vercel/blob";
+import {
   NA_KOLE_TESTOVACI_ULOZISTE,
   NA_KOLE_TESTOVACI_VETEV,
   PojistkaBlobChyba,
+  duvodCteniZChyby,
   identitaTokenu,
   jeNaKoleTestovaciBeh,
   rozhodnoutKontroluUloziste,
@@ -140,21 +147,65 @@ try {
 
   const prazdne = vysledekCteniSeznamu({ pocet: 0, dalsi: false });
   const neco = vysledekCteniSeznamu({ pocet: 1, dalsi: true });
-  const neplatne = vysledekCteniSeznamu(null);
-  const cteniJson = JSON.stringify({ prazdne, neco, neplatne });
-  if (
-    prazdne.stav !== "platny" ||
-    prazdne.pocet !== 0 ||
-    neco.stav !== "platny" ||
-    neco.pocet < 1 ||
-    neplatne.stav !== "neplatny" ||
-    neplatne.pocet !== 0 ||
-    cteniJson.includes("http") ||
-    cteniJson.includes(testovaci)
-  ) {
-    chyba("čtecí výsledek pouští adresu nebo špatný počet");
+  const neuplne = vysledekCteniSeznamu(null);
+  const zamitnuto = duvodCteniZChyby(new BlobAccessError());
+  const nenalezeno = duvodCteniZChyby(new BlobStoreNotFoundError());
+  const pozastaveno = duvodCteniZChyby(new BlobStoreSuspendedError());
+  const pojistka = duvodCteniZChyby(new PojistkaBlobChyba());
+  const sitova = duvodCteniZChyby(new TypeError("fetch failed"));
+  const httpChyba = Object.assign(new BlobUnknownError(), { status: 503 });
+  const jine = duvodCteniZChyby(httpChyba);
+  const tajna = new TypeError("vercel_blob_rw_tajnyToken_nesmi_ven");
+  const cteniJson = JSON.stringify({
+    prazdne,
+    neco,
+    neuplne,
+    zamitnuto,
+    nenalezeno,
+    pozastaveno,
+    pojistka,
+    sitova,
+    jine,
+    tajna: duvodCteniZChyby(tajna),
+  });
+  if (prazdne.stav !== "platny" || prazdne.pocet !== 0) {
+    chyba("prázdné čtení nemá počet nula");
   }
-  hotovo("čtecí výsledek má jen platnost a počet");
+  if (neco.stav !== "platny" || neco.pocet < 1) {
+    chyba("neprázdné čtení nemá kladný počet");
+  }
+  if (neuplne.stav !== "neplatny" || "pocet" in neuplne) {
+    chyba("neúplná odpověď uvádí počet");
+  }
+  if (
+    zamitnuto.stav !== "neplatny" ||
+    zamitnuto.duvod !== "zamitnuto" ||
+    nenalezeno.stav !== "neplatny" ||
+    nenalezeno.duvod !== "nenalezeno" ||
+    pozastaveno.stav !== "neplatny" ||
+    pozastaveno.duvod !== "pozastaveno" ||
+    pojistka.stav !== "neplatny" ||
+    pojistka.duvod !== "pojistka" ||
+    "pocet" in zamitnuto
+  ) {
+    chyba("známý důvod čtení nesedí");
+  }
+  if (
+    sitova.stav !== "neplatny" ||
+    sitova.duvod !== "jine" ||
+    sitova.sit !== true ||
+    sitova.typ !== "TypeError" ||
+    jine.stav !== "neplatny" ||
+    jine.duvod !== "jine" ||
+    jine.http !== 503 ||
+    jine.typ !== "BlobUnknownError" ||
+    cteniJson.includes(testovaci) ||
+    cteniJson.includes("tajnyToken") ||
+    cteniJson.includes("Síťové volání")
+  ) {
+    chyba("čtecí výsledek pouští tajemství nebo špatný důvod");
+  }
+  hotovo("čtecí výsledek rozliší důvod a při chybě neuvádí počet");
 
   const cestaDiagnostiky = path.join(
     process.cwd(),

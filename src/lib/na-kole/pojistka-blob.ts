@@ -21,6 +21,7 @@ export class PojistkaBlobChyba extends Error {
     super(
       "Testovací větev smí použít jen úložiště brana-na-kole-test. Síťové volání bylo zastaveno.",
     );
+    this.name = "PojistkaBlobChyba";
   }
 }
 
@@ -124,24 +125,105 @@ export type RozhodnutiKontrolyUloziste = {
   };
 };
 
-export type VysledekCteniTokenu = {
-  stav: "platny" | "neplatny";
-  pocet: number;
-};
+export type DuvodCteni =
+  | "zamitnuto"
+  | "nenalezeno"
+  | "pozastaveno"
+  | "pojistka"
+  | "jine";
+
+export type VysledekCteniTokenu =
+  | { stav: "platny"; pocet: number }
+  | {
+      stav: "neplatny";
+      duvod: DuvodCteni;
+      sit?: true;
+      http?: number;
+      typ?: string;
+    };
+
+const SITOVE_HLASKY = new Set([
+  "network error",
+  "Failed to fetch",
+  "NetworkError when attempting to fetch resource.",
+  "The Internet connection appears to be offline.",
+  "Load failed",
+  "Network request failed",
+  "fetch failed",
+  "terminated",
+  "Network request timed out",
+]);
+
+function bezpecnyTyp(error: unknown): string | undefined {
+  if (error instanceof PojistkaBlobChyba) return "PojistkaBlobChyba";
+  if (!error || typeof error !== "object") return undefined;
+  const nazev = (error as { constructor?: { name?: unknown } }).constructor?.name;
+  if (typeof nazev === "string" && /^[A-Za-z][A-Za-z0-9]{0,48}$/.test(nazev)) {
+    return nazev;
+  }
+  return undefined;
+}
+
+function bezpecnyHttp(error: unknown): number | undefined {
+  if (!error || typeof error !== "object") return undefined;
+  const zdroj = error as {
+    status?: unknown;
+    statusCode?: unknown;
+    response?: { status?: unknown };
+  };
+  for (const hodnota of [zdroj.status, zdroj.statusCode, zdroj.response?.status]) {
+    if (typeof hodnota === "number" && Number.isInteger(hodnota) && hodnota >= 100 && hodnota <= 599) {
+      return hodnota;
+    }
+  }
+  return undefined;
+}
+
+function jeSitovaChyba(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const chyba = error as { name?: unknown; message?: unknown };
+  return chyba.name === "TypeError" && typeof chyba.message === "string" && SITOVE_HLASKY.has(chyba.message);
+}
 
 /**
- * Z počtu souborů vráceného čtením složí odpověď.
- * Neplatné nebo neúplné čtení je neplatný token s nulou.
- * Adresy a názvy souborů se sem nedostanou.
+ * Z počtu souborů vráceného úspěšným čtením složí odpověď.
+ * Neúplná odpověď počet neuvádí, protože skutečný počet neznáme.
  */
 export function vysledekCteniSeznamu(
   vstup: { pocet: number; dalsi: boolean } | null,
 ): VysledekCteniTokenu {
   if (!vstup || !Number.isInteger(vstup.pocet) || vstup.pocet < 0) {
-    return { stav: "neplatny", pocet: 0 };
+    return { stav: "neplatny", duvod: "jine", typ: "NeuplnaOdpoved" };
   }
   const pocet = vstup.dalsi ? Math.max(vstup.pocet, 1) : vstup.pocet;
   return { stav: "platny", pocet };
+}
+
+/** Důvod selhání bez textu chyby, tokenu a adresy. */
+export function duvodCteniZChyby(error: unknown): VysledekCteniTokenu {
+  const typ = bezpecnyTyp(error);
+  const duvod: DuvodCteni =
+    typ === "PojistkaBlobChyba"
+      ? "pojistka"
+      : typ === "BlobAccessError"
+        ? "zamitnuto"
+        : typ === "BlobStoreNotFoundError"
+          ? "nenalezeno"
+          : typ === "BlobStoreSuspendedError"
+            ? "pozastaveno"
+            : "jine";
+
+  if (duvod !== "jine") return { stav: "neplatny", duvod };
+
+  const vysledek: Extract<VysledekCteniTokenu, { stav: "neplatny" }> = {
+    stav: "neplatny",
+    duvod,
+  };
+  if (jeSitovaChyba(error)) vysledek.sit = true;
+  const http = bezpecnyHttp(error);
+  if (http !== undefined) vysledek.http = http;
+  if (typ) vysledek.typ = typ;
+  return vysledek;
 }
 
 /** Čistá odpověď diagnostiky. Tokeny se do těla nedostanou. */
