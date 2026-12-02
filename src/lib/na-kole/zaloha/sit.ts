@@ -1,0 +1,173 @@
+import "server-only";
+
+import { unstable_noStore as noStore } from "next/cache";
+import { BlobNotFoundError, del, get, list, put } from "@/lib/blob-sit";
+import { jeAdminPrihlasen } from "@/lib/autentizace";
+import {
+  jeKonfliktZapisuNaKole,
+  jeNejasnyZapisNaKole,
+} from "@/lib/na-kole/uloziste/klasifikace";
+import {
+  nacistUlozenyNaKoleDokument,
+  vytvoritBlobUlozisteNaKole,
+} from "@/lib/na-kole/uloziste/blob";
+import { jeNaKoleTestovaciBeh } from "@/lib/na-kole/pojistka-blob";
+import {
+  cestaZalohyNaKole,
+  idZCestyZalohy,
+  NA_KOLE_PREFIX_ZALOH,
+  NA_KOLE_ZALOHA_HLASKY,
+} from "./obalka";
+import {
+  nacistSeznamZalohNaKole,
+  obnovitNaKoleZeZalohy,
+  smazatZalohuNaKole,
+  stahnoutZalohuNaKole,
+  vytvoritZalohuNaKole,
+  type VysledekCteniZalohy,
+  type VysledekZapisuZalohy,
+  type VysledekZapisuZiveho,
+  type ZalohaIo,
+} from "./operace";
+import { vyhradneProSpravce } from "./pristup";
+
+/**
+ * Jediné síťové napojení záloh NA KOLE.
+ * Mimo přihlášení a testovací běh se Blob nevolá.
+ * Pojistka dál pouští jen testovací úložiště této větve. Přístupový údaj se sem nepředává.
+ */
+
+function nahodneId(): string {
+  return crypto.randomUUID().replace(/-/g, "").slice(0, 8);
+}
+
+async function precistText(stream: ReadableStream<Uint8Array>): Promise<string> {
+  return new Response(stream).text();
+}
+
+function vytvoritSit(): ZalohaIo {
+  return {
+    nacistZivy: async () => {
+      noStore();
+      return nacistUlozenyNaKoleDokument();
+    },
+    ulozitZivy: async (dokument, etag): Promise<VysledekZapisuZiveho> => {
+      noStore();
+      if (!jeNaKoleTestovaciBeh() || etag.trim() === "") return { stav: "selhalo" };
+      try {
+        const vysledek = await vytvoritBlobUlozisteNaKole().ulozit(dokument, etag);
+        if (typeof vysledek.etag !== "string" || vysledek.etag.trim() === "") {
+          return { stav: "nejiste" };
+        }
+        return { stav: "ulozeno", etag: vysledek.etag };
+      } catch (error) {
+        if (jeKonfliktZapisuNaKole(error)) return { stav: "konflikt" };
+        if (jeNejasnyZapisNaKole(error)) return { stav: "nejiste" };
+        return { stav: "selhalo" };
+      }
+    },
+    nacistZalohu: async (id): Promise<VysledekCteniZalohy> => {
+      noStore();
+      const cesta = cestaZalohyNaKole(id);
+      if (!cesta || !jeNaKoleTestovaciBeh()) return { stav: "nedostupne" };
+      try {
+        const vysledek = await get(cesta, { access: "private", useCache: false });
+        if (vysledek === null || !vysledek.stream) return { stav: "nedostupne" };
+        return { stav: "nacteno", text: await precistText(vysledek.stream) };
+      } catch (error) {
+        if (error instanceof BlobNotFoundError) return { stav: "chybi" };
+        return { stav: "nedostupne" };
+      }
+    },
+    ulozitZalohu: async (id, text): Promise<VysledekZapisuZalohy> => {
+      noStore();
+      const cesta = cestaZalohyNaKole(id);
+      if (!cesta || !jeNaKoleTestovaciBeh()) return { stav: "selhalo" };
+      try {
+        await put(cesta, text, {
+          access: "private",
+          addRandomSuffix: false,
+          allowOverwrite: false,
+          contentType: "application/json",
+          cacheControlMaxAge: 60,
+        });
+        return { stav: "ulozeno" };
+      } catch (error) {
+        if (jeKonfliktZapisuNaKole(error)) return { stav: "obsazeno" };
+        if (jeNejasnyZapisNaKole(error)) return { stav: "nejiste" };
+        return { stav: "selhalo" };
+      }
+    },
+    seznamId: async () => {
+      noStore();
+      if (!jeNaKoleTestovaciBeh()) return { stav: "nedostupne" };
+      try {
+        const id: string[] = [];
+        let cursor: string | undefined;
+        do {
+          const stranka = await list({ prefix: NA_KOLE_PREFIX_ZALOH, cursor });
+          for (const blob of stranka.blobs) {
+            const nalezene = idZCestyZalohy(blob.pathname);
+            if (nalezene) id.push(nalezene);
+          }
+          cursor = stranka.hasMore ? stranka.cursor : undefined;
+        } while (cursor);
+        return { stav: "nacteno", id };
+      } catch {
+        return { stav: "nedostupne" };
+      }
+    },
+    smazatZalohu: async (id) => {
+      noStore();
+      const cesta = cestaZalohyNaKole(id);
+      if (!cesta || !jeNaKoleTestovaciBeh()) return { stav: "selhalo" };
+      try {
+        await del(cesta, {});
+        return { stav: "smazano" };
+      } catch (error) {
+        if (error instanceof BlobNotFoundError) return { stav: "chybi" };
+        return { stav: "selhalo" };
+      }
+    },
+  };
+}
+
+async function sPrihlasenim<T>(operace: () => Promise<T>) {
+  return vyhradneProSpravce(jeAdminPrihlasen, async () => {
+    if (!jeNaKoleTestovaciBeh()) {
+      return { stav: "nedostupne" as const, hlaska: NA_KOLE_ZALOHA_HLASKY.mimoTest };
+    }
+    return operace();
+  });
+}
+
+export function vytvoritZalohuDokumentuNaKole() {
+  return sPrihlasenim(() =>
+    vytvoritZalohuNaKole(vytvoritSit(), { cas: () => new Date(), nahoda: nahodneId }),
+  );
+}
+
+export function nacistSeznamZalohDokumentuNaKole() {
+  return sPrihlasenim(() => nacistSeznamZalohNaKole(vytvoritSit()));
+}
+
+export function stahnoutSouborZalohyNaKole(id: string) {
+  return sPrihlasenim(() => stahnoutZalohuNaKole(vytvoritSit(), id));
+}
+
+export function obnovitDokumentNaKoleZeZalohy(vstup: {
+  id: string;
+  potvrzeni: boolean;
+  ocekavanaZnacka: string;
+}) {
+  return sPrihlasenim(() =>
+    obnovitNaKoleZeZalohy(vytvoritSit(), vstup, {
+      cas: () => new Date(),
+      nahoda: nahodneId,
+    }),
+  );
+}
+
+export function smazatJednuZalohuNaKole(id: string) {
+  return sPrihlasenim(() => smazatZalohuNaKole(vytvoritSit(), id));
+}

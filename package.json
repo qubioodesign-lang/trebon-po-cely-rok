@@ -18,7 +18,8 @@
     "test:prolnuti-vytvoreni": "npx tsx scripts/verify-prolnuti-vytvoreni.ts",
     "test:na-kole-provoz": "npx tsx scripts/verify-na-kole-provoz.ts",
     "test:na-kole-model": "npx tsx scripts/verify-na-kole-model.ts",
-    "test:na-kole-uloziste": "npx tsx scripts/verify-na-kole-uloziste.ts"
+    "test:na-kole-uloziste": "npx tsx scripts/verify-na-kole-uloziste.ts",
+    "test:na-kole-zaloha": "npx tsx scripts/verify-na-kole-zaloha.ts"
   },
   "dependencies": {
     "@vercel/blob": "^2.4.0",
