@@ -25,6 +25,11 @@ import {
 const VYCHOZI_ENV = process.env.VERCEL_ENV;
 const VYCHOZI_VETEV = process.env.VERCEL_GIT_COMMIT_REF;
 const VYCHOZI_OIDC = process.env.VERCEL_OIDC_TOKEN;
+const KLIC_POZADAVKU = Symbol.for("@vercel/request-context");
+const svet = globalThis as typeof globalThis & {
+  [KLIC_POZADAVKU]?: { get?: () => unknown };
+};
+const VYCHOZI_KONTEXT = svet[KLIC_POZADAVKU];
 
 function nastavitBeh(prostredi: string | undefined, vetev: string | undefined) {
   if (prostredi === undefined) delete process.env.VERCEL_ENV;
@@ -38,9 +43,21 @@ function nastavitOidc(hodnota: string | undefined) {
   else process.env.VERCEL_OIDC_TOKEN = hodnota;
 }
 
+function nastavitKontext(token: string | undefined) {
+  if (token === undefined) {
+    delete svet[KLIC_POZADAVKU];
+    return;
+  }
+  svet[KLIC_POZADAVKU] = {
+    get: () => ({ headers: { "x-vercel-oidc-token": token } }),
+  };
+}
+
 function obnovitBeh() {
   nastavitBeh(VYCHOZI_ENV, VYCHOZI_VETEV);
   nastavitOidc(VYCHOZI_OIDC);
+  if (VYCHOZI_KONTEXT === undefined) delete svet[KLIC_POZADAVKU];
+  else svet[KLIC_POZADAVKU] = VYCHOZI_KONTEXT;
 }
 
 function token(uloziste: string): string {
@@ -115,12 +132,39 @@ try {
   hotovo("produkční token ani cizí úložiště se k síti nedostanou");
 
   nastavitOidc(undefined);
+  nastavitKontext("  oidc-z-pozadavku  ");
+  const produkcni = token("8l4CDeJsxUEt11AJ");
+  let zPozadavku: { token?: string; oidcToken?: string; storeId?: string } | undefined;
+  vykonatAzPoPojistce(
+    { token: produkcni, oidcToken: "cizi-oidc", storeId: "8l4CDeJsxUEt11AJ" },
+    (volby) => {
+      zPozadavku = volby as { token?: string; oidcToken?: string; storeId?: string };
+    },
+  );
+  const jsonPozadavku = JSON.stringify(zPozadavku);
+  if (
+    zPozadavku?.token !== undefined ||
+    zPozadavku?.oidcToken !== "oidc-z-pozadavku" ||
+    zPozadavku?.storeId !== NA_KOLE_TESTOVACI_ULOZISTE ||
+    jsonPozadavku.includes(produkcni) ||
+    jsonPozadavku.includes("cizi-oidc")
+  ) {
+    chyba("OIDC z požadavku nepoužilo platformní token");
+  }
+  hotovo("OIDC z požadavku má přednost a produkční token zahodí");
+
+  nastavitKontext(undefined);
   ocekavatZastaveni("chybějící OIDC se statickým tokenem", {
     token: testovaci,
     storeId: "8l4CDeJsxUEt11AJ",
   });
   ocekavatZastaveni("chybějící OIDC bez tokenu", {});
+  ocekavatZastaveni("chybějící OIDC s cizím oidc", {
+    oidcToken: "cizi-oidc",
+    token: produkcni,
+  });
   nastavitOidc("oidc-pro-test");
+  nastavitKontext(undefined);
   ocekavatZastaveni("podpis místo OIDC", {
     presignedUrlPayload: { delegationToken: "x" },
   });

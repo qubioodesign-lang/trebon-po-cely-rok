@@ -32,6 +32,22 @@ function cistEnv(nazev: string): string | undefined {
   return orezana.length > 0 ? orezana : undefined;
 }
 
+/**
+ * Stejné pořadí jako SDK Vercel Blob:
+ * nejdřív token požadavku, potom proměnná prostředí.
+ */
+function ziskatPlatformniOidc(): string | undefined {
+  const klic = Symbol.for("@vercel/request-context");
+  const schranka = globalThis as typeof globalThis & {
+    [klic]?: { get?: () => { headers?: Record<string, string | undefined> } };
+  };
+  const zPozadavku = schranka[klic]?.get?.()?.headers?.["x-vercel-oidc-token"];
+  if (typeof zPozadavku === "string" && zPozadavku.trim() !== "") {
+    return zPozadavku.trim();
+  }
+  return cistEnv("VERCEL_OIDC_TOKEN");
+}
+
 /** Preview nasazení větve na-kole-etapa-1. Jiný běh pojistku nespouští. */
 export function jeNaKoleTestovaciBeh(): boolean {
   return (
@@ -91,7 +107,7 @@ export function uplatnitPojistkuVolby<T>(volby: T): T {
     throw new PojistkaBlobChyba();
   }
 
-  const oidc = cistEnv("VERCEL_OIDC_TOKEN");
+  const oidc = ziskatPlatformniOidc();
   if (!oidc) {
     throw new PojistkaBlobChyba();
   }
