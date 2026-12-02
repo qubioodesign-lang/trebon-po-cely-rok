@@ -8,7 +8,7 @@ import {
   nastavitSessionCookie,
   smazatSessionCookie,
 } from "@/lib/autentizace";
-import { BlobNotFoundError } from "@vercel/blob";
+import { BlobNotFoundError } from "@/lib/blob-sit";
 import {
   vytvoritPolozku,
   vytvoritProlnuti,

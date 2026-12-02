@@ -6,7 +6,7 @@ import {
   get,
   head,
   put,
-} from "@vercel/blob";
+} from "@/lib/blob-sit";
 import { unstable_noStore as noStore } from "next/cache";
 import { jeAdminPrihlasen } from "@/lib/autentizace";
 import { okamzikVPraze, okamzikZPrahy, pridatDny } from "@/lib/brana/cas";

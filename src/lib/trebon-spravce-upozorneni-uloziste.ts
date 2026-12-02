@@ -2,10 +2,14 @@ import "server-only";
 
 import fs from "fs";
 import path from "path";
-import { get, put } from "@vercel/blob";
-import { BlobNotFoundError } from "@vercel/blob";
+import { get, put } from "@/lib/blob-sit";
+import { BlobNotFoundError } from "@/lib/blob-sit";
 import { jeAdminPrihlasen } from "@/lib/autentizace";
 import { pouzivaBlobUloziste } from "@/lib/env-blob";
+import {
+  jeNaKoleTestovaciBeh,
+  overitTokenTestovaciVetve,
+} from "@/lib/na-kole/pojistka-blob";
 import {
   validovatTrebonSpravceSubscription,
   type TrebonSpravceUpozorneniDokument,
@@ -49,11 +53,14 @@ function parsovatDokument(text: string): TrebonSpravceUpozorneniDokument | null 
 
 function ziskatTrebonSpravceBlobToken(): string | undefined {
   const token = process.env.TREBON_SPRAVCE_BLOB_READ_WRITE_TOKEN;
-  if (typeof token !== "string") {
-    return undefined;
+  const orezany =
+    typeof token === "string" && token.trim().length > 0
+      ? token.trim()
+      : undefined;
+  if (!jeNaKoleTestovaciBeh()) {
+    return orezany;
   }
-  const orezany = token.trim();
-  return orezany.length > 0 ? orezany : undefined;
+  return overitTokenTestovaciVetve(orezany);
 }
 
 async function nacistText(): Promise<string | null> {

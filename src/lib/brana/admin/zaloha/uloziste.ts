@@ -1,6 +1,6 @@
 import "server-only";
 
-import { BlobNotFoundError, get, list, put } from "@vercel/blob";
+import { BlobNotFoundError, get, list, put } from "@/lib/blob-sit";
 import {
   maBranaAdminBlobKonfiguraci,
   ziskatVolbyBranaAdminBlob,

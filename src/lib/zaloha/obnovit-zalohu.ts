@@ -2,7 +2,7 @@ import "server-only";
 
 import path from "path";
 import { unzipSync } from "fflate";
-import { put } from "@vercel/blob";
+import { put } from "@/lib/blob-sit";
 import type { UlozisteDat } from "@/lib/uloziste-dat";
 import { ulozitDataBlob } from "@/lib/uloziste-blob";
 import { pouzivaBlobUloziste, ziskatVolbyBlobAsync } from "@/lib/env-blob";

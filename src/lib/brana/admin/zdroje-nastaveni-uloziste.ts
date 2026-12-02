@@ -1,6 +1,6 @@
 import "server-only";
 
-import { BlobNotFoundError, get, put } from "@vercel/blob";
+import { BlobNotFoundError, get, put } from "@/lib/blob-sit";
 import { unstable_noStore as noStore } from "next/cache";
 import { jeAdminPrihlasen } from "@/lib/autentizace";
 import {

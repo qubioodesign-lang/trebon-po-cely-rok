@@ -1,5 +1,6 @@
 import "server-only";
 
+import { uplatnitPojistkuVolby } from "@/lib/na-kole/pojistka-blob";
 import type { DiagnozaBlob } from "@/types";
 
 /**
@@ -88,7 +89,7 @@ export function ziskatVolbyBlob(): {
   const oidc = ziskatEnv("VERCEL_OIDC_TOKEN");
   if (oidc) volby.oidcToken = oidc;
 
-  return volby;
+  return uplatnitPojistkuVolby(volby);
 }
 
 /**
@@ -112,7 +113,7 @@ export async function ziskatVolbyBlobAsync(oidcZHeaderu?: string | null): Promis
     if (oidc) volby.oidcToken = oidc;
   }
 
-  return volby;
+  return uplatnitPojistkuVolby(volby);
 }
 
 /** OIDC token z Vercel hlavičky požadavku (stejně jako administrace). */

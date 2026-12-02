@@ -1,6 +1,6 @@
 import "server-only";
 
-import { BlobNotFoundError, BlobPreconditionFailedError, get, head, put } from "@vercel/blob";
+import { BlobNotFoundError, BlobPreconditionFailedError, get, head, put } from "@/lib/blob-sit";
 import { ziskatVolbyBranaAdminBlob } from "@/lib/brana/admin/env-blob-brana-admin";
 
 /** Vlastní soubor počítadla. Mimo analytiku i redakční zálohu. */

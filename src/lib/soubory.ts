@@ -1,6 +1,6 @@
 import path from "path";
 import fs from "fs";
-import { put, del } from "@vercel/blob";
+import { put, del } from "@/lib/blob-sit";
 import { pouzivaBlobUloziste, ziskatVolbyBlobAsync } from "./env-blob";
 
 const UPLOADS_ADRESAR = path.join(process.cwd(), "public", "uploads");

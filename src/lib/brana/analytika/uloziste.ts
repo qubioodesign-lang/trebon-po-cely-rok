@@ -1,6 +1,6 @@
 import "server-only";
 
-import { BlobNotFoundError, get, head, put } from "@vercel/blob";
+import { BlobNotFoundError, get, head, put } from "@/lib/blob-sit";
 import { ziskatVolbyBranaAdminBlob } from "@/lib/brana/admin/env-blob-brana-admin";
 import { BRANA_ANALYTIKA_BLOB_CESTA } from "./model";
 import {

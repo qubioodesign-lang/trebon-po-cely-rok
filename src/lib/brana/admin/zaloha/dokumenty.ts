@@ -1,6 +1,6 @@
 import "server-only";
 
-import { BlobNotFoundError, get } from "@vercel/blob";
+import { BlobNotFoundError, get } from "@/lib/blob-sit";
 import { BRANA_KONKRETNI_UDALOSTI_BLOB_CESTA } from "@/lib/brana/admin/konkretni-udalosti-uloziste";
 import { vychoziNezarazeneDokument } from "@/lib/brana/admin/nezarazene";
 import { BRANA_NEZARAZENE_BLOB_CESTA } from "@/lib/brana/admin/nezarazene-uloziste";

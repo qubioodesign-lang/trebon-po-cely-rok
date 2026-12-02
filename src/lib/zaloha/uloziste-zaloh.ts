@@ -2,7 +2,7 @@ import "server-only";
 
 import fs from "fs";
 import path from "path";
-import { get, list, put } from "@vercel/blob";
+import { get, list, put } from "@/lib/blob-sit";
 import { ziskatVolbyBlobAsync, pouzivatBlobProZalohu } from "@/lib/env-blob";
 import {
   ZALOHA_PREFIX,

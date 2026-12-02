@@ -1,4 +1,4 @@
-import { BlobPreconditionFailedError } from "@vercel/blob";
+import { BlobPreconditionFailedError } from "@/lib/blob-sit";
 import {
   aplikovatDavkuAnalytiky,
   parsovatDokumentAnalytiky,

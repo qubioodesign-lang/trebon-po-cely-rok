@@ -1,6 +1,7 @@
 import "server-only";
 
 import { ziskatEnv } from "@/lib/env-blob";
+import { uplatnitPojistkuVolby } from "@/lib/na-kole/pojistka-blob";
 
 /**
  * Volby výhradně pro PRIVATE Blob store administrace BRÁNY.
@@ -39,5 +40,5 @@ export function ziskatVolbyBranaAdminBlob(): {
     volby.token = token;
   }
 
-  return volby;
+  return uplatnitPojistkuVolby(volby);
 }

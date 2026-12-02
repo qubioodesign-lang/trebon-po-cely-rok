@@ -2,8 +2,8 @@ import "server-only";
 
 import fs from "fs";
 import path from "path";
-import { del, get, list, put } from "@vercel/blob";
-import { BlobNotFoundError } from "@vercel/blob";
+import { del, get, list, put } from "@/lib/blob-sit";
+import { BlobNotFoundError } from "@/lib/blob-sit";
 import { pouzivaBlobUloziste, ziskatVolbyBlobAsync } from "@/lib/env-blob";
 import { BRANA_VZKAZ_BLOB_PREFIX } from "./konstanty";
 import type { BranaVzkaz } from "./types";

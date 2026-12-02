@@ -1,6 +1,6 @@
 import "server-only";
 
-import { del, list, put } from "@vercel/blob";
+import { del, list, put } from "@/lib/blob-sit";
 import sharp from "sharp";
 import {
   maBlobAutentizaciProZapis,

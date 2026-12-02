@@ -1,6 +1,6 @@
 import "server-only";
 
-import { BlobNotFoundError, get } from "@vercel/blob";
+import { BlobNotFoundError, get } from "@/lib/blob-sit";
 import { unstable_noStore as noStore } from "next/cache";
 import {
   maBranaAdminBlobKonfiguraci,

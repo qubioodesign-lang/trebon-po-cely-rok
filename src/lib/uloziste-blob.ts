@@ -1,6 +1,6 @@
 import "server-only";
 
-import { get, head, put } from "@vercel/blob";
+import { get, head, put } from "@/lib/blob-sit";
 import { unstable_noStore as noStore } from "next/cache";
 import type { UlozisteDat } from "./uloziste-dat";
 import { normalizovatUloziste } from "./uloziste-normalizace";
