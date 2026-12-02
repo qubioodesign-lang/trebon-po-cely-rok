@@ -79,7 +79,9 @@ type VolbySTokenem = {
 
 /**
  * Mimo testovací větev vrátí volby beze změny.
- * V testovací větvi pustí dál jen token brana-na-kole-test a zahodí OIDC.
+ * Na větvi na-kole-etapa-1 zahodí každý statický token i cizí úložiště
+ * a pustí dál jen OIDC do brana-na-kole-test.
+ * Chybějící OIDC volání zastaví. Náhradní produkční token se nepoužije.
  */
 export function uplatnitPojistkuVolby<T>(volby: T): T {
   if (!jeNaKoleTestovaciBeh()) return volby;
@@ -89,16 +91,24 @@ export function uplatnitPojistkuVolby<T>(volby: T): T {
     throw new PojistkaBlobChyba();
   }
 
-  const token = overitTokenTestovaciVetve(zdroj.token);
+  const oidc = cistEnv("VERCEL_OIDC_TOKEN");
+  if (!oidc) {
+    throw new PojistkaBlobChyba();
+  }
+
   const {
     oidcToken: _oidc,
     storeId: _store,
     presignedUrlPayload: _podpis,
-    token: _stary,
+    token: _token,
     ...zbytek
   } = zdroj;
 
-  return { ...zbytek, token } as T;
+  return {
+    ...zbytek,
+    oidcToken: oidc,
+    storeId: NA_KOLE_TESTOVACI_ULOZISTE,
+  } as T;
 }
 
 export function vykonatAzPoPojistce<T>(

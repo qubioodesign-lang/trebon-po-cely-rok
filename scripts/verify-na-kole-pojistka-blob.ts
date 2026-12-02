@@ -24,6 +24,7 @@ import {
 
 const VYCHOZI_ENV = process.env.VERCEL_ENV;
 const VYCHOZI_VETEV = process.env.VERCEL_GIT_COMMIT_REF;
+const VYCHOZI_OIDC = process.env.VERCEL_OIDC_TOKEN;
 
 function nastavitBeh(prostredi: string | undefined, vetev: string | undefined) {
   if (prostredi === undefined) delete process.env.VERCEL_ENV;
@@ -32,8 +33,14 @@ function nastavitBeh(prostredi: string | undefined, vetev: string | undefined) {
   else process.env.VERCEL_GIT_COMMIT_REF = vetev;
 }
 
+function nastavitOidc(hodnota: string | undefined) {
+  if (hodnota === undefined) delete process.env.VERCEL_OIDC_TOKEN;
+  else process.env.VERCEL_OIDC_TOKEN = hodnota;
+}
+
 function obnovitBeh() {
   nastavitBeh(VYCHOZI_ENV, VYCHOZI_VETEV);
+  nastavitOidc(VYCHOZI_OIDC);
 }
 
 function token(uloziste: string): string {
@@ -65,46 +72,59 @@ function hotovo(nazev: string) {
 
 try {
   nastavitBeh("preview", NA_KOLE_TESTOVACI_VETEV);
+  nastavitOidc("oidc-pro-test");
   if (!jeNaKoleTestovaciBeh()) chyba("beh se nezapnul");
   hotovo("pojistka je zapnutá jen na preview této větve");
 
   const testovaci = token(NA_KOLE_TESTOVACI_ULOZISTE);
-  let predane: { token?: string; oidcToken?: string } | undefined;
-  vykonatAzPoPojistce(
-    { token: testovaci, oidcToken: "oidc-nemá-jít-dál", access: "private" },
-    (volby) => {
-      predane = volby as { token?: string; oidcToken?: string };
-    },
-  );
-  if (predane?.token !== testovaci || predane.oidcToken !== undefined) {
-    chyba("testovací token nepustil čisté volby");
-  }
-  hotovo("testovací token projde a OIDC se zahodí");
-
-  for (const [nazev, uloziste] of [
+  const produkcniTokeny = [
     ["galerie", "8l4CDeJsxUEt11AJ"],
     ["brána", "QTIHSBhMOXkQ9oKw"],
     ["správce", "MjJTCsYS7B9tujNN"],
-  ] as const) {
-    ocekavatZastaveni(`produkční token ${nazev}`, {
-      token: token(uloziste),
-      oidcToken: "oidc",
-    });
-    if (identitaTokenu(token(uloziste)) !== "produkce") {
+  ] as const;
+
+  for (const [nazev, uloziste] of produkcniTokeny) {
+    const produkcni = token(uloziste);
+    let predane: { token?: string; oidcToken?: string; storeId?: string } | undefined;
+    vykonatAzPoPojistce(
+      {
+        token: produkcni,
+        oidcToken: "cizi-oidc",
+        storeId: uloziste,
+        access: "private",
+      },
+      (volby) => {
+        predane = volby as { token?: string; oidcToken?: string; storeId?: string };
+      },
+    );
+    const json = JSON.stringify(predane);
+    if (
+      predane?.token !== undefined ||
+      predane?.oidcToken !== "oidc-pro-test" ||
+      predane?.storeId !== NA_KOLE_TESTOVACI_ULOZISTE ||
+      json.includes(produkcni) ||
+      json.includes(uloziste) ||
+      json.includes("cizi-oidc")
+    ) {
+      chyba(`produkční token ${nazev} prošel jako náhrada`);
+    }
+    if (identitaTokenu(produkcni) !== "produkce") {
       chyba(`identita produkce ${nazev}`);
     }
   }
-  hotovo("tři produkční tokeny zastaví síť");
+  hotovo("produkční token ani cizí úložiště se k síti nedostanou");
 
-  ocekavatZastaveni("nerozpoznaný token", { token: "abc" });
-  ocekavatZastaveni("cizí úložiště", { token: token("jineUloziste123") });
-  ocekavatZastaveni("chybějící token", {});
-  ocekavatZastaveni("prázdný token", { token: "   " });
-  ocekavatZastaveni("podpis místo tokenu", {
+  nastavitOidc(undefined);
+  ocekavatZastaveni("chybějící OIDC se statickým tokenem", {
     token: testovaci,
+    storeId: "8l4CDeJsxUEt11AJ",
+  });
+  ocekavatZastaveni("chybějící OIDC bez tokenu", {});
+  nastavitOidc("oidc-pro-test");
+  ocekavatZastaveni("podpis místo OIDC", {
     presignedUrlPayload: { delegationToken: "x" },
   });
-  hotovo("chybný, cizí, prázdný a podepsaný vstup zastaví síť");
+  hotovo("bez OIDC a s podpisem se síť nespustí");
 
   const teloTestu = rozhodnoutKontroluUloziste({
     testovaciBeh: true,
@@ -221,6 +241,7 @@ try {
     diagnostika.includes('from "@vercel/blob"') ||
     !diagnostika.includes('from "@/lib/blob-sit"') ||
     !diagnostika.includes("limit: 1") ||
+    diagnostika.includes("token:") ||
     !diagnostika.includes("if (rozhodnuti.status !== 200)") ||
     diagnostika.includes("pathname") ||
     diagnostika.includes("downloadUrl") ||
@@ -228,7 +249,7 @@ try {
   ) {
     chyba("diagnostika nečte přes pojistku nebo pouští soubory");
   }
-  const vyskytu = diagnostika.split("cistJednimTokenem(").length - 1;
+  const vyskytu = diagnostika.split("cistPresPojistku(").length - 1;
   if (vyskytu !== 4) chyba("diagnostika nečte každý token samostatně");
   hotovo("diagnostika čte tři tokeny přes pojistku a bez adres");
 

@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { jeAdminPrihlasen } from "@/lib/autentizace";
 import { list } from "@/lib/blob-sit";
-import { ziskatEnv } from "@/lib/env-blob";
 import {
   jeNaKoleTestovaciBeh,
   duvodCteniZChyby,
@@ -13,18 +12,13 @@ import {
 export const dynamic = "force-dynamic";
 
 /**
- * Identita tří tokenů a jejich čtecí test.
+ * Tři čtení přes pojistku. Na testovací větvi jde jen OIDC
+ * do brana-na-kole-test, bez statického tokenu.
  * Odpovídá pouze přihlášenému správci na Preview větve na-kole-etapa-1.
- * Každý token čte samostatně přes pojistku, nanejvýš jeden záznam.
  */
-async function cistJednimTokenem(
-  token: string | null | undefined,
-): Promise<VysledekCteniTokenu> {
+async function cistPresPojistku(): Promise<VysledekCteniTokenu> {
   try {
-    const seznam = await list({
-      token: typeof token === "string" ? token : "",
-      limit: 1,
-    });
+    const seznam = await list({ limit: 1 });
     return vysledekCteniSeznamu({
       pocet: seznam.blobs.length,
       dalsi: seznam.hasMore,
@@ -35,15 +29,12 @@ async function cistJednimTokenem(
 }
 
 export async function GET() {
-  const galerie = ziskatEnv("BLOB_READ_WRITE_TOKEN");
-  const brana = ziskatEnv("BLOB_BRANA_ADMIN_READ_WRITE_TOKEN");
-  const spravce = ziskatEnv("TREBON_SPRAVCE_BLOB_READ_WRITE_TOKEN");
   const rozhodnuti = rozhodnoutKontroluUloziste({
     testovaciBeh: jeNaKoleTestovaciBeh(),
     prihlasen: await jeAdminPrihlasen(),
-    galerie,
-    brana,
-    spravce,
+    galerie: undefined,
+    brana: undefined,
+    spravce: undefined,
   });
 
   if (rozhodnuti.status !== 200) {
@@ -51,9 +42,9 @@ export async function GET() {
   }
 
   const cteni = {
-    BLOB_READ_WRITE_TOKEN: await cistJednimTokenem(galerie),
-    BLOB_BRANA_ADMIN_READ_WRITE_TOKEN: await cistJednimTokenem(brana),
-    TREBON_SPRAVCE_BLOB_READ_WRITE_TOKEN: await cistJednimTokenem(spravce),
+    BLOB_READ_WRITE_TOKEN: await cistPresPojistku(),
+    BLOB_BRANA_ADMIN_READ_WRITE_TOKEN: await cistPresPojistku(),
+    TREBON_SPRAVCE_BLOB_READ_WRITE_TOKEN: await cistPresPojistku(),
   };
 
   return NextResponse.json({ ...rozhodnuti.telo, cteni }, { status: 200 });
