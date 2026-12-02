@@ -4,9 +4,10 @@
  * Síť nevolá a soubor sit.ts nenačítá.
  */
 
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { BlobPreconditionFailedError } from "../src/lib/blob-sit";
 import {
   NA_KOLE_DNY,
   NA_KOLE_VERZE_DOKUMENTU,
@@ -15,17 +16,25 @@ import {
   type NaKoleStavDne,
 } from "../src/lib/na-kole/model";
 import {
+  jeKonfliktZapisuNaKole,
+  jeNejasnyZapisNaKole,
+} from "../src/lib/na-kole/uloziste/klasifikace";
+import { provestNaKolePrikaz, type NaKoleUlozisteIo } from "../src/lib/na-kole/uloziste/smycka";
+import {
   NA_KOLE_PREFIX_ZALOH,
   NA_KOLE_VERZE_ZALOHY,
+  NA_KOLE_ZALOHA_HLASKY,
   cestaZalohyNaKole,
   nacistSeznamZalohNaKole,
   obnovitNaKoleZeZalohy,
   sestavitIdZalohy,
   smazatZalohuNaKole,
+  spustitZkouskuZalohyNaKole,
   stahnoutZalohuNaKole,
   validovatSouborZalohy,
   vyhradneProSpravce,
   vytvoritZalohuNaKole,
+  type ZkouskaZalohyIo,
   type NacteniZivehoDokumentu,
   type VysledekZapisuZalohy,
   type VysledekZapisuZiveho,
@@ -227,6 +236,126 @@ function pamet(start: NaKoleDokument | null) {
     zapisZivy(zapis: (dokument: NaKoleDokument, etag: string) => VysledekZapisuZiveho) {
       vlastniZapisZivy = zapis;
     },
+  };
+}
+
+const klasifikaceZkousky = {
+  jeKonfliktZapisu: jeKonfliktZapisuNaKole,
+  jeNejasnyZapis: jeNejasnyZapisNaKole,
+};
+
+function spojenaZkouska(
+  start: NaKoleDokument | null,
+  rezim: { zaloha?: "nepotvrzena"; obnova?: "nepotvrzeno"; smazani?: "nepotvrzeno" } = {},
+) {
+  let dokument = start ? kopie(start) : null;
+  let etag = start ? "1" : "0";
+  const soubory = new Map<string, string>();
+  const stazene: string[] = [];
+  const pocty = { prikazy: 0, zalohy: 0, obnovy: 0, smazani: 0 };
+  let poradi = 0;
+  const zdrojeBeh: ZdrojeZalohy = {
+    cas: () => new Date(Date.parse("2026-12-02T13:30:00.000Z") + poradi),
+    nahoda: () => {
+      poradi += 1;
+      return poradi.toString(16).padStart(8, "0");
+    },
+  };
+  const nacist = async (): Promise<NacteniZivehoDokumentu> => {
+    if (!dokument) return { stav: "neexistuje" };
+    return { stav: "platny", dokument: kopie(dokument), etag };
+  };
+  const ulozisteIo: NaKoleUlozisteIo = {
+    nacist,
+    async ulozit(novy, znacka) {
+      if (znacka === null) {
+        if (dokument) throw new Error("The blob already exists");
+      } else if (znacka !== etag) {
+        throw new BlobPreconditionFailedError();
+      }
+      dokument = kopie(novy);
+      etag = String(Number(etag) + 1);
+      return { etag };
+    },
+  };
+  const zalohaIo: ZalohaIo = {
+    nacistZivy: nacist,
+    async ulozitZivy(novy, znacka) {
+      try {
+        const vysledek = await ulozisteIo.ulozit(novy, znacka);
+        return { stav: "ulozeno", etag: vysledek.etag };
+      } catch (error) {
+        if (error instanceof BlobPreconditionFailedError) return { stav: "konflikt" };
+        throw error;
+      }
+    },
+    async nacistZalohu(id) {
+      const text = soubory.get(id);
+      return text === undefined ? { stav: "chybi" } : { stav: "nacteno", text };
+    },
+    async ulozitZalohu(id, text) {
+      if (soubory.has(id)) return { stav: "obsazeno" };
+      soubory.set(id, text);
+      return { stav: "ulozeno" };
+    },
+    async seznamId() {
+      return { stav: "nacteno", id: [...soubory.keys()] };
+    },
+    async smazatZalohu(id) {
+      if (!soubory.has(id)) return { stav: "chybi" };
+      soubory.delete(id);
+      return { stav: "smazano" };
+    },
+  };
+  const io: ZkouskaZalohyIo = {
+    nacist,
+    ulozitPrikaz: (prikaz) => {
+      pocty.prikazy += 1;
+      return provestNaKolePrikaz(ulozisteIo, prikaz, klasifikaceZkousky);
+    },
+    vytvoritZalohu: () => {
+      pocty.zalohy += 1;
+      if (rezim.zaloha === "nepotvrzena") {
+        return Promise.resolve({
+          stav: "nepotvrzena",
+          id: "20261202T133000000Z-00000001",
+          hlaska: NA_KOLE_ZALOHA_HLASKY.nepotvrzena,
+        });
+      }
+      return vytvoritZalohuNaKole(zalohaIo, zdrojeBeh);
+    },
+    stahnoutZalohu: async (id) => {
+      const vysledek = await stahnoutZalohuNaKole(zalohaIo, id);
+      if (vysledek.stav === "soubor") stazene.push(vysledek.obsah);
+      return vysledek;
+    },
+    obnovit: (vstup) => {
+      pocty.obnovy += 1;
+      if (rezim.obnova === "nepotvrzeno") {
+        return Promise.resolve({
+          stav: "nepotvrzeno",
+          hlaska: NA_KOLE_ZALOHA_HLASKY.obnovaNepotvrzena,
+        });
+      }
+      return obnovitNaKoleZeZalohy(zalohaIo, vstup, zdrojeBeh);
+    },
+    smazatZalohu: (id) => {
+      pocty.smazani += 1;
+      if (rezim.smazani === "nepotvrzeno") {
+        return Promise.resolve({
+          stav: "nepotvrzeno",
+          hlaska: NA_KOLE_ZALOHA_HLASKY.smazaniNepotvrzeno,
+        });
+      }
+      return smazatZalohuNaKole(zalohaIo, id);
+    },
+  };
+  return {
+    io,
+    pocty,
+    soubory,
+    stazene,
+    stav: () => ({ dokument: dokument ? kopie(dokument) : null, etag }),
   };
 }
 
@@ -574,14 +703,93 @@ async function hlavni(): Promise<void> {
       JSON.stringify(uklid.stav().dokument) === JSON.stringify(predSmazanim.dokument),
   );
 
+  const starsiId = sestavitIdZalohy(new Date("2026-12-02T12:00:00.000Z"), "ffffffff");
+  if (!starsiId) throw new Error("Starší záloha zkoušky nemá id.");
+  const cela = spojenaZkouska(prazdnyDokument());
+  cela.soubory.set(starsiId, "STAVAJICI");
+  const celaZkouska = await spustitZkouskuZalohyNaKole(cela.io);
+  const bezpecnostniSoubor = cela.stazene.find((text) => text.includes("Změněný rybník"));
+  const puvodniSoubor = cela.stazene.find((text) => text.includes("Fiktivní hájenka"));
+  overit(
+    "praktická zkouška zálohy projde na prázdném dokumentu",
+    celaZkouska.vysledek === "prosel" &&
+      celaZkouska.kroky.every((krok) => krok.stav === "prosel") &&
+      celaZkouska.kroky.some((krok) => krok.nazev === "Stažení a opětovné načtení souboru") &&
+      celaZkouska.kroky.some((krok) => krok.nazev === "Bezpečnostní záloha z obnovy") &&
+      cela.pocty.zalohy === 1 &&
+      cela.pocty.obnovy === 1 &&
+      cela.pocty.smazani === 2 &&
+      cela.stav().dokument?.mista.length === 0 &&
+      cela.stav().dokument?.verze === 1 &&
+      cela.soubory.size === 1 &&
+      cela.soubory.get(starsiId) === "STAVAJICI" &&
+      puvodniSoubor !== undefined &&
+      validovatSouborZalohy(puvodniSoubor).ok === true &&
+      bezpecnostniSoubor !== undefined &&
+      !bezpecnostniSoubor.includes("fiktivni-hajenka") &&
+      validovatSouborZalohy(bezpecnostniSoubor).ok === true,
+  );
+
+  const obsazenaZkouska = spojenaZkouska(plnyDokument());
+  const zastavenaZkouska = await spustitZkouskuZalohyNaKole(obsazenaZkouska.io);
+  overit(
+    "praktická zkouška zálohy se zastaví, když dokument už obsahuje místo",
+    zastavenaZkouska.vysledek === "zastaveno" &&
+      obsazenaZkouska.pocty.prikazy === 0 &&
+      obsazenaZkouska.pocty.zalohy === 0 &&
+      obsazenaZkouska.pocty.obnovy === 0 &&
+      obsazenaZkouska.pocty.smazani === 0,
+  );
+
+  const bezDokumentuZkouska = spojenaZkouska(null);
+  const bezDokumentuVysledek = await spustitZkouskuZalohyNaKole(bezDokumentuZkouska.io);
+  overit(
+    "praktická zkouška zálohy bez platného dokumentu nezapisuje",
+    bezDokumentuVysledek.vysledek === "selhaniPredZapisem" &&
+      bezDokumentuZkouska.pocty.prikazy === 0 &&
+      bezDokumentuZkouska.pocty.zalohy === 0,
+  );
+
+  const nepotvrzenaZaloha = spojenaZkouska(prazdnyDokument(), { zaloha: "nepotvrzena" });
+  const nepotvrzenaZalohaVysledek = await spustitZkouskuZalohyNaKole(nepotvrzenaZaloha.io);
+  overit(
+    "nepotvrzená záloha nezahájí obnovu ani úklid",
+    nepotvrzenaZalohaVysledek.vysledek === "nepotvrzeno" &&
+      nepotvrzenaZaloha.pocty.obnovy === 0 &&
+      nepotvrzenaZaloha.pocty.smazani === 0 &&
+      nepotvrzenaZaloha.stav().dokument?.mista.length === 2,
+  );
+
+  const nepotvrzenaObnova = spojenaZkouska(prazdnyDokument(), { obnova: "nepotvrzeno" });
+  const nepotvrzenaObnovaVysledek = await spustitZkouskuZalohyNaKole(nepotvrzenaObnova.io);
+  overit(
+    "nepotvrzená obnova nepokračuje úklidem",
+    nepotvrzenaObnovaVysledek.vysledek === "nepotvrzeno" &&
+      nepotvrzenaObnova.pocty.smazani === 0 &&
+      nepotvrzenaObnova.stav().dokument?.mista.length === 1,
+  );
+
+  const nepotvrzenyUklid = spojenaZkouska(prazdnyDokument(), { smazani: "nepotvrzeno" });
+  const nepotvrzenyUklidVysledek = await spustitZkouskuZalohyNaKole(nepotvrzenyUklid.io);
+  overit(
+    "po nepotvrzeném smazání zůstane druhá záloha",
+    nepotvrzenyUklidVysledek.vysledek === "nepotvrzeno" &&
+      nepotvrzenyUklid.pocty.smazani === 1 &&
+      nepotvrzenyUklid.soubory.size === 2 &&
+      nepotvrzenyUklid.stav().dokument?.mista.length === 0,
+  );
+
   const root = fileURLToPath(new URL("..", import.meta.url));
   const slozka = cestySouboru(join(root, "src/lib/na-kole/zaloha"))
     .map((cesta) => readFileSync(cesta, "utf8"))
     .join("\n");
   const sit = readFileSync(join(root, "src/lib/na-kole/zaloha/sit.ts"), "utf8");
-  const aplikace = cestySouboru(join(root, "src/app")).filter((cesta) =>
-    readFileSync(cesta, "utf8").includes("na-kole/zaloha"),
+  const docasnaZkouska = join(root, "src/app/na-kole/admin/zkouska-zalohy");
+  const aplikace = cestySouboru(join(root, "src/app")).filter(
+    (cesta) =>
+      !cesta.startsWith(docasnaZkouska) && readFileSync(cesta, "utf8").includes("na-kole/zaloha"),
   );
+  const zkouskaSit = readFileSync(join(root, "src/lib/na-kole/zaloha/zkouska-sit.ts"), "utf8");
   const cestaZiveho = "na-kole/dokument.json";
   const cestaZalohy = cestaZalohyNaKole(idUplne);
   overit(
@@ -598,6 +806,13 @@ async function hlavni(): Promise<void> {
       sit.includes("vyhradneProSpravce") &&
       sit.includes("jeNaKoleTestovaciBeh") &&
       !sit.includes(cestaZiveho) &&
+      existsSync(docasnaZkouska) &&
+      zkouskaSit.includes("vytvoritZalohuDokumentuNaKole") &&
+      zkouskaSit.includes("obnovitDokumentNaKoleZeZalohy") &&
+      zkouskaSit.includes("nacistUlozenyNaKoleDokument") &&
+      zkouskaSit.includes("ulozitNaKolePrikaz") &&
+      zkouskaSit.includes("jeAdminPrihlasen") &&
+      zkouskaSit.includes("jeNaKoleTestovaciBeh") &&
       cestaZalohy === `${NA_KOLE_PREFIX_ZALOH}${idUplne}.json` &&
       !cestaZiveho.startsWith(NA_KOLE_PREFIX_ZALOH),
   );

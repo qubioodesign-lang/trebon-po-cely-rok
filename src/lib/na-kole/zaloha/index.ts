@@ -30,5 +30,11 @@ export type {
   ZalohaIo,
   ZdrojeZalohy,
 } from "./operace";
+export { spustitZkouskuZalohyNaKole } from "./zkouska";
+export type {
+  KrokZkouskyZalohy,
+  VysledekZkouskyZalohyNaKole,
+  ZkouskaZalohyIo,
+} from "./zkouska";
 export { vyhradneProSpravce } from "./pristup";
 export type { OdmitnutyPristupZalohy } from "./pristup";
