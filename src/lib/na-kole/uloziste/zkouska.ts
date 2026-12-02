@@ -15,9 +15,9 @@ import {
 import type { NacteniNaKoleDokumentu, VysledekNaKoleZapisu } from "./vysledky";
 
 /**
- * Dočasný praktický test ukládání.
- * Používá stejné příkazy jako budoucí administrace.
- * Když dokument už obsahuje místo, nezapíše nic.
+ * Ověřený průběh praktické zkoušky pro automatické testy.
+ * Sám na úložiště nesahá. Budoucí administrace používá stejné příkazy.
+ * Když dokument už obsahuje místo, průběh se zastaví bez zápisu.
  */
 
 const ID_MISTA = "fiktivni-hajenka";

@@ -4,7 +4,7 @@
  * Síť nevolá a soubor blob.ts nenačítá.
  */
 
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { BlobPreconditionFailedError } from "../src/lib/blob-sit";
@@ -613,15 +613,10 @@ async function hlavni(): Promise<void> {
 
   const root = fileURLToPath(new URL("..", import.meta.url));
   const uloziste = textSlozky(join(root, "src/lib/na-kole/uloziste"));
-  const povolenaZkouska = join("na-kole", "admin", "zkouska-uloziste");
-  const ciziOdkazy = cestySouboru(join(root, "src/app")).filter((cesta) => {
-    if (cesta.includes(povolenaZkouska)) return false;
-    return readFileSync(cesta, "utf8").includes("na-kole/uloziste");
-  });
-  const akce = readFileSync(
-    join(root, "src/app/na-kole/admin/zkouska-uloziste/actions.ts"),
-    "utf8",
+  const ciziOdkazy = cestySouboru(join(root, "src/app")).filter((cesta) =>
+    readFileSync(cesta, "utf8").includes("na-kole/uloziste"),
   );
+  const docasnaStranka = join(root, "src/app/na-kole/admin/zkouska-uloziste");
   const ostatniNaKole = textSlozky(
     join(root, "src/lib/na-kole"),
     (cesta) => cesta.includes(`${join("na-kole", "uloziste")}`),
@@ -635,11 +630,7 @@ async function hlavni(): Promise<void> {
       !uloziste.includes("BLOB_READ_WRITE_TOKEN") &&
       !uloziste.includes("vercel_blob") &&
       ciziOdkazy.length === 0 &&
-      akce.includes("nacistUlozenyNaKoleDokument") &&
-      akce.includes("ulozitNaKolePrikaz") &&
-      akce.includes("jeAdminPrihlasen") &&
-      akce.includes("jeNaKoleTestovaciBeh") &&
-      !akce.includes("@vercel/blob") &&
+      !existsSync(docasnaStranka) &&
       !ostatniNaKole.includes("na-kole/uloziste") &&
       blob.includes("jeNaKoleTestovaciBeh") &&
       blob.includes("allowOverwrite: etag !== null") &&
