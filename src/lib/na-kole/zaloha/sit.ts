@@ -15,6 +15,7 @@ import { jeNaKoleTestovaciBeh } from "@/lib/na-kole/pojistka-blob";
 import {
   cestaZalohyNaKole,
   idZCestyZalohy,
+  jeIdZalohyNaKole,
   NA_KOLE_PREFIX_ZALOH,
   NA_KOLE_ZALOHA_HLASKY,
 } from "./obalka";
@@ -217,6 +218,34 @@ export function smazatJednuZalohuNaKole(id: string) {
   return sPrihlasenim(() => {
     const sit = vytvoritSit();
     return smazatZalohuNaKole({ ...sit, nacistZalohu: cistZalohuProPotvrzeniSmazani }, id);
+  });
+}
+
+export function nacistZivyDokumentNaKole() {
+  return sPrihlasenim(async () => {
+    noStore();
+    return nacistUlozenyNaKoleDokument();
+  });
+}
+
+/** Čtení po smazání. null z get znamená, že záloha neexistuje. Prázdné tělo a chyba absenci neznamenají. */
+export function overitAbsenciZalohyNaKole(id: string) {
+  return sPrihlasenim(async () => {
+    noStore();
+    if (!jeIdZalohyNaKole(id)) {
+      return { stav: "neplatneId" as const, hlaska: NA_KOLE_ZALOHA_HLASKY.neplatneId };
+    }
+    const cteni = await cistZalohuPodleSdk(id);
+    if (cteni.stav === "chybi") {
+      return { stav: "chybi" as const, hlaska: NA_KOLE_ZALOHA_HLASKY.chybi };
+    }
+    if (cteni.stav === "nacteno") {
+      return { stav: "existuje" as const, hlaska: "Záloha je pořád v úložišti." };
+    }
+    return {
+      stav: "nedostupne" as const,
+      hlaska: "Čtení zálohy se nepodařilo. Není tím potvrzeno, že soubor chybí.",
+    };
   });
 }
 

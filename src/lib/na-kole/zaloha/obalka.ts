@@ -7,6 +7,7 @@ import { validovatNaKoleDokument, type NaKoleDokument } from "@/lib/na-kole/mode
 
 export const NA_KOLE_VERZE_ZALOHY = 1;
 export const NA_KOLE_PREFIX_ZALOH = "na-kole/zalohy/";
+export const ID_BEZPECNOSTNI_ZALOHY_UKLIDU = "20261202T134942441Z-c8df4177";
 
 const VZOR_ID = /^[0-9]{8}T[0-9]{9}Z-[a-z0-9]{8}$/;
 const VZOR_CASU = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;

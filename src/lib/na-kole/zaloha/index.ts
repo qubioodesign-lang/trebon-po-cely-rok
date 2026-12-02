@@ -1,4 +1,5 @@
 export {
+  ID_BEZPECNOSTNI_ZALOHY_UKLIDU,
   NA_KOLE_PREFIX_ZALOH,
   NA_KOLE_VERZE_ZALOHY,
   NA_KOLE_ZALOHA_HLASKY,
@@ -47,5 +48,7 @@ export type {
   RadekPrehleduZalohy,
   VstupZalohyPrehledu,
 } from "./prehled";
+export { spustitUklidBezpecnostniZalohy } from "./uklid";
+export type { KrokUkliduZalohy, UklidZalohyIo, VysledekUkliduZalohy } from "./uklid";
 export { vyhradneProSpravce } from "./pristup";
 export type { OdmitnutyPristupZalohy } from "./pristup";

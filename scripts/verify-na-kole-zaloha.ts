@@ -21,6 +21,7 @@ import {
 } from "../src/lib/na-kole/uloziste/klasifikace";
 import { provestNaKolePrikaz, type NaKoleUlozisteIo } from "../src/lib/na-kole/uloziste/smycka";
 import {
+  ID_BEZPECNOSTNI_ZALOHY_UKLIDU,
   ID_PUVODNI_ZALOHY_PRAKTICKE_ZKOUSKY,
   NA_KOLE_PREFIX_ZALOH,
   NA_KOLE_VERZE_ZALOHY,
@@ -34,12 +35,14 @@ import {
   sestavitIdZalohy,
   sestavitPrehledZalohZkousky,
   smazatZalohuNaKole,
+  spustitUklidBezpecnostniZalohy,
   spustitZkouskuZalohyNaKole,
   stahnoutZalohuNaKole,
   validovatSouborZalohy,
   vyhodnotitTeloGetPriPotvrzeniSmazani,
   vyhradneProSpravce,
   vytvoritZalohuNaKole,
+  type UklidZalohyIo,
   type VstupZalohyPrehledu,
   type ZkouskaZalohyIo,
   type NacteniZivehoDokumentu,
@@ -570,6 +573,139 @@ async function overitPotvrzeniAPrehled(): Promise<void> {
   );
 }
 
+function pripravitUklid(volby: {
+  dokument?: NaKoleDokument;
+  ids?: readonly string[];
+  text?: string | null;
+  vysledekSmazani?: "smazano" | "nepotvrzeno" | "selhalo";
+  absence?: "chybi" | "existuje" | "nedostupne";
+  idsPo?: readonly string[];
+  etagPo?: string;
+}) {
+  const dokument = volby.dokument ?? prazdnyDokument();
+  const ids = volby.ids ?? [ID_BEZPECNOSTNI_ZALOHY_UKLIDU];
+  let hotovo = false;
+  const smazane: string[] = [];
+  const io: UklidZalohyIo = {
+    nacist: async () => ({
+      stav: "platny",
+      dokument,
+      etag: hotovo ? (volby.etagPo ?? "e1") : "e1",
+    }),
+    seznam: async () => ({
+      stav: "nacteno",
+      hlaska: NA_KOLE_ZALOHA_HLASKY.seznam,
+      polozky: (hotovo ? (volby.idsPo ?? []) : ids).map((polozka) => ({
+        id: polozka,
+        stav: "platna" as const,
+        vytvoreno: "2026-12-02T13:49:42.441Z",
+      })),
+    }),
+    stahnout: async (zadane) => {
+      if (volby.text === null || zadane !== ID_BEZPECNOSTNI_ZALOHY_UKLIDU || !volby.text) {
+        return { stav: "chybi", hlaska: NA_KOLE_ZALOHA_HLASKY.chybi };
+      }
+      const validace = validovatSouborZalohy(volby.text);
+      if (!validace.ok) return { stav: "poskozena", hlaska: NA_KOLE_ZALOHA_HLASKY.poskozena };
+      return {
+        stav: "soubor",
+        id: zadane,
+        nazev: `na-kole-zaloha-${zadane}.json`,
+        obsah: volby.text,
+        zaloha: validace.zaloha,
+        hlaska: NA_KOLE_ZALOHA_HLASKY.soubor,
+      };
+    },
+    smazat: async (zadane) => {
+      smazane.push(zadane);
+      if (volby.vysledekSmazani === "nepotvrzeno") {
+        return { stav: "nepotvrzeno", hlaska: NA_KOLE_ZALOHA_HLASKY.smazaniNepotvrzeno };
+      }
+      if (volby.vysledekSmazani === "selhalo") {
+        return { stav: "selhalo", hlaska: NA_KOLE_ZALOHA_HLASKY.smazaniSelhalo };
+      }
+      hotovo = true;
+      return { stav: "smazano", id: zadane, hlaska: NA_KOLE_ZALOHA_HLASKY.smazano };
+    },
+    overitAbsenci: async () => {
+      if (volby.absence === "existuje") {
+        return { stav: "existuje", hlaska: "Záloha je pořád v úložišti." };
+      }
+      if (volby.absence === "nedostupne") {
+        return {
+          stav: "nedostupne",
+          hlaska: "Čtení zálohy se nepodařilo. Není tím potvrzeno, že soubor chybí.",
+        };
+      }
+      return { stav: "chybi", hlaska: NA_KOLE_ZALOHA_HLASKY.chybi };
+    },
+  };
+  return { io, smazane };
+}
+
+async function overitUklid(): Promise<void> {
+  const ocekavane = dokumentyPraktickeZkouskyZalohy();
+  if (!ocekavane) throw new Error("obsah úklidu");
+  const id = ID_BEZPECNOSTNI_ZALOHY_UKLIDU;
+  const text = textZalohy(ocekavane.predObnovou, "2026-12-02T13:49:42.441Z");
+  const jinyText = textZalohy(ocekavane.puvodni, "2026-12-02T13:49:42.441Z");
+  const jineId = idZalohy("2026-12-02T18:00:00.000Z", "eeeeeeee");
+
+  const uspech = pripravitUklid({ text });
+  const vysledek = await spustitUklidBezpecnostniZalohy(uspech.io);
+  overit(
+    "úklid smaže jen ověřenou bezpečnostní zálohu",
+    vysledek.vysledek === "prosel" &&
+      uspech.smazane.length === 1 &&
+      uspech.smazane[0] === id &&
+      vysledek.zaver.includes(id) &&
+      vysledek.zaver.includes("Seznam záloh je prázdný") &&
+      vysledek.skutecnyStav ===
+        "Živý dokument je platný. Verze 1, míst: 0. Je to platný prázdný dokument.",
+  );
+
+  const sMistem = pripravitUklid({ text, dokument: ocekavane.predObnovou });
+  const zastavenoMistem = await spustitUklidBezpecnostniZalohy(sMistem.io);
+  const jinySeznam = pripravitUklid({ text, ids: [id, jineId] });
+  const zastavenoSeznamem = await spustitUklidBezpecnostniZalohy(jinySeznam.io);
+  const jinyObsah = pripravitUklid({ text: jinyText });
+  const zastavenoObsahem = await spustitUklidBezpecnostniZalohy(jinyObsah.io);
+  const jinaZaloha = pripravitUklid({ text, ids: [jineId] });
+  const zastavenoJinou = await spustitUklidBezpecnostniZalohy(jinaZaloha.io);
+  overit(
+    "úklid se nespustí mimo ověřenou jedinou zálohu",
+    zastavenoMistem.vysledek === "zastaveno" &&
+      sMistem.smazane.length === 0 &&
+      zastavenoSeznamem.vysledek === "zastaveno" &&
+      jinySeznam.smazane.length === 0 &&
+      zastavenoObsahem.vysledek === "zastaveno" &&
+      jinyObsah.smazane.length === 0 &&
+      zastavenoJinou.vysledek === "zastaveno" &&
+      jinaZaloha.smazane.length === 0,
+  );
+
+  const nepotvrzeno = pripravitUklid({ text, vysledekSmazani: "nepotvrzeno" });
+  const nejasne = await spustitUklidBezpecnostniZalohy(nepotvrzeno.io);
+  const staleTu = pripravitUklid({ text, absence: "existuje" });
+  const neshoda = await spustitUklidBezpecnostniZalohy(staleTu.io);
+  const zbytek = pripravitUklid({ text, idsPo: [jineId] });
+  const dalsiSoubor = await spustitUklidBezpecnostniZalohy(zbytek.io);
+  const jinaZnacka = pripravitUklid({ text, etagPo: "e2" });
+  const zmenenyDokument = await spustitUklidBezpecnostniZalohy(jinaZnacka.io);
+  overit(
+    "nejasný nebo nesedící úklid nemaže dál",
+    nejasne.vysledek === "nepotvrzeno" &&
+      nepotvrzeno.smazane.length === 1 &&
+      neshoda.vysledek === "neshoda" &&
+      staleTu.smazane.length === 1 &&
+      dalsiSoubor.vysledek === "neshoda" &&
+      zbytek.smazane.length === 1 &&
+      zbytek.smazane[0] === id &&
+      zmenenyDokument.vysledek === "neshoda" &&
+      jinaZnacka.smazane.length === 1,
+  );
+}
+
 async function hlavni(): Promise<void> {
   const puvodni = plnyDokument();
   const rybnik = puvodni.mista[1];
@@ -981,6 +1117,7 @@ async function hlavni(): Promise<void> {
   );
 
   await overitPotvrzeniAPrehled();
+  await overitUklid();
 
   const root = fileURLToPath(new URL("..", import.meta.url));
   const slozka = cestySouboru(join(root, "src/lib/na-kole/zaloha"))
@@ -989,12 +1126,18 @@ async function hlavni(): Promise<void> {
   const sit = readFileSync(join(root, "src/lib/na-kole/zaloha/sit.ts"), "utf8");
   const docasnaZkouska = join(root, "src/app/na-kole/admin/zkouska-zalohy");
   const cteniStavu = join(root, "src/app/na-kole/admin/stav-zaloh");
+  const slozkaUklidu = join(root, "src/app/na-kole/admin/uklid-zalohy");
   const aplikace = cestySouboru(join(root, "src/app")).filter(
     (cesta) =>
       !cesta.startsWith(docasnaZkouska) &&
       !cesta.startsWith(cteniStavu) &&
+      !cesta.startsWith(slozkaUklidu) &&
       readFileSync(cesta, "utf8").includes("na-kole/zaloha"),
   );
+  const textUklidu = readFileSync(join(root, "src/lib/na-kole/zaloha/uklid.ts"), "utf8");
+  const textUkliduSit = readFileSync(join(root, "src/lib/na-kole/zaloha/uklid-sit.ts"), "utf8");
+  const strankaUklidu = readFileSync(join(slozkaUklidu, "page.tsx"), "utf8");
+  const akceUklidu = readFileSync(join(slozkaUklidu, "actions.ts"), "utf8");
   const strankaStavu = readFileSync(join(cteniStavu, "page.tsx"), "utf8");
   const bezneCteni = sit.slice(sit.indexOf("nacistZalohu: async"), sit.indexOf("ulozitZalohu:"));
   const cteniSdk = sit.slice(
@@ -1023,6 +1166,28 @@ async function hlavni(): Promise<void> {
       !sit.includes(cestaZiveho) &&
       existsSync(docasnaZkouska) &&
       existsSync(cteniStavu) &&
+      existsSync(slozkaUklidu) &&
+      readFileSync(join(root, "src/lib/na-kole/zaloha/obalka.ts"), "utf8").includes(
+        ID_BEZPECNOSTNI_ZALOHY_UKLIDU,
+      ) &&
+      textUklidu.includes("ID_BEZPECNOSTNI_ZALOHY_UKLIDU") &&
+      textUklidu.includes("io.smazat(id)") &&
+      !textUklidu.includes("vytvoritZalohu") &&
+      !textUklidu.includes("ulozitZivy") &&
+      !textUklidu.includes("put(") &&
+      textUkliduSit.includes("smazatJednuZalohuNaKole") &&
+      textUkliduSit.includes("overitAbsenciZalohyNaKole") &&
+      textUkliduSit.includes("jeAdminPrihlasen") &&
+      textUkliduSit.includes("jeNaKoleTestovaciBeh") &&
+      !textUkliduSit.includes("vytvoritZalohuDokumentuNaKole") &&
+      !textUkliduSit.includes("ulozitNaKolePrikaz") &&
+      sit.includes("export function overitAbsenciZalohyNaKole") &&
+      sit.includes("cistZalohuPodleSdk(id)") &&
+      strankaUklidu.includes("jeAdminPrihlasen") &&
+      strankaUklidu.includes("jeNaKoleTestovaciBeh") &&
+      !strankaUklidu.includes("del(") &&
+      !strankaUklidu.includes("put(") &&
+      akceUklidu.includes("spustitUklidZalohyAkce") &&
       bezneCteni.includes("vysledek === null || !vysledek.stream") &&
       bezneCteni.includes('return { stav: "nedostupne" }') &&
       !bezneCteni.includes("vyhodnotitTeloGetPriPotvrzeniSmazani") &&
