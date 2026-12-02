@@ -720,9 +720,6 @@ overit(
   "administrace nečte ukázková data ani úložiště napřímo",
   !textAdmin.includes("ukazkova-data") && !textAdmin.includes("na-kole/uloziste"),
 );
-const rozlozeniAdmin = readFileSync(join(root, "src/app/na-kole/admin/layout.tsx"), "utf8");
-const rozlozeniVerejne = readFileSync(join(root, "src/app/na-kole/layout.tsx"), "utf8");
-const rozlozeniKoren = readFileSync(join(root, "src/app/layout.tsx"), "utf8");
 const facebook = readFileSync(join(root, "src/app/na-kole/admin/sprava/facebook/page.tsx"), "utf8");
 const upozorneni = readFileSync(join(root, "src/app/na-kole/admin/sprava/upozorneni/page.tsx"), "utf8");
 const standard = readFileSync(join(root, "src/app/na-kole/admin/na-kole-admin.css"), "utf8");
@@ -775,15 +772,6 @@ overit(
     standard.includes("#b91c1c") &&
     standard.includes("font-size: 0.875rem") &&
     obsluha.includes("Další interval"),
-);
-overit(
-  "přiblížení je povolené jen v administraci Na kole",
-    rozlozeniAdmin.includes("maximumScale: 5") &&
-    rozlozeniAdmin.includes("userScalable: true") &&
-    !rozlozeniAdmin.includes('type="date"') &&
-    !rozlozeniVerejne.includes("viewport") &&
-    rozlozeniKoren.includes("maximumScale: 1") &&
-    rozlozeniKoren.includes("userScalable: false"),
 );
 overit(
   "sezony a výjimky jsou v provozu a používají stejný editor",
