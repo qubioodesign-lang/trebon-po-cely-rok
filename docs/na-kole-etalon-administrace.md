@@ -1,0 +1,106 @@
+# NA KOLE — etalon administrace
+
+Závazný grafický a ergonomický mustr administrace NA KOLE. Schválený na notebooku i na telefonu Honor 70 v etapě 3A.1. Značka tohoto bodu je `na-kole-etalon-administrace`. Větev `na-kole-etapa-1` není součástí `main` ani produkce.
+
+Pro další části administrace se používají existující společné styly v `src/app/na-kole/admin/na-kole-admin.css`. Nové grafické řešení se nezavádí bez výslovného schválení.
+
+## Zásady
+
+Maximální prostorová úspornost. Mobil a notebook jsou rovnocenné. Související prvky patří k sobě. Redaktor má mít minimum kliknutí a posouvání. Složitost nese systém, nikoliv redaktor.
+
+Vizuální velikost prvku a jeho dotyková plocha jsou dvě věci. Malá ikona může mít velkou dotykovou plochu. Dotykové plochy se nepřekrývají.
+
+## Písmo
+
+Pozadí administrace je krémové `#FAF8F5`. Text je `#2F2F2F`, jemnější text `#6B6B6B`, nejjemnější `#9A9A9A`.
+
+- Nadpis administrace: 16 px, váha 500, barva `#6B6B6B`. Text je „administrace brány · na kole“.
+- Nadpis stránky, například Místa: 18 px, váha 500.
+- Navigace: 14 px. Aktivní položka má váhu 500 a barvu `#2F2F2F`. Neaktivní má váhu 300 a barvu `#6B6B6B`.
+- Nadpisy sbalovacích částí: 14 px, váha 600. Velikost se nezvětšuje, zvýraznění je jen váhou.
+- Popisky polí: 14 px, váha 400, řádkování 1,25.
+- Text ve vstupních polích a poznámkách: 16 px, řádkování 1,25.
+- Tlačítka: 14 px, barva `#6B6B6B`.
+- Řádky seznamu a názvy zdrojů: 14 px.
+
+## Společné styly
+
+| Třída | Účel | Míra |
+| --- | --- | --- |
+| `nk-pole` | jednořádkové pole | výška 36 px, nejvýš 600 px, vlevo, na mobilu celá šířka |
+| `nk-poznamka` | víceřádková poznámka | výchozí výška 52 px, lze zvětšit tažením, nejvýš 600 px |
+| `nk-pole-obal` | popisek a pole | mezera 4 px |
+| `nk-skupina` | související prvky | svislá mezera 8 px |
+| `nk-akce` | řada tlačítek | mezera 8 px, zalamuje se |
+| `nk-nadpis-radek` | nadpis a přilehlé tlačítko | mezera 12 px |
+| `nk-tlacitko` | tlačítko | dotyková výška 44 px, vodorovné odsazení 12 px |
+| `nk-cast` | řádek sbalovací části | výška 44 px, nadpis a šipka 4 px od sebe |
+| `nk-ikonka` | ikona odkazu a tužka | plocha 44 × 44 px, kresba 16 px |
+| `nk-zdroj-radek` | řádek zdroje | název a ikony vlevo u sebe |
+| `nk-volby` | řada voleb | mezera 8 px, zalamuje se |
+| `nk-volba` | jedna volba včetně textu | výška 44 px, vnitřní mezera 6 px |
+| `nk-bod` | barevný bod náročnosti | 8 × 8 px |
+
+Pole mají průhledné pozadí a jemný rámeček. Při zaměření se rámeček zesílí do `#6B6B6B`. Tlačítko má průhledné pozadí, jemný rámeček a zaoblení 2 px. Vypnuté tlačítko je zeslabené.
+
+## Navigace
+
+Dvě úrovně, bez hamburgeru. Položky se zalamují. Každá má dotykovou výšku 44 px a vodorovnou mezeru 12 px.
+
+Hlavní úroveň: Správa, Analytika.
+
+Pod Správou, v tomto pořadí: Pozornost, Místa, Výběr, Upozornění, Záloha, Facebook.
+
+Než bude hotová Pozornost, vstupní stránka vede do Míst. Nedokončené záložky říkají, že se připravují, a neukazují vymyšlené provozní údaje.
+
+Hlavička je přilepená, má vodorovné odsazení 16 px a svislé 8 px. Obsah pod ní má vodorovné odsazení 16 px.
+
+## Seznamy
+
+Seznam je hustý, ne karty. Tlačítko Přidat místo stojí hned za nadpisem a počtem míst, mezera je 12 px, na notebooku i na mobilu.
+
+Řádek místa je celý klikací a vysoký nejméně 44 px. Vlevo je bod náročnosti 8 px, potom název a případný místopis v jednom řádku. Vpravo je nenápadná šipka. Hvězdička je jen u místa zařazeného do Výběru. Text „mimo Výběr“ se nezobrazuje. Skryté místo je utlumené a má označení „Skryté“. Otevírací doba se nevymýšlí.
+
+Náročnost správy:
+
+- 1, spolehlivý zdroj, zelená `#3F7D4E`
+- 2, nepravidelný zdroj, jantarová `#C4922A`
+- 3, vlastní zjišťování, terakotová `#CF9168`
+
+Volba náročnosti je jeden celek: barevný bod, číslo a slovní označení. Celý celek je klikací. Volby jsou 8 px od sebe a na úzkém displeji se zalomí. Písmo ani body se nezmenšují.
+
+## Sbalovací části
+
+Části jsou Místo, Provoz, Zdroje a kontrola a Veřejné zobrazení. Nadpis má váhu 600 a šipka je hned za ním. Klikací je celý řádek. Části jsou nezávislé a může jich být otevřených víc najednou.
+
+U nového místa je otevřená část Místo. U existujícího místa jsou části zavřené, aby šla otevřít kterákoli bez procházení ostatních.
+
+Údaje formuláře žijí mimo sbalení. Zavření části je nesmaže. Po opětovném otevření jsou na místě.
+
+Provoz a veřejné zobrazení zůstávají pravdivě označené jako další etapa. Neukazují náhradní otevírací dobu ani náhradní náhled.
+
+## Zdroje
+
+Uložený zdroj je jeden řádek: název, hned za ním ikona externího odkazu a tužka. Ikony nejsou na pravém okraji. Dlouhá adresa se v řádku neukazuje. Dlouhý název se zkrátí, aby ikony zůstaly na displeji.
+
+Název i ikona otevřou skutečný https odkaz v nové záložce. Tužka rozbalí editaci toho zdroje, včetně poznámky. Poznámka nezvětšuje zavřený řádek. Přidat zdroj otevře nový formulář. Zdroj lze odebrat. Otevření odkazu v nové záložce nerozbije rozpracovanou editaci.
+
+Náročnost správy a interní poznámka jsou v části Zdroje a kontrola.
+
+## Mobil
+
+Stránka se neposouvá do stran. Pole jsou široká jako obsah a nejvýš 600 px. Řádky, tlačítka a navigace se zalamují. Kořen administrace vodorovný posun ořízne.
+
+## Chybová hlášení
+
+Toto pravidlo platí pro další práci. V etapě 3A.1 se stávající hlášení neměnila.
+
+Hlášení je určené redaktorovi, ne programátorovi. Používá se běžná srozumitelná čeština a konkrétní návod k nápravě. Technické výrazy, například „null“, do hlášení nepatří.
+
+Příklad: „Zadejte platný odkaz Mapy.com nebo ponechte pole prázdné.“
+
+Při validační chybě se otevře část, do které chyba patří, a u zdroje se rozbalí vadný zdroj. Rozpracované údaje zůstanou ve formuláři. Úspěch se ukáže až po potvrzeném uložení.
+
+## Hranice etalonu
+
+Etalon popisuje schválenou administraci. Nemění datový model, ukládání, zálohování, přihlášení, pojistku úložiště, OIDC, veřejnou část NA KOLE, kulturní BRÁNU, Třeboň po celý rok, PWA, analytiku ani nastavení Vercelu.
