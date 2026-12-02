@@ -257,8 +257,10 @@ export function sestavitTyden(
   return { ok: true, tyden: hotovo };
 }
 
-export function textData(iso: string): string {
-  const nalez = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim());
+export function textData(hodnota: string): string {
+  const iso = isoDatum(hodnota);
+  if (!iso) return "bez data";
+  const nalez = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
   if (!nalez) return "bez data";
   return `${Number(nalez[3])}. ${Number(nalez[2])}. ${nalez[1]}`;
 }

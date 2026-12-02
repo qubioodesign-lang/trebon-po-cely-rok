@@ -744,6 +744,13 @@ if (seSezonou.ok) {
 }
 overit("přehled jednoho dne", textRozsahu("2026-12-24", "2026-12-24") === "24. 12. 2026");
 overit("přehled období", textRozsahu("2026-06-01", "2026-08-31") === "1. 6. 2026 – 31. 8. 2026");
+overit("přehled jednoho dne z pole", textRozsahu("24.12.2026", "24.12.2026") === "24. 12. 2026");
+overit(
+  "přehled období z pole",
+  textRozsahu("01.06.2026", "31.08.2026") === "1. 6. 2026 – 31. 8. 2026",
+);
+overit("přehled prázdného konce z pole", textRozsahu("01.06.2026", "") === "1. 6. 2026");
+overit("neplatné datum v souhrnu zůstane bez data", textRozsahu("31.04.2027", "31.04.2027") === "bez data");
 overit(
   "přehled stejného týdne",
   textTydneProPrehled(aplikovatNaDny(tydenFormulareNezjisteno(), NA_KOLE_DNY, prazdnyDen("zavreno"))) ===
