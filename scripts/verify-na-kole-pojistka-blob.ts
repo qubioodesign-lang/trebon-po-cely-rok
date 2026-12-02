@@ -12,6 +12,7 @@ import {
   jeNaKoleTestovaciBeh,
   rozhodnoutKontroluUloziste,
   vykonatAzPoPojistce,
+  vysledekCteniSeznamu,
 } from "../src/lib/na-kole/pojistka-blob";
 
 const VYCHOZI_ENV = process.env.VERCEL_ENV;
@@ -136,6 +137,49 @@ try {
     chyba("mimo testovací větev diagnostika odpovídá");
   }
   hotovo("diagnostika je chráněná a bez tajných hodnot");
+
+  const prazdne = vysledekCteniSeznamu({ pocet: 0, dalsi: false });
+  const neco = vysledekCteniSeznamu({ pocet: 1, dalsi: true });
+  const neplatne = vysledekCteniSeznamu(null);
+  const cteniJson = JSON.stringify({ prazdne, neco, neplatne });
+  if (
+    prazdne.stav !== "platny" ||
+    prazdne.pocet !== 0 ||
+    neco.stav !== "platny" ||
+    neco.pocet < 1 ||
+    neplatne.stav !== "neplatny" ||
+    neplatne.pocet !== 0 ||
+    cteniJson.includes("http") ||
+    cteniJson.includes(testovaci)
+  ) {
+    chyba("čtecí výsledek pouští adresu nebo špatný počet");
+  }
+  hotovo("čtecí výsledek má jen platnost a počet");
+
+  const cestaDiagnostiky = path.join(
+    process.cwd(),
+    "src",
+    "app",
+    "api",
+    "na-kole",
+    "kontrola-uloziste",
+    "route.ts",
+  );
+  const diagnostika = fs.readFileSync(cestaDiagnostiky, "utf8");
+  if (
+    diagnostika.includes('from "@vercel/blob"') ||
+    !diagnostika.includes('from "@/lib/blob-sit"') ||
+    !diagnostika.includes("limit: 1") ||
+    !diagnostika.includes("if (rozhodnuti.status !== 200)") ||
+    diagnostika.includes("pathname") ||
+    diagnostika.includes("downloadUrl") ||
+    diagnostika.includes("console.")
+  ) {
+    chyba("diagnostika nečte přes pojistku nebo pouští soubory");
+  }
+  const vyskytu = diagnostika.split("cistJednimTokenem(").length - 1;
+  if (vyskytu !== 4) chyba("diagnostika nečte každý token samostatně");
+  hotovo("diagnostika čte tři tokeny přes pojistku a bez adres");
 
   nastavitBeh("production", "main");
   if (jeNaKoleTestovaciBeh()) chyba("produkce je omylem testovací běh");

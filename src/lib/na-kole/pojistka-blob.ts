@@ -124,6 +124,26 @@ export type RozhodnutiKontrolyUloziste = {
   };
 };
 
+export type VysledekCteniTokenu = {
+  stav: "platny" | "neplatny";
+  pocet: number;
+};
+
+/**
+ * Z počtu souborů vráceného čtením složí odpověď.
+ * Neplatné nebo neúplné čtení je neplatný token s nulou.
+ * Adresy a názvy souborů se sem nedostanou.
+ */
+export function vysledekCteniSeznamu(
+  vstup: { pocet: number; dalsi: boolean } | null,
+): VysledekCteniTokenu {
+  if (!vstup || !Number.isInteger(vstup.pocet) || vstup.pocet < 0) {
+    return { stav: "neplatny", pocet: 0 };
+  }
+  const pocet = vstup.dalsi ? Math.max(vstup.pocet, 1) : vstup.pocet;
+  return { stav: "platny", pocet };
+}
+
 /** Čistá odpověď diagnostiky. Tokeny se do těla nedostanou. */
 export function rozhodnoutKontroluUloziste(vstup: {
   testovaciBeh: boolean;
