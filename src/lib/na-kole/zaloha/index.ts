@@ -30,11 +30,22 @@ export type {
   ZalohaIo,
   ZdrojeZalohy,
 } from "./operace";
-export { spustitZkouskuZalohyNaKole } from "./zkouska";
+export { dokumentyPraktickeZkouskyZalohy, spustitZkouskuZalohyNaKole } from "./zkouska";
 export type {
   KrokZkouskyZalohy,
   VysledekZkouskyZalohyNaKole,
   ZkouskaZalohyIo,
 } from "./zkouska";
+export { vyhodnotitTeloGetPriPotvrzeniSmazani } from "./potvrzeni-smazani";
+export {
+  ID_PUVODNI_ZALOHY_PRAKTICKE_ZKOUSKY,
+  popisZivehoDokumentu,
+  sestavitPrehledZalohZkousky,
+} from "./prehled";
+export type {
+  PrehledZalohZkousky,
+  RadekPrehleduZalohy,
+  VstupZalohyPrehledu,
+} from "./prehled";
 export { vyhradneProSpravce } from "./pristup";
 export type { OdmitnutyPristupZalohy } from "./pristup";

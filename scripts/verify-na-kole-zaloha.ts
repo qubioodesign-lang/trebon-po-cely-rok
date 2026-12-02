@@ -21,19 +21,26 @@ import {
 } from "../src/lib/na-kole/uloziste/klasifikace";
 import { provestNaKolePrikaz, type NaKoleUlozisteIo } from "../src/lib/na-kole/uloziste/smycka";
 import {
+  ID_PUVODNI_ZALOHY_PRAKTICKE_ZKOUSKY,
   NA_KOLE_PREFIX_ZALOH,
   NA_KOLE_VERZE_ZALOHY,
   NA_KOLE_ZALOHA_HLASKY,
   cestaZalohyNaKole,
+  dokumentyPraktickeZkouskyZalohy,
   nacistSeznamZalohNaKole,
   obnovitNaKoleZeZalohy,
+  popisZivehoDokumentu,
+  serializovatZalohu,
   sestavitIdZalohy,
+  sestavitPrehledZalohZkousky,
   smazatZalohuNaKole,
   spustitZkouskuZalohyNaKole,
   stahnoutZalohuNaKole,
   validovatSouborZalohy,
+  vyhodnotitTeloGetPriPotvrzeniSmazani,
   vyhradneProSpravce,
   vytvoritZalohuNaKole,
+  type VstupZalohyPrehledu,
   type ZkouskaZalohyIo,
   type NacteniZivehoDokumentu,
   type VysledekZapisuZalohy,
@@ -367,6 +374,200 @@ function cestySouboru(adresar: string): string[] {
     else if (polozka.name.endsWith(".ts") || polozka.name.endsWith(".tsx")) nalezene.push(cesta);
   }
   return nalezene;
+}
+
+function textZalohy(dokument: NaKoleDokument, vytvoreno: string): string {
+  return serializovatZalohu({ verzeZalohy: NA_KOLE_VERZE_ZALOHY, vytvoreno, dokument });
+}
+
+function idZalohy(cas: string, nahoda: string): string {
+  const id = sestavitIdZalohy(new Date(cas), nahoda);
+  if (!id) throw new Error(`id ${cas} ${nahoda}`);
+  return id;
+}
+
+function cteniPodleGet(vysledek: { stream: ReadableStream<Uint8Array> | null } | null) {
+  const telo = vyhodnotitTeloGetPriPotvrzeniSmazani(vysledek);
+  if (telo === "chybi") return { stav: "chybi" as const };
+  if (telo === "nedostupne") return { stav: "nedostupne" as const };
+  return { stav: "nacteno" as const, text: "stále uloženo" };
+}
+
+async function smazaniPoGet(
+  cteni: () => Promise<
+    { stav: "chybi" } | { stav: "nedostupne" } | { stav: "nacteno"; text: string }
+  >,
+) {
+  const selhani = async () => {
+    throw new Error("mimo potvrzení smazání");
+  };
+  return smazatZalohuNaKole(
+    {
+      nacistZivy: selhani,
+      ulozitZivy: selhani,
+      ulozitZalohu: selhani,
+      seznamId: selhani,
+      smazatZalohu: async () => ({ stav: "smazano" }),
+      nacistZalohu: cteni,
+    },
+    idZalohy("2026-12-02T12:00:00.000Z", "abcd1234"),
+  );
+}
+
+async function overitPotvrzeniAPrehled(): Promise<void> {
+  const prazdnyTok = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.close();
+    },
+  });
+  overit(
+    "null z get znamená absenci souboru",
+    vyhodnotitTeloGetPriPotvrzeniSmazani(null) === "chybi" &&
+      vyhodnotitTeloGetPriPotvrzeniSmazani({ stream: null }) === "nedostupne" &&
+      vyhodnotitTeloGetPriPotvrzeniSmazani({ stream: prazdnyTok }) === "telo",
+  );
+
+  const poNull = await smazaniPoGet(async () => cteniPodleGet(null));
+  const poPrazdnemTele = await smazaniPoGet(async () => cteniPodleGet({ stream: null }));
+  const poTele = await smazaniPoGet(async () => cteniPodleGet({ stream: prazdnyTok }));
+  const poChybe = await smazaniPoGet(async () => {
+    throw new Error("čtení selhalo");
+  });
+  overit(
+    "potvrzené smazání přijme jen absenci",
+    poNull.stav === "smazano" &&
+      poNull.hlaska === NA_KOLE_ZALOHA_HLASKY.smazano &&
+      poPrazdnemTele.stav === "nepotvrzeno" &&
+      poPrazdnemTele.hlaska === NA_KOLE_ZALOHA_HLASKY.smazaniNepotvrzeno &&
+      poTele.stav === "nepotvrzeno" &&
+      poChybe.stav === "nepotvrzeno" &&
+      poChybe.hlaska === NA_KOLE_ZALOHA_HLASKY.smazaniNepotvrzeno,
+  );
+
+  const ocekavane = dokumentyPraktickeZkouskyZalohy();
+  if (!ocekavane) throw new Error("obsah praktické zkoušky");
+  const bezpecnostniId = idZalohy("2026-12-02T13:50:00.000Z", "bbbbbbbb");
+  const pozdejsiId = idZalohy("2026-12-02T16:00:00.000Z", "cccccccc");
+  const druhaShoda = idZalohy("2026-12-02T17:00:00.000Z", "dddddddd");
+  const rybnik = ocekavane.predObnovou.mista[0];
+  overit(
+    "obsah zkoušky rozliší původní a bezpečnostní zálohu",
+    ocekavane.puvodni.mista.length === 2 &&
+      ocekavane.predObnovou.mista.length === 1 &&
+      rybnik?.id === "fiktivni-rybnik" &&
+      rybnik?.nazev === "Změněný rybník" &&
+      !ocekavane.predObnovou.mista.some((misto) => misto.id === "fiktivni-hajenka"),
+  );
+
+  const puvodniVstup: VstupZalohyPrehledu = {
+    id: ID_PUVODNI_ZALOHY_PRAKTICKE_ZKOUSKY,
+    vSeznamu: true,
+    casSouboru: "2026-12-02T13:49:40.000Z",
+    cteni: { stav: "nacteno", text: textZalohy(ocekavane.puvodni, "2026-12-02T13:49:39.661Z") },
+  };
+  const bezpecnostniVstup: VstupZalohyPrehledu = {
+    id: bezpecnostniId,
+    vSeznamu: true,
+    casSouboru: "2026-12-02T16:30:00.000Z",
+    cteni: { stav: "nacteno", text: textZalohy(ocekavane.predObnovou, "2026-12-02T13:50:00.000Z") },
+  };
+  const pozdejsiVstup: VstupZalohyPrehledu = {
+    id: pozdejsiId,
+    vSeznamu: true,
+    casSouboru: "2026-12-02T16:00:01.000Z",
+    cteni: { stav: "nacteno", text: textZalohy(ocekavane.puvodni, "2026-12-02T16:00:00.000Z") },
+  };
+  const prehled = sestavitPrehledZalohZkousky(
+    [pozdejsiVstup, puvodniVstup, bezpecnostniVstup],
+    true,
+  );
+  const radekBezpecnostni = prehled.radky.find((radek) => radek.id === bezpecnostniId);
+  overit(
+    "bezpečnostní zálohu určuje obsah, ne pozdější čas",
+    prehled.puvodni ===
+      `Původní záloha ${ID_PUVODNI_ZALOHY_PRAKTICKE_ZKOUSKY} existuje. Její obsah odpovídá dvěma fiktivním místům z praktické zkoušky, ještě před změnou.` &&
+      prehled.bezpecnostni ===
+        `Bezpečnostní záloha praktické zkoušky je ${bezpecnostniId}. Je v ní jen změněný rybník, hájenka v ní není.` &&
+      radekBezpecnostni?.zarazeni ===
+        "Bezpečnostní záloha praktické zkoušky. Zařazeno podle obsahu." &&
+      radekBezpecnostni?.casVytvoreni === "2026-12-02T13:50:00.000Z" &&
+      prehled.radky.find((radek) => radek.id === pozdejsiId)?.zarazeni ===
+        "Má obsah původní zálohy, ale jiný identifikátor. Bezpečnostní záloha to není.",
+  );
+
+  const chybejici = sestavitPrehledZalohZkousky(
+    [
+      {
+        id: ID_PUVODNI_ZALOHY_PRAKTICKE_ZKOUSKY,
+        vSeznamu: false,
+        casSouboru: null,
+        cteni: { stav: "chybi" },
+      },
+      bezpecnostniVstup,
+    ],
+    true,
+  );
+  overit(
+    "chybějící původní záloha se hlásí jen při potvrzené absenci",
+    chybejici.puvodni ===
+      `Původní záloha ${ID_PUVODNI_ZALOHY_PRAKTICKE_ZKOUSKY} v seznamu není a čtení souboru hlásí, že neexistuje.` &&
+      chybejici.bezpecnostni.includes(bezpecnostniId),
+  );
+
+  const neoverena = sestavitPrehledZalohZkousky(
+    [
+      {
+        ...puvodniVstup,
+        cteni: { stav: "nedostupne" },
+      },
+      bezpecnostniVstup,
+    ],
+    true,
+  );
+  overit(
+    "neúspěšné čtení není absence a neuzavře bezpečnostní zálohu",
+    neoverena.puvodni ===
+      `Původní zálohu ${ID_PUVODNI_ZALOHY_PRAKTICKE_ZKOUSKY} se nepodařilo načíst. Není tím potvrzeno, že soubor chybí.` &&
+      neoverena.bezpecnostni ===
+        `Záloha ${bezpecnostniId} má obsah stavu před obnovou, ale jinou zálohu se nepodařilo načíst. Jednoznačně ji proto neoznačuji.`,
+  );
+
+  const dve = sestavitPrehledZalohZkousky(
+    [
+      puvodniVstup,
+      bezpecnostniVstup,
+      {
+        id: druhaShoda,
+        vSeznamu: true,
+        casSouboru: "2026-12-02T17:00:01.000Z",
+        cteni: {
+          stav: "nacteno",
+          text: textZalohy(ocekavane.predObnovou, "2026-12-02T17:00:00.000Z"),
+        },
+      },
+    ],
+    true,
+  );
+  overit(
+    "dvě stejné zálohy se neoznačí jako jedna bezpečnostní",
+    dve.bezpecnostni.includes(bezpecnostniId) &&
+      dve.bezpecnostni.includes(druhaShoda) &&
+      dve.bezpecnostni.endsWith("Jednu bezpečnostní zálohu z nich nelze určit.") &&
+      dve.radky.every((radek) => !radek.zarazeni.startsWith("Bezpečnostní záloha praktické zkoušky.")),
+  );
+
+  const neuplny = sestavitPrehledZalohZkousky([bezpecnostniVstup], false);
+  overit(
+    "neúplný seznam neurčí bezpečnostní zálohu",
+    neuplny.bezpecnostni ===
+      "Úplný seznam záloh se nepodařilo načíst. Bezpečnostní zálohu podle toho nelze určit.",
+  );
+
+  overit(
+    "prázdný živý dokument se v přehledu popíše",
+    popisZivehoDokumentu({ stav: "platny", dokument: prazdnyDokument(), etag: "znacka" }) ===
+      "Živý dokument je platný. Verze 1, míst: 0. Je to platný prázdný dokument.",
+  );
 }
 
 async function hlavni(): Promise<void> {
@@ -779,16 +980,30 @@ async function hlavni(): Promise<void> {
       nepotvrzenyUklid.stav().dokument?.mista.length === 0,
   );
 
+  await overitPotvrzeniAPrehled();
+
   const root = fileURLToPath(new URL("..", import.meta.url));
   const slozka = cestySouboru(join(root, "src/lib/na-kole/zaloha"))
     .map((cesta) => readFileSync(cesta, "utf8"))
     .join("\n");
   const sit = readFileSync(join(root, "src/lib/na-kole/zaloha/sit.ts"), "utf8");
   const docasnaZkouska = join(root, "src/app/na-kole/admin/zkouska-zalohy");
+  const cteniStavu = join(root, "src/app/na-kole/admin/stav-zaloh");
   const aplikace = cestySouboru(join(root, "src/app")).filter(
     (cesta) =>
-      !cesta.startsWith(docasnaZkouska) && readFileSync(cesta, "utf8").includes("na-kole/zaloha"),
+      !cesta.startsWith(docasnaZkouska) &&
+      !cesta.startsWith(cteniStavu) &&
+      readFileSync(cesta, "utf8").includes("na-kole/zaloha"),
   );
+  const strankaStavu = readFileSync(join(cteniStavu, "page.tsx"), "utf8");
+  const bezneCteni = sit.slice(sit.indexOf("nacistZalohu: async"), sit.indexOf("ulozitZalohu:"));
+  const cteniSdk = sit.slice(
+    sit.indexOf("async function cistZalohuPodleSdk"),
+    sit.indexOf("async function cistZalohuProPotvrzeniSmazani"),
+  );
+  const prehledSit = sit.slice(sit.indexOf("export function nacistPrehledZalohNaKole"));
+  const sdk = readFileSync(join(root, "node_modules/@vercel/blob/dist/index.js"), "utf8");
+  const getSdk = sdk.slice(sdk.indexOf("// src/get.ts"), sdk.indexOf("// src/list.ts"));
   const zkouskaSit = readFileSync(join(root, "src/lib/na-kole/zaloha/zkouska-sit.ts"), "utf8");
   const cestaZiveho = "na-kole/dokument.json";
   const cestaZalohy = cestaZalohyNaKole(idUplne);
@@ -807,6 +1022,34 @@ async function hlavni(): Promise<void> {
       sit.includes("jeNaKoleTestovaciBeh") &&
       !sit.includes(cestaZiveho) &&
       existsSync(docasnaZkouska) &&
+      existsSync(cteniStavu) &&
+      bezneCteni.includes("vysledek === null || !vysledek.stream") &&
+      bezneCteni.includes('return { stav: "nedostupne" }') &&
+      !bezneCteni.includes("vyhodnotitTeloGetPriPotvrzeniSmazani") &&
+      cteniSdk.includes("vyhodnotitTeloGetPriPotvrzeniSmazani") &&
+      cteniSdk.includes('if (telo === "chybi") return { stav: "chybi" };') &&
+      cteniSdk.includes("instanceof BlobNotFoundError") &&
+      sit.includes("nacistZalohu: cistZalohuProPotvrzeniSmazani") &&
+      !sit
+        .slice(
+          sit.indexOf("export function vytvoritZalohuDokumentuNaKole"),
+          sit.indexOf("async function cistZalohuPodleSdk"),
+        )
+        .includes("cistZalohuPodleSdk") &&
+      prehledSit.includes("cistZalohuProPrehled") &&
+      prehledSit.includes("list(") &&
+      !prehledSit.includes("del(") &&
+      !prehledSit.includes("put(") &&
+      strankaStavu.includes("jeAdminPrihlasen") &&
+      strankaStavu.includes("jeNaKoleTestovaciBeh") &&
+      strankaStavu.includes("nacistPrehledZalohNaKole") &&
+      !strankaStavu.includes("del(") &&
+      !strankaStavu.includes("put(") &&
+      getSdk.includes("if (response.status === 404)") &&
+      getSdk.includes("return null;") &&
+      getSdk.includes("if (response.status === 304)") &&
+      getSdk.includes("stream: null") &&
+      getSdk.includes('throw new BlobError("Response body is null")') &&
       zkouskaSit.includes("vytvoritZalohuDokumentuNaKole") &&
       zkouskaSit.includes("obnovitDokumentNaKoleZeZalohy") &&
       zkouskaSit.includes("nacistUlozenyNaKoleDokument") &&

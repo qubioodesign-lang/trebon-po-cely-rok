@@ -199,6 +199,19 @@ function pripravitUdaje(): {
   return { hajenka: kanonHajenky, rybnik: ulozenyRybnik, oba, poZmene, predObnovou };
 }
 
+/** Obsah, podle kterého se pozná původní a bezpečnostní záloha praktické zkoušky. */
+export function dokumentyPraktickeZkouskyZalohy(): {
+  puvodni: NaKoleDokument;
+  predObnovou: NaKoleDokument;
+} | null {
+  const udaje = pripravitUdaje();
+  if (!udaje) return null;
+  return {
+    puvodni: JSON.parse(JSON.stringify(udaje.oba)) as NaKoleDokument,
+    predObnovou: JSON.parse(JSON.stringify(udaje.predObnovou)) as NaKoleDokument,
+  };
+}
+
 export async function spustitZkouskuZalohyNaKole(
   io: ZkouskaZalohyIo,
 ): Promise<VysledekZkouskyZalohyNaKole> {
