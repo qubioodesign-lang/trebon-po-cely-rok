@@ -34,6 +34,8 @@ import {
   provestNaKolePrikaz,
   type NaKoleUlozisteIo,
 } from "../src/lib/na-kole/uloziste/smycka";
+import { NA_KOLE_HLASKY } from "../src/lib/na-kole/uloziste/vysledky";
+import { spustitZkouskuUlozeniNaKole } from "../src/lib/na-kole/uloziste/zkouska";
 const klasifikace = {
   jeKonfliktZapisu: jeKonfliktZapisuNaKole,
   jeNejasnyZapis: jeNejasnyZapisNaKole,
@@ -142,6 +144,16 @@ function pamet(pocatek: NaKoleDokument | null = null) {
     dokument: () => dokument,
     etagy: () => etagy,
   };
+}
+
+function cestySouboru(adresar: string): string[] {
+  const nalezene: string[] = [];
+  for (const polozka of readdirSync(adresar, { withFileTypes: true })) {
+    const cesta = join(adresar, polozka.name);
+    if (polozka.isDirectory()) nalezene.push(...cestySouboru(cesta));
+    else if (polozka.name.endsWith(".ts") || polozka.name.endsWith(".tsx")) nalezene.push(cesta);
+  }
+  return nalezene;
 }
 
 function textSlozky(adresar: string, pominout: (cesta: string) => boolean = () => false): string {
@@ -527,9 +539,89 @@ async function hlavni(): Promise<void> {
       znovuOdstraneni.dokument.mista.length === 1,
   );
 
+  const prazdnaZkouska = pamet();
+  const typyZkousky: string[] = [];
+  const prakticka = await spustitZkouskuUlozeniNaKole({
+    nacist: () => prazdnaZkouska.io.nacist(),
+    ulozit: async (prikaz) => {
+      typyZkousky.push(prikaz.typ);
+      return provestNaKolePrikaz(prazdnaZkouska.io, prikaz, klasifikace);
+    },
+  });
+  overit(
+    "praktická zkouška na prázdném úložišti",
+    prakticka.vysledek === "prosel" &&
+      JSON.stringify(typyZkousky) ===
+        JSON.stringify(["zalozitMisto", "nahraditMisto", "odebratMisto"]) &&
+      prazdnaZkouska.dokument()?.verze === 1 &&
+      prazdnaZkouska.dokument()?.mista.length === 0 &&
+      prakticka.kroky.map((krok) => krok.nazev).join("|") ===
+        [
+          "založení fiktivního místa",
+          "nové načtení a shoda údajů",
+          "změna otevírací doby",
+          "nové načtení a shoda změny",
+          "zachování nezměněných údajů",
+          "odstranění pouze fiktivního místa",
+          "výsledný platný prázdný dokument",
+        ].join("|"),
+  );
+
+  const obsazenaZkouska = pamet(dokumentZ([rybnik]));
+  let zapisuObsazene = 0;
+  const zastavena = await spustitZkouskuUlozeniNaKole({
+    nacist: () => obsazenaZkouska.io.nacist(),
+    ulozit: async (prikaz) => {
+      zapisuObsazene += 1;
+      return provestNaKolePrikaz(obsazenaZkouska.io, prikaz, klasifikace);
+    },
+  });
+  overit(
+    "praktická zkouška se zastaví, když dokument už obsahuje místo",
+    zastavena.vysledek === "zastaveno" &&
+      zapisuObsazene === 0 &&
+      obsazenaZkouska.dokument()?.mista[0]?.id === "fiktivni-rybnik",
+  );
+
+  const bezCteni = await spustitZkouskuUlozeniNaKole({
+    nacist: async () => ({ stav: "nedostupne" }),
+    ulozit: async () => {
+      throw new Error("zápis se neměl volat");
+    },
+  });
+  overit("praktická zkouška při chybě čtení nezapisuje", bezCteni.vysledek === "zastaveno");
+
+  const poSelhani = pamet();
+  let zapisuPoSelhani = 0;
+  const nedokoncena = await spustitZkouskuUlozeniNaKole({
+    nacist: () => poSelhani.io.nacist(),
+    ulozit: async (prikaz) => {
+      if (prikaz.typ !== "zalozitMisto") {
+        zapisuPoSelhani += 1;
+        return { stav: "nedostupne", hlaska: NA_KOLE_HLASKY.nedostupne };
+      }
+      return provestNaKolePrikaz(poSelhani.io, prikaz, klasifikace);
+    },
+  });
+  overit(
+    "praktická zkouška po neúspěchu nepokračuje",
+    nedokoncena.vysledek === "zastaveno" &&
+      zapisuPoSelhani === 1 &&
+      poSelhani.dokument()?.mista.length === 1 &&
+      nedokoncena.skutecnyStav.includes("fiktivni-hajenka"),
+  );
+
   const root = fileURLToPath(new URL("..", import.meta.url));
   const uloziste = textSlozky(join(root, "src/lib/na-kole/uloziste"));
-  const aplikace = textSlozky(join(root, "src/app"));
+  const povolenaZkouska = join("na-kole", "admin", "zkouska-uloziste");
+  const ciziOdkazy = cestySouboru(join(root, "src/app")).filter((cesta) => {
+    if (cesta.includes(povolenaZkouska)) return false;
+    return readFileSync(cesta, "utf8").includes("na-kole/uloziste");
+  });
+  const akce = readFileSync(
+    join(root, "src/app/na-kole/admin/zkouska-uloziste/actions.ts"),
+    "utf8",
+  );
   const ostatniNaKole = textSlozky(
     join(root, "src/lib/na-kole"),
     (cesta) => cesta.includes(`${join("na-kole", "uloziste")}`),
@@ -542,7 +634,12 @@ async function hlavni(): Promise<void> {
       !uloziste.includes("ukazkova") &&
       !uloziste.includes("BLOB_READ_WRITE_TOKEN") &&
       !uloziste.includes("vercel_blob") &&
-      !aplikace.includes("na-kole/uloziste") &&
+      ciziOdkazy.length === 0 &&
+      akce.includes("nacistUlozenyNaKoleDokument") &&
+      akce.includes("ulozitNaKolePrikaz") &&
+      akce.includes("jeAdminPrihlasen") &&
+      akce.includes("jeNaKoleTestovaciBeh") &&
+      !akce.includes("@vercel/blob") &&
       !ostatniNaKole.includes("na-kole/uloziste") &&
       blob.includes("jeNaKoleTestovaciBeh") &&
       blob.includes("allowOverwrite: etag !== null") &&
