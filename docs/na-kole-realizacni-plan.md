@@ -4,10 +4,14 @@ Větev `na-kole-etapa-1`. Plán nemění produkci ani `main`.
 
 ## Pořadí
 
-- 3B.2 sezony a mimořádné výjimky v části Provoz.
+- 3B.2 sezony a mimořádné výjimky v části Provoz. Dokončeno.
 - 3B.3 platnost běžné doby a kontroly. Zatím se nedělá.
 - 3B.4 Učení. Návrh je schválený, realizace až po 3B.3 a před veřejným vyhodnocením 3C.
 - 3C veřejné vyhodnocení čtyř časových pohledů. Zatím se nedělá.
+
+## 3B.2 Sezony a výjimky
+
+Dokončeno. V části Provoz je běžný týden, sezony a mimořádné výjimky, včetně číselného zadávání času a data. Praktická zkouška na notebooku a Honor 70 prošla. Testovací místo bylo odstraněno a seznam míst je prázdný. Etapa 3B.3 se nedělá.
 
 ## 3B.4 Učení
 

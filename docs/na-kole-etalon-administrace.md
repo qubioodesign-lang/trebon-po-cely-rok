@@ -10,6 +10,12 @@ Honor 70: etalon 3A.1 je ověřený graficky a z hlediska ovladatelnosti. Uklád
 
 Pro další části administrace se používají existující společné styly v `src/app/na-kole/admin/na-kole-admin.css`. Nové grafické řešení se nezavádí bez výslovného schválení.
 
+## Praktické ověření 3B.2
+
+Sezony a mimořádné výjimky prošly praktickou zkouškou na notebooku i na Honor 70.
+
+Testovací místo bylo odstraněno. Seznam míst je prázdný.
+
 ## Zásady
 
 Maximální prostorová úspornost. Mobil a notebook jsou rovnocenné. Související prvky patří k sobě. Redaktor má mít minimum kliknutí a posouvání. Složitost nese systém, nikoliv redaktor.
@@ -83,7 +89,7 @@ U nového místa je otevřená část Místo. U existujícího místa jsou čás
 
 Údaje formuláře žijí mimo sbalení. Zavření části je nesmaže. Po opětovném otevření jsou na místě.
 
-Provoz a veřejné zobrazení zůstávají pravdivě označené jako další etapa. Neukazují náhradní otevírací dobu ani náhradní náhled.
+Část Provoz obsahuje běžný týden, sezony a mimořádné výjimky. Veřejné zobrazení zůstává pravdivě označené jako další etapa a neukazuje náhradní náhled.
 
 ## Zdroje
 
@@ -108,6 +114,20 @@ Příklad: „Zadejte platný odkaz Mapy.com nebo ponechte pole prázdné.“
 Neúspěšné uložení je společné pro celou administraci NA KOLE. Hlášení je červené `#B91C1C`, stejně jako chyba v kulturní administraci záloh, a má 14 px. Úspěch, například „Uloženo.“, červený není.
 
 Obrazovka se posune k hlášení. Rozpracované údaje zůstanou. Část, do které chyba patří, se otevře a u zdroje se rozbalí vadný zdroj.
+
+## Zadávání času a data
+
+Tato pravidla platí pro další části administrace.
+
+Čas a datum se zadávají přímo čísly. Systémový ciferník ani systémový kalendář se nepoužívají. Čas `1400`, `14:00` a `14.00` znamená 14:00. `900` znamená 09:00. `140` znamená 01:40. Datum `25072027` a `25.7.2027` znamená 25.07.2027. `250727` a `25.7.27` znamená 25.07.2027. Dvojciferný rok znamená roky 2000–2099. Chybějící rok se nedoplňuje.
+
+Při vstupu do vyplněného pole se označí celá původní hodnota. Nový zápis ji nahradí. Samotné klepnutí hodnotu nesmaže. Další klepnutí do už otevřeného pole nechá upravit jednotlivou číslici.
+
+Zápis se sjednotí při opuštění pole i při uložení. Uložený čas má tvar HH:MM a uložené datum tvar RRRR-MM-DD. Sbalený souhrn ukazuje datum s mezerami, například 1. 6. 2026. Prázdný konec období znamená jeden den.
+
+Neplatný rozepsaný údaj zůstane v poli. Neúspěšné uložení má červené hlášení podle pravidla výše.
+
+Běžný týden, sezony, výjimky i další části administrace používají stejná společná pole času a data. Nové zadávání se nezavádí.
 
 ## Hranice etalonu
 
