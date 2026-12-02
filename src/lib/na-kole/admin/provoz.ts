@@ -168,8 +168,10 @@ export function pokracujeDoDalsihoDne(od: string, konec: string): boolean {
 export function pripravitDen(
   den: DenFormulare,
   umisteni: NaKoleDen | "zadani",
+  uvodVlastni?: string,
 ): { ok: true; stav: NaKoleStavDne } | { ok: false; hlaska: string } {
-  const uvod = umisteni === "zadani" ? "V zadání nahoře" : `U ${NAZVY_DNU[umisteni].sesta}`;
+  const uvod =
+    uvodVlastni ?? (umisteni === "zadani" ? "V zadání nahoře" : `U ${NAZVY_DNU[umisteni].sesta}`);
   if (den.stav === "zavreno") return { ok: true, stav: { stav: "zavreno" } };
   if (den.stav === "nezjisteno") return { ok: true, stav: { stav: "nezjisteno" } };
   if (den.stav === "od") {
@@ -231,20 +233,86 @@ export function aplikovatPripravenyDen(
 
 export function sestavitTyden(
   tyden: TydenFormulare,
+  uvodDne?: (den: NaKoleDen) => string,
 ): { ok: true; tyden: NaKoleTyden } | { ok: false; hlaska: string } {
   const hotovo = {} as NaKoleTyden;
   for (const den of NA_KOLE_DNY) {
-    const pripraveno = pripravitDen(tyden[den], den);
+    const pripraveno = pripravitDen(tyden[den], den, uvodDne?.(den));
     if (!pripraveno.ok) return pripraveno;
     hotovo[den] = pripraveno.stav;
   }
   return { ok: true, tyden: hotovo };
 }
 
-export function prelozitHlaseniProvozu(cesta: string, zprava: string): string {
-  const den = denZCesty(cesta);
-  const uvod = den ? `U ${NAZVY_DNU[den].sesta}` : "V provozu";
-  return textHlaseni(zprava, uvod);
+export function textData(iso: string): string {
+  const nalez = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim());
+  if (!nalez) return "bez data";
+  return `${Number(nalez[3])}. ${Number(nalez[2])}. ${nalez[1]}`;
+}
+
+/** Prázdný konec znamená jeden den, stejný jako začátek. */
+export function textRozsahu(od: string, konec: string): string {
+  if (od.trim() === "" && konec.trim() === "") return "bez data";
+  if (konec.trim() === "" || od.trim() === konec.trim()) return textData(od);
+  return `${textData(od)} – ${textData(konec)}`;
+}
+
+export function textDneProPrehled(den: DenFormulare): string {
+  if (den.stav === "zavreno") return "zavřeno";
+  if (den.stav === "nezjisteno") return "nezjištěno";
+  if (den.stav === "od") return den.od.trim() === "" ? "od" : `od ${den.od.trim()}`;
+  if (den.intervaly.length !== 1) return den.intervaly.length > 1 ? "více intervalů" : "od–do";
+  const prvni = den.intervaly[0];
+  if (!prvni || prvni.od.trim() === "" || prvni.do.trim() === "") return "od–do";
+  return `${prvni.od.trim()}–${prvni.do.trim()}`;
+}
+
+export function textTydneProPrehled(tyden: TydenFormulare): string {
+  const dny = NA_KOLE_DNY.map((den) => textDneProPrehled(tyden[den]));
+  const prvni = dny[0] ?? "nezjištěno";
+  if (dny.every((text) => text === prvni)) return `Po–Ne ${prvni}`;
+  const vsedni = dny.slice(0, 5);
+  const vikend = dny.slice(5);
+  const prvniVsedni = vsedni[0] ?? "nezjištěno";
+  const prvniVikend = vikend[0] ?? "nezjištěno";
+  if (vsedni.every((text) => text === prvniVsedni) && vikend.every((text) => text === prvniVikend)) {
+    return `Po–Pá ${prvniVsedni}, So–Ne ${prvniVikend}`;
+  }
+  return "různá doba";
+}
+
+type ObdobiHlaseni = {
+  sezony: readonly { od: string; do: string }[];
+  vyjimky: readonly { od: string; do: string }[];
+};
+
+export function prelozitHlaseniProvozu(
+  cesta: string,
+  zprava: string,
+  obdobi?: ObdobiHlaseni,
+): string {
+  if (jePrekryvObdobi(cesta, zprava, "sezony")) {
+    return "Sezony se překrývají. Upravte data tak, aby se nekryly. Oba krajní dny se počítají.";
+  }
+  if (jePrekryvObdobi(cesta, zprava, "vyjimky")) {
+    return "Výjimky se překrývají. Upravte data tak, aby se nekryly. Oba krajní dny se počítají.";
+  }
+  if (zprava.includes("Konec rozsahu") && (cesta.includes(".sezony") || cesta.includes(".vyjimky"))) {
+    return cesta.includes(".vyjimky")
+      ? "Konec výjimky musí být stejný den jako začátek, nebo později."
+      : "Konec sezony musí být stejný den jako začátek, nebo později.";
+  }
+  if (zprava.includes("Datum není platné") || zprava.includes("RRRR-MM-DD")) {
+    if (cesta.includes(".vyjimky")) return "U výjimky zadejte platné datum.";
+    if (cesta.includes(".sezony")) return "U sezony zadejte platné datum.";
+  }
+  if (cesta.includes(".sezony") && !cesta.includes(".tyden") && zprava.includes("nejvýš")) {
+    return `Sezon je moc. Odeberte některou. Místo jich může mít nejvýš ${NA_KOLE_MEZE.sezon}.`;
+  }
+  if (cesta.includes(".vyjimky") && !cesta.includes(".udaj") && zprava.includes("nejvýš")) {
+    return `Výjimek je moc. Odeberte některou. Místo jich může mít nejvýš ${NA_KOLE_MEZE.vyjimek}.`;
+  }
+  return textHlaseni(zprava, uvodZCesty(cesta, obdobi));
 }
 
 function denZCesty(cesta: string): NaKoleDen | null {
@@ -252,6 +320,31 @@ function denZCesty(cesta: string): NaKoleDen | null {
     if (cesta.includes(`.${den}`)) return den;
   }
   return null;
+}
+
+function jePrekryvObdobi(cesta: string, zprava: string, klic: "sezony" | "vyjimky"): boolean {
+  if (!zprava.includes("překrývají")) return false;
+  if (!cesta.includes(`.${klic}`)) return false;
+  if (klic === "sezony" && cesta.includes(".tyden")) return false;
+  return !(klic === "vyjimky" && cesta.includes(".udaj"));
+}
+
+function uvodZCesty(cesta: string, obdobi?: ObdobiHlaseni): string {
+  const den = denZCesty(cesta);
+  const sezonIndex = /sezony\[(\d+)\]/.exec(cesta);
+  if (sezonIndex) {
+    const sezona = obdobi?.sezony[Number(sezonIndex[1])];
+    const rozsah = sezona ? textRozsahu(sezona.od, sezona.do) : "";
+    const kde = rozsah && rozsah !== "bez data" ? `V sezoně ${rozsah}` : "V sezoně";
+    return den ? `${kde} u ${NAZVY_DNU[den].sesta}` : kde;
+  }
+  const vyjimkaIndex = /vyjimky\[(\d+)\]/.exec(cesta);
+  if (vyjimkaIndex) {
+    const vyjimka = obdobi?.vyjimky[Number(vyjimkaIndex[1])];
+    const rozsah = vyjimka ? textRozsahu(vyjimka.od, vyjimka.do) : "";
+    return rozsah && rozsah !== "bez data" ? `U výjimky ${rozsah}` : "U výjimky";
+  }
+  return den ? `U ${NAZVY_DNU[den].sesta}` : "V provozu";
 }
 
 function textHlaseni(zprava: string, uvod: string): string {

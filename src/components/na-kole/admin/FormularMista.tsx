@@ -20,6 +20,7 @@ import {
 import { prazdnyDen, type DenFormulare } from "@/lib/na-kole/admin/provoz";
 import { naKoleAdminCesta } from "@/lib/na-kole/admin/sekce";
 import type { NaKoleMisto } from "@/lib/na-kole/model";
+import { SezonyAVyjimky } from "@/components/na-kole/admin/SezonyAVyjimky";
 import { TydenniProvoz } from "@/components/na-kole/admin/TydenniProvoz";
 
 const NAROCNOST = [
@@ -136,6 +137,9 @@ export function FormularMista({
     () => new Set(rezim === "nove" ? ["misto"] : []),
   );
   const [rozbaleneZdroje, setRozbaleneZdroje] = useState<Set<string>>(() => new Set());
+  const [rozbaleneSezony, setRozbaleneSezony] = useState<Set<string>>(() => new Set());
+  const [rozbaleneVyjimky, setRozbaleneVyjimky] = useState<Set<string>>(() => new Set());
+  const [vzorySezon, setVzorySezon] = useState<Record<string, DenFormulare>>({});
   const [vzor, setVzor] = useState<DenFormulare>(() => prazdnyDen("otevreno"));
 
   const zpet = adresaZpet(hledani, puvodni?.id ?? null);
@@ -158,8 +162,26 @@ export function FormularMista({
     nastavitHlaseni(null, false);
   }
 
-  function zobrazitChybu(text: string, cast?: CastFormulareMista) {
+  function zobrazitChybu(
+    text: string,
+    cast?: CastFormulareMista,
+    rozbalit?: { sezony?: readonly string[]; vyjimky?: readonly string[] },
+  ) {
     nastavitHlaseni(text, true);
+    if (rozbalit?.sezony && rozbalit.sezony.length > 0) {
+      setRozbaleneSezony((stav) => {
+        const dalsi = new Set(stav);
+        for (const id of rozbalit.sezony ?? []) dalsi.add(id);
+        return dalsi;
+      });
+    }
+    if (rozbalit?.vyjimky && rozbalit.vyjimky.length > 0) {
+      setRozbaleneVyjimky((stav) => {
+        const dalsi = new Set(stav);
+        for (const id of rozbalit.vyjimky ?? []) dalsi.add(id);
+        return dalsi;
+      });
+    }
     if (!cast) return;
     setOtevrene((stav) => otevritCast(stav, cast));
     if (cast === "zdroje") {
@@ -189,14 +211,23 @@ export function FormularMista({
           ? await ulozitNoveMistoAkce(navrh)
           : await ulozitMistoAkce(puvodni, navrh);
       if (vysledek.stav !== "ulozeno") {
-        zobrazitChybu(vysledek.hlaska, vysledek.stav === "neulozeno" ? vysledek.cast : undefined);
+        zobrazitChybu(
+          vysledek.hlaska,
+          vysledek.stav === "neulozeno" ? vysledek.cast : undefined,
+          vysledek.stav === "neulozeno"
+            ? { sezony: vysledek.sezony, vyjimky: vysledek.vyjimky }
+            : undefined,
+        );
         return;
       }
       if (dalsi) {
         setNavrh(prazdnyNavrhMista());
         setVzor(prazdnyDen("otevreno"));
+        setVzorySezon({});
         setOtevrene(new Set(["misto"]));
         setRozbaleneZdroje(new Set());
+        setRozbaleneSezony(new Set());
+        setRozbaleneVyjimky(new Set());
         nastavitHlaseni("Uloženo.", false);
         router.replace(`${naKoleAdminCesta("sprava/mista/nove")}?ulozeno=1`);
         router.refresh();
@@ -327,16 +358,36 @@ export function FormularMista({
                 ) : null}
 
                 {cast.id === "provoz" ? (
-                  <TydenniProvoz
-                    tyden={navrh.tyden}
-                    onChange={(tyden) => zmenit({ tyden })}
-                    vzor={vzor}
-                    onVzor={(den) => {
-                      setVzor(den);
-                      nastavitHlaseni(null, false);
-                    }}
-                    onHlaseni={(text) => nastavitHlaseni(text, true)}
-                  />
+                  <>
+                    <TydenniProvoz
+                      tyden={navrh.tyden}
+                      onChange={(tyden) => zmenit({ tyden })}
+                      vzor={vzor}
+                      onVzor={(den) => {
+                        setVzor(den);
+                        nastavitHlaseni(null, false);
+                      }}
+                      onHlaseni={(text) => nastavitHlaseni(text, true)}
+                    />
+                    <SezonyAVyjimky
+                      sezony={navrh.sezony}
+                      vyjimky={navrh.vyjimky}
+                      rozbaleneSezony={rozbaleneSezony}
+                      rozbaleneVyjimky={rozbaleneVyjimky}
+                      vzorSezony={(id) => vzorySezon[id] ?? prazdnyDen("otevreno")}
+                      onSezony={(sezony) => zmenit({ sezony })}
+                      onVyjimky={(vyjimky) => zmenit({ vyjimky })}
+                      onPrepnoutSezonu={(id) => setRozbaleneSezony((stav) => prepnoutCast(stav, id))}
+                      onPrepnoutVyjimku={(id) => setRozbaleneVyjimky((stav) => prepnoutCast(stav, id))}
+                      onOtevritSezonu={(id) => setRozbaleneSezony((stav) => otevritCast(stav, id))}
+                      onOtevritVyjimku={(id) => setRozbaleneVyjimky((stav) => otevritCast(stav, id))}
+                      onVzorSezony={(id, den) => {
+                        setVzorySezon((stav) => ({ ...stav, [id]: den }));
+                        nastavitHlaseni(null, false);
+                      }}
+                      onHlaseni={(text) => nastavitHlaseni(text, true)}
+                    />
+                  </>
                 ) : null}
 
                 {cast.id === "zdroje" ? (

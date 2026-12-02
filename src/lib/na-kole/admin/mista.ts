@@ -1,15 +1,23 @@
 import {
+  NA_KOLE_MEZE,
   NA_KOLE_VERZE_DOKUMENTU,
   validovatNaKoleDokument,
   type NaKoleDokument,
   type NaKoleMisto,
+  type NaKoleSezona,
+  type NaKoleVyjimka,
   type NaKoleZdroj,
 } from "@/lib/na-kole/model";
 import {
+  NAZVY_DNU,
+  denFormulareZeStavu,
   prelozitHlaseniProvozu,
+  pripravitDen,
   sestavitTyden,
+  textRozsahu,
   tydenFormulareNezjisteno,
   tydenFormulareZTydne,
+  type DenFormulare,
   type TydenFormulare,
 } from "@/lib/na-kole/admin/provoz";
 
@@ -19,8 +27,8 @@ type NacteniProSeznam = {
 };
 
 /**
- * Údaje formuláře místa. Sezony, výjimky, Výběr, kontrola a platnost
- * běžného provozu se při úpravě berou z uloženého místa.
+ * Údaje formuláře místa. Výběr, kontrola a platnost běžného provozu
+ * se při úpravě berou z uloženého místa. Sezony a výjimky jsou ve formuláři.
  */
 
 export const NA_KOLE_VYCHOZI_NAROCNOST = 2;
@@ -31,6 +39,22 @@ export type ChybaFormulareMista = {
   ok: false;
   hlaska: string;
   cast: CastFormulareMista;
+  sezony?: readonly string[];
+  vyjimky?: readonly string[];
+};
+
+export type SezonaFormulare = {
+  id: string;
+  od: string;
+  do: string;
+  tyden: TydenFormulare;
+};
+
+export type VyjimkaFormulare = {
+  id: string;
+  od: string;
+  do: string;
+  den: DenFormulare;
 };
 
 const VZOR_ID = /^[a-z0-9](?:[a-z0-9-]{0,78}[a-z0-9])?$/;
@@ -51,6 +75,8 @@ export type NavrhMistaFormulare = {
   poznamka: string;
   zdroje: readonly ZapisZdrojeFormulare[];
   tyden: TydenFormulare;
+  sezony: readonly SezonaFormulare[];
+  vyjimky: readonly VyjimkaFormulare[];
 };
 
 export function prazdnyNavrhMista(): NavrhMistaFormulare {
@@ -63,6 +89,8 @@ export function prazdnyNavrhMista(): NavrhMistaFormulare {
     poznamka: "",
     zdroje: [],
     tyden: tydenFormulareNezjisteno(),
+    sezony: [],
+    vyjimky: [],
   };
 }
 
@@ -81,6 +109,18 @@ export function navrhZMista(misto: NaKoleMisto): NavrhMistaFormulare {
       poznamka: zdroj.poznamka ?? "",
     })),
     tyden: tydenFormulareZTydne(misto.bezny.tyden),
+    sezony: misto.sezony.map((sezona) => ({
+      id: sezona.id,
+      od: sezona.od,
+      do: sezona.do,
+      tyden: tydenFormulareZTydne(sezona.tyden),
+    })),
+    vyjimky: misto.vyjimky.map((vyjimka) => ({
+      id: vyjimka.id,
+      od: vyjimka.od,
+      do: vyjimka.do,
+      den: denFormulareZeStavu(vyjimka.udaj),
+    })),
   };
 }
 
@@ -166,6 +206,132 @@ function zdrojeZNavrhu(
   return { ok: true, zdroje: hotove };
 }
 
+function chybaProvozu(
+  hlaska: string,
+  sezony?: readonly string[],
+  vyjimky?: readonly string[],
+): ChybaFormulareMista {
+  return {
+    ok: false,
+    hlaska,
+    cast: "provoz",
+    ...(sezony && sezony.length > 0 ? { sezony } : {}),
+    ...(vyjimky && vyjimky.length > 0 ? { vyjimky } : {}),
+  };
+}
+
+function platneId(id: string, nahrada: string): string {
+  return VZOR_ID.test(id) ? id : nahrada;
+}
+
+function konecRozsahu(od: string, konec: string): string {
+  return konec.trim() === "" ? od.trim() : konec.trim();
+}
+
+type RozsahSId = { id: string; od: string; do: string };
+
+function obdobiZVstupu(misto: unknown): { sezony: RozsahSId[]; vyjimky: RozsahSId[] } {
+  if (!misto || typeof misto !== "object") return { sezony: [], vyjimky: [] };
+  const zaznam = misto as { sezony?: unknown; vyjimky?: unknown };
+  return { sezony: rozsahySId(zaznam.sezony), vyjimky: rozsahySId(zaznam.vyjimky) };
+}
+
+function rozsahySId(hodnota: unknown): RozsahSId[] {
+  if (!Array.isArray(hodnota)) return [];
+  const nalezene: RozsahSId[] = [];
+  for (const polozka of hodnota) {
+    if (!polozka || typeof polozka !== "object") continue;
+    const zaznam = polozka as { id?: unknown; od?: unknown; do?: unknown };
+    if (typeof zaznam.id !== "string") continue;
+    nalezene.push({
+      id: zaznam.id,
+      od: typeof zaznam.od === "string" ? zaznam.od : "",
+      do: typeof zaznam.do === "string" ? zaznam.do : "",
+    });
+  }
+  return nalezene;
+}
+
+function rozbalitZChyby(
+  cesta: string,
+  zprava: string,
+  obdobi: { sezony: readonly RozsahSId[]; vyjimky: readonly RozsahSId[] },
+): { sezony?: readonly string[]; vyjimky?: readonly string[] } {
+  const par = /překrývají: ([a-z0-9-]+) a ([a-z0-9-]+)/.exec(zprava);
+  if (par && cesta.includes(".sezony") && !cesta.includes(".tyden")) return { sezony: [par[1], par[2]] };
+  if (par && cesta.includes(".vyjimky") && !cesta.includes(".udaj")) return { vyjimky: [par[1], par[2]] };
+  const sezona = /sezony\[(\d+)\]/.exec(cesta);
+  if (sezona) {
+    const id = obdobi.sezony[Number(sezona[1])]?.id;
+    return id ? { sezony: [id] } : {};
+  }
+  if (cesta.includes(".sezony")) return { sezony: obdobi.sezony.map((polozka) => polozka.id) };
+  const vyjimka = /vyjimky\[(\d+)\]/.exec(cesta);
+  if (vyjimka) {
+    const id = obdobi.vyjimky[Number(vyjimka[1])]?.id;
+    return id ? { vyjimky: [id] } : {};
+  }
+  if (cesta.includes(".vyjimky")) return { vyjimky: obdobi.vyjimky.map((polozka) => polozka.id) };
+  return {};
+}
+
+function sezonyZNavrhu(
+  sezony: readonly SezonaFormulare[],
+): { ok: true; sezony: NaKoleSezona[] } | ChybaFormulareMista {
+  if (sezony.length > NA_KOLE_MEZE.sezon) {
+    return chybaProvozu(
+      `Sezon je moc. Odeberte některou. Místo jich může mít nejvýš ${NA_KOLE_MEZE.sezon}.`,
+      sezony.map((sezona) => sezona.id),
+    );
+  }
+  const hotove: NaKoleSezona[] = [];
+  for (const [index, sezona] of sezony.entries()) {
+    const od = sezona.od.trim();
+    if (od === "") {
+      return chybaProvozu("U sezony doplňte datum začátku.", [sezona.id]);
+    }
+    const konec = konecRozsahu(od, sezona.do);
+    const rozsah = textRozsahu(od, konec);
+    const tyden = sestavitTyden(
+      sezona.tyden,
+      (den) => `V sezoně ${rozsah} u ${NAZVY_DNU[den].sesta}`,
+    );
+    if (!tyden.ok) return chybaProvozu(tyden.hlaska, [sezona.id]);
+    hotove.push({ id: platneId(sezona.id, `s${index + 1}`), od, do: konec, tyden: tyden.tyden });
+  }
+  return { ok: true, sezony: hotove };
+}
+
+function vyjimkyZNavrhu(
+  vyjimky: readonly VyjimkaFormulare[],
+): { ok: true; vyjimky: NaKoleVyjimka[] } | ChybaFormulareMista {
+  if (vyjimky.length > NA_KOLE_MEZE.vyjimek) {
+    return chybaProvozu(
+      `Výjimek je moc. Odeberte některou. Místo jich může mít nejvýš ${NA_KOLE_MEZE.vyjimek}.`,
+      undefined,
+      vyjimky.map((vyjimka) => vyjimka.id),
+    );
+  }
+  const hotove: NaKoleVyjimka[] = [];
+  for (const [index, vyjimka] of vyjimky.entries()) {
+    const od = vyjimka.od.trim();
+    if (od === "") {
+      return chybaProvozu("U výjimky doplňte datum začátku.", undefined, [vyjimka.id]);
+    }
+    const konec = konecRozsahu(od, vyjimka.do);
+    const rozsah = textRozsahu(od, konec);
+    const den = pripravitDen(vyjimka.den, "zadani", `U výjimky ${rozsah}`);
+    if (!den.ok) return chybaProvozu(den.hlaska, undefined, [vyjimka.id]);
+    hotove.push({
+      id: platneId(vyjimka.id, `v${index + 1}`),
+      od,
+      do: konec,
+      udaj: den.stav,
+    });
+  }
+  return { ok: true, vyjimky: hotove };
+}
+
 function overitMisto(
   misto: unknown,
 ): { ok: true; misto: NaKoleMisto } | ChybaFormulareMista {
@@ -178,10 +344,13 @@ function overitMisto(
     const cesta = chyba?.cesta ?? "";
     const cast = castFormulareZCesty(cesta);
     const zprava = chyba?.zprava ?? "Údaje nejsou platné.";
+    const obdobi = obdobiZVstupu(misto);
+    const rozbalit = rozbalitZChyby(cesta, zprava, obdobi);
     return {
       ok: false,
-      hlaska: cast === "provoz" ? prelozitHlaseniProvozu(cesta, zprava) : zprava,
+      hlaska: cast === "provoz" ? prelozitHlaseniProvozu(cesta, zprava, obdobi) : zprava,
       cast,
+      ...rozbalit,
     };
   }
   const ulozene = vysledek.dokument.mista[0];
@@ -198,6 +367,10 @@ export function sestavitNoveMisto(
   if (!zdroje.ok) return zdroje;
   const tyden = sestavitTyden(navrh.tyden);
   if (!tyden.ok) return { ok: false, hlaska: tyden.hlaska, cast: "provoz" };
+  const sezony = sezonyZNavrhu(navrh.sezony);
+  if (!sezony.ok) return sezony;
+  const vyjimky = vyjimkyZNavrhu(navrh.vyjimky);
+  if (!vyjimky.ok) return vyjimky;
   if (navrh.kategorieNarocnosti !== 1 && navrh.kategorieNarocnosti !== 2 && navrh.kategorieNarocnosti !== 3) {
     return { ok: false, hlaska: "Náročnost správy musí být 1, 2, nebo 3.", cast: "zdroje" };
   }
@@ -217,12 +390,12 @@ export function sestavitNoveMisto(
       pravidelnost: "individualni",
     },
     bezny: { platnost: { typ: "neomezena" }, tyden: tyden.tyden },
-    sezony: [],
-    vyjimky: [],
+    sezony: sezony.sezony,
+    vyjimky: vyjimky.vyjimky,
   });
 }
 
-/** Úprava mění údaje formuláře včetně běžného týdne. Ostatní uložené části zůstávají. */
+/** Úprava mění formulář včetně týdne, sezon a výjimek. Platnost, kontrola a Výběr zůstávají. */
 export function sestavitUpravuMista(
   puvodni: NaKoleMisto,
   navrh: NavrhMistaFormulare,
@@ -231,6 +404,10 @@ export function sestavitUpravuMista(
   if (!zdroje.ok) return zdroje;
   const tyden = sestavitTyden(navrh.tyden);
   if (!tyden.ok) return { ok: false, hlaska: tyden.hlaska, cast: "provoz" };
+  const sezony = sezonyZNavrhu(navrh.sezony);
+  if (!sezony.ok) return sezony;
+  const vyjimky = vyjimkyZNavrhu(navrh.vyjimky);
+  if (!vyjimky.ok) return vyjimky;
   if (navrh.kategorieNarocnosti !== 1 && navrh.kategorieNarocnosti !== 2 && navrh.kategorieNarocnosti !== 3) {
     return { ok: false, hlaska: "Náročnost správy musí být 1, 2, nebo 3.", cast: "zdroje" };
   }
@@ -246,6 +423,8 @@ export function sestavitUpravuMista(
     zdroje: zdroje.zdroje,
     poznamka: volitelnyText(navrh.poznamka),
     bezny: { platnost: kopie.bezny.platnost, tyden: tyden.tyden },
+    sezony: sezony.sezony,
+    vyjimky: vyjimky.vyjimky,
   });
 }
 

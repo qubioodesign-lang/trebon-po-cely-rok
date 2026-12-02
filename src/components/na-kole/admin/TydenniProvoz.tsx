@@ -27,9 +27,17 @@ type TydenniProvozProps = {
   vzor: DenFormulare;
   onVzor: (den: DenFormulare) => void;
   onHlaseni: (text: string | null) => void;
+  napoveda?: boolean;
 };
 
-export function TydenniProvoz({ tyden, onChange, vzor, onVzor, onHlaseni }: TydenniProvozProps) {
+export function TydenniProvoz({
+  tyden,
+  onChange,
+  vzor,
+  onVzor,
+  onHlaseni,
+  napoveda = true,
+}: TydenniProvozProps) {
   function pouzit(dny: readonly NaKoleDen[]) {
     const vysledek = aplikovatPripravenyDen(tyden, dny, vzor);
     if (!vysledek.ok) {
@@ -45,13 +53,14 @@ export function TydenniProvoz({ tyden, onChange, vzor, onVzor, onHlaseni }: Tyde
 
   return (
     <>
-      <p className="text-sm text-text-jemny">
-        Od–do je celý interval. Od znamená známý začátek a neznámý konec. Nezjištěno není zavřeno.
-        Sezony a výjimky doplníme v další etapě.
-      </p>
+      {napoveda ? (
+        <p className="text-sm text-text-jemny">
+          Od–do je celý interval. Od znamená známý začátek a neznámý konec. Nezjištěno není zavřeno.
+        </p>
+      ) : null}
       <fieldset className="nk-pole-obal">
         <legend>Stejná doba</legend>
-        <EditorDne popis="stejnou dobu" den={vzor} onChange={onVzor} onHlaseni={onHlaseni} />
+        <RadekDne popis="stejnou dobu" den={vzor} onChange={onVzor} onHlaseni={onHlaseni} />
         <div className="nk-akce">
           <button type="button" className="nk-tlacitko" onClick={() => pouzit(NA_KOLE_DNY)}>
             Všechny dny
@@ -71,7 +80,7 @@ export function TydenniProvoz({ tyden, onChange, vzor, onVzor, onHlaseni }: Tyde
         </div>
       </fieldset>
       {NA_KOLE_DNY.map((den) => (
-        <EditorDne
+        <RadekDne
           key={den}
           klic={den}
           popis={NAZVY_DNU[den].sesta}
@@ -84,20 +93,22 @@ export function TydenniProvoz({ tyden, onChange, vzor, onVzor, onHlaseni }: Tyde
   );
 }
 
-function EditorDne({
+export function RadekDne({
   klic,
   popis,
+  oznaceni,
   den,
   onChange,
   onHlaseni,
 }: {
   klic?: NaKoleDen;
   popis: string;
+  oznaceni?: string;
   den: DenFormulare;
   onChange: (den: DenFormulare) => void;
   onHlaseni: (text: string | null) => void;
 }) {
-  const nazev = klic ? `v ${popis}` : "stejné doby";
+  const nazev = oznaceni ?? (klic ? `v ${popis}` : "stejné doby");
   return (
     <div
       className={`flex w-full min-w-0 max-w-[600px] flex-wrap items-center gap-2 ${
@@ -107,7 +118,7 @@ function EditorDne({
       {klic ? <span className="w-7 shrink-0 text-sm">{NAZVY_DNU[klic].kratce}</span> : null}
       <div className="w-[9.25rem] max-w-full shrink-0">
         <select
-          aria-label={klic ? `Provoz ${nazev}` : "Stejná doba"}
+          aria-label={klic || oznaceni ? `Provoz ${nazev}` : "Stejná doba"}
           value={den.stav}
           onChange={(udalost) => onChange(zmenitStav(den, udalost.target.value as StavDneFormulare))}
           className="nk-pole"

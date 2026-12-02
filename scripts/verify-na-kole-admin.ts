@@ -30,12 +30,14 @@ import {
   aplikovatNaDny,
   aplikovatPripravenyDen,
   prazdnyDen,
+  textRozsahu,
+  textTydneProPrehled,
   tydenFormulareNezjisteno,
   zapisCasu,
   zmenitDen,
   type DenFormulare,
 } from "../src/lib/na-kole/admin/provoz";
-import { NA_KOLE_DNY, validovatNaKoleDokument, type NaKoleMisto } from "../src/lib/na-kole/model";
+import { NA_KOLE_DNY, NA_KOLE_MEZE, validovatNaKoleDokument, type NaKoleMisto } from "../src/lib/na-kole/model";
 import {
   prikazOdebratMisto,
   prikazZalozitMisto,
@@ -461,6 +463,228 @@ if (bohate) {
       JSON.stringify(zmenaDne.misto.vyber) === JSON.stringify(bohate.vyber),
   );
 }
+const sezonaNavrh = (
+  id: string,
+  od: string,
+  konec: string,
+  tyden = tydenFormulareNezjisteno(),
+) => ({ id, od, do: konec, tyden });
+const vyjimkaNavrh = (id: string, od: string, konec: string, den: DenFormulare) => ({
+  id,
+  od,
+  do: konec,
+  den,
+});
+const prazdneNove = sestavitNoveMisto(navrh());
+overit(
+  "nové místo nemá sezonu ani výjimku",
+  prazdneNove.ok && prazdneNove.misto.sezony.length === 0 && prazdneNove.misto.vyjimky.length === 0,
+);
+const seSezonou = sestavitNoveMisto(
+  navrh({
+    tyden: zmenitDen(tydenFormulareNezjisteno(), "pondeli", denOtevreno("10:00", "16:00")),
+    sezony: [
+      sezonaNavrh(
+        "leto",
+        "2026-06-01",
+        "2026-08-31",
+        zmenitDen(tydenFormulareNezjisteno(), "pondeli", denOtevreno("1400", "18:00")),
+      ),
+    ],
+  }),
+);
+const pondeliSezony =
+  seSezonou.ok && seSezonou.misto.sezony[0]?.tyden.pondeli.stav === "otevreno"
+    ? seSezonou.misto.sezony[0].tyden.pondeli
+    : null;
+const pondeliBezne =
+  seSezonou.ok && seSezonou.misto.bezny.tyden.pondeli.stav === "otevreno"
+    ? seSezonou.misto.bezny.tyden.pondeli
+    : null;
+overit(
+  "sezona uloží oba krajní dny a číselný čas, běžné pondělí nechá",
+  seSezonou.ok &&
+    seSezonou.misto.sezony[0]?.od === "2026-06-01" &&
+    seSezonou.misto.sezony[0]?.do === "2026-08-31" &&
+    pondeliSezony?.intervaly[0]?.od === "14:00" &&
+    pondeliBezne?.intervaly[0]?.od === "10:00" &&
+    pondeliBezne?.intervaly[0]?.do === "16:00",
+);
+const jedenDen = sestavitNoveMisto(
+  navrh({ sezony: [sezonaNavrh("den", "2026-07-01", "")] }),
+);
+overit(
+  "prázdný konec sezony je jeden den",
+  jedenDen.ok && jedenDen.misto.sezony[0]?.od === "2026-07-01" && jedenDen.misto.sezony[0]?.do === "2026-07-01",
+);
+const navazujici = sestavitNoveMisto(
+  navrh({
+    sezony: [
+      sezonaNavrh("leto", "2026-06-01", "2026-08-31"),
+      sezonaNavrh("podzim", "2026-09-01", "2026-10-31"),
+    ],
+  }),
+);
+overit("navazující sezony se uloží", navazujici.ok && navazujici.misto.sezony.length === 2);
+const prekryvSezon = navrh({
+  sezony: [
+    sezonaNavrh("leto", "2026-06-01", "2026-08-31"),
+    sezonaNavrh("srpen", "2026-08-31", "2026-09-30"),
+  ],
+});
+const predPrekryvem = JSON.stringify(prekryvSezon);
+const prekryteSezony = sestavitNoveMisto(prekryvSezon);
+overit(
+  "překryv sezon má návod a rozepíše obě",
+  !prekryteSezony.ok &&
+    prekryteSezony.cast === "provoz" &&
+    prekryteSezony.hlaska.includes("Sezony se překrývají") &&
+    prekryteSezony.hlaska.includes("Oba krajní dny") &&
+    !prekryteSezony.hlaska.toLowerCase().includes("null") &&
+    (prekryteSezony.sezony ?? []).includes("leto") &&
+    (prekryteSezony.sezony ?? []).includes("srpen") &&
+    JSON.stringify(prekryvSezon) === predPrekryvem,
+);
+const konecDriv = sestavitNoveMisto(
+  navrh({ sezony: [sezonaNavrh("zpet", "2026-08-01", "2026-07-01")] }),
+);
+overit(
+  "konec sezony před začátkem má návod",
+  !konecDriv.ok && konecDriv.cast === "provoz" && konecDriv.hlaska.includes("Konec sezony") && konecDriv.sezony?.[0] === "zpet",
+);
+const bezData = sestavitNoveMisto(navrh({ sezony: [sezonaNavrh("prazdna", "", "")] }));
+overit(
+  "sezona bez data zůstane rozepsaná",
+  !bezData.ok && bezData.hlaska.includes("datum začátku") && bezData.sezony?.[0] === "prazdna",
+);
+const mocSezon = sestavitNoveMisto(
+  navrh({
+    sezony: Array.from({ length: NA_KOLE_MEZE.sezon + 1 }, (_, index) =>
+      sezonaNavrh(`s${index + 1}`, "2026-01-01", "2026-01-01"),
+    ),
+  }),
+);
+overit("počet sezon má strop", !mocSezon.ok && mocSezon.hlaska.includes("Sezon je moc"));
+const tydenKolize = zmenitDen(
+  zmenitDen(tydenFormulareNezjisteno(), "pondeli", denOtevreno("22:00", "06:00")),
+  "utery",
+  denOtevreno("05:00", "10:00"),
+);
+const sezonniPulnoc = sestavitNoveMisto(
+  navrh({ sezony: [sezonaNavrh("leto", "2026-06-01", "2026-06-07", tydenKolize)] }),
+);
+overit(
+  "půlnoc v sezoně má návod",
+  !sezonniPulnoc.ok &&
+    sezonniPulnoc.cast === "provoz" &&
+    sezonniPulnoc.hlaska.includes("sezoně") &&
+    sezonniPulnoc.hlaska.includes("půlnoci") &&
+    sezonniPulnoc.sezony?.[0] === "leto",
+);
+const jednaVyjimka = sestavitNoveMisto(
+  navrh({ vyjimky: [vyjimkaNavrh("stedry", "2026-12-24", "", prazdnyDen("zavreno"))] }),
+);
+overit(
+  "výjimka na jeden den je zavřená",
+  jednaVyjimka.ok &&
+    jednaVyjimka.misto.vyjimky[0]?.od === "2026-12-24" &&
+    jednaVyjimka.misto.vyjimky[0]?.do === "2026-12-24" &&
+    jednaVyjimka.misto.vyjimky[0]?.udaj.stav === "zavreno",
+);
+const obdobiVyjimky = sestavitNoveMisto(
+  navrh({
+    vyjimky: [
+      vyjimkaNavrh(
+        "svatky",
+        "2026-12-24",
+        "2026-12-26",
+        denOtevreno("10:00", "12:00", { od: "14:00", do: "18:00" }),
+      ),
+    ],
+  }),
+);
+const udajSvatku = obdobiVyjimky.ok ? obdobiVyjimky.misto.vyjimky[0]?.udaj : null;
+const pocetIntervaluSvatku = udajSvatku && udajSvatku.stav === "otevreno" ? udajSvatku.intervaly.length : 0;
+overit(
+  "výjimka na období má dva intervaly",
+  obdobiVyjimky.ok &&
+    obdobiVyjimky.misto.vyjimky[0]?.do === "2026-12-26" &&
+    pocetIntervaluSvatku === 2,
+);
+const nocniVyjimka = sestavitNoveMisto(
+  navrh({ vyjimky: [vyjimkaNavrh("noc", "2026-06-01", "2026-06-01", denOtevreno("22:00", "02:00"))] }),
+);
+const udajNoci = nocniVyjimka.ok ? nocniVyjimka.misto.vyjimky[0]?.udaj : null;
+const konecNoci = udajNoci && udajNoci.stav === "otevreno" ? udajNoci.intervaly[0]?.do : null;
+overit("výjimka přes půlnoc se uloží", nocniVyjimka.ok && konecNoci === "02:00");
+const kolizeVyjimky = sestavitNoveMisto(
+  navrh({
+    tyden: zmenitDen(tydenFormulareNezjisteno(), "utery", denOtevreno("01:00", "06:00")),
+    vyjimky: [vyjimkaNavrh("noc", "2026-06-01", "", denOtevreno("22:00", "02:00"))],
+  }),
+);
+overit(
+  "půlnoc výjimky má návod a běžný týden zůstane v návrhu",
+  !kolizeVyjimky.ok &&
+    kolizeVyjimky.hlaska.includes("výjimky") &&
+    kolizeVyjimky.hlaska.includes("půlnoci") &&
+    kolizeVyjimky.vyjimky?.[0] === "noc",
+);
+const prekryvVyjimky = sestavitNoveMisto(
+  navrh({
+    vyjimky: [
+      vyjimkaNavrh("prvni", "2026-12-24", "2026-12-25", prazdnyDen("zavreno")),
+      vyjimkaNavrh("druha", "2026-12-25", "2026-12-26", prazdnyDen("nezjisteno")),
+    ],
+  }),
+);
+overit(
+  "překryv výjimek má návod",
+  !prekryvVyjimky.ok &&
+    prekryvVyjimky.hlaska.includes("Výjimky se překrývají") &&
+    (prekryvVyjimky.vyjimky ?? []).includes("prvni") &&
+    (prekryvVyjimky.vyjimky ?? []).includes("druha"),
+);
+const vyjimkaVSezone = sestavitNoveMisto(
+  navrh({
+    sezony: [sezonaNavrh("leto", "2026-06-01", "2026-08-31")],
+    vyjimky: [vyjimkaNavrh("den", "2026-07-01", "", prazdnyDen("zavreno"))],
+  }),
+);
+overit(
+  "výjimka smí ležet v sezoně",
+  vyjimkaVSezone.ok && vyjimkaVSezone.misto.sezony.length === 1 && vyjimkaVSezone.misto.vyjimky.length === 1,
+);
+if (bohate) {
+  const posunSezony = sestavitUpravuMista(bohate, {
+    ...navrhZMista(bohate),
+    sezony: navrhZMista(bohate).sezony.map((sezona) => ({ ...sezona, do: "2026-08-15" })),
+  });
+  overit(
+    "úprava sezony zachová běžný týden, platnost, kontrolu, Výběr a výjimku",
+    posunSezony.ok &&
+      posunSezony.misto.sezony[0]?.do === "2026-08-15" &&
+      JSON.stringify(posunSezony.misto.bezny) === JSON.stringify(bohate.bezny) &&
+      JSON.stringify(posunSezony.misto.kontrola) === JSON.stringify(bohate.kontrola) &&
+      JSON.stringify(posunSezony.misto.vyber) === JSON.stringify(bohate.vyber) &&
+      JSON.stringify(posunSezony.misto.vyjimky) === JSON.stringify(bohate.vyjimky),
+  );
+  const bezSezony = sestavitUpravuMista(bohate, { ...navrhZMista(bohate), sezony: [] });
+  overit(
+    "odebrání sezony nechá výjimku a běžný týden",
+    bezSezony.ok &&
+      bezSezony.misto.sezony.length === 0 &&
+      JSON.stringify(bezSezony.misto.vyjimky) === JSON.stringify(bohate.vyjimky) &&
+      JSON.stringify(bezSezony.misto.bezny.tyden) === JSON.stringify(bohate.bezny.tyden),
+  );
+}
+overit("přehled jednoho dne", textRozsahu("2026-12-24", "2026-12-24") === "24. 12. 2026");
+overit("přehled období", textRozsahu("2026-06-01", "2026-08-31") === "1. 6. 2026 – 31. 8. 2026");
+overit(
+  "přehled stejného týdne",
+  textTydneProPrehled(aplikovatNaDny(tydenFormulareNezjisteno(), NA_KOLE_DNY, prazdnyDen("zavreno"))) ===
+    "Po–Ne zavřeno",
+);
 const rozepsanyProvoz = navrh({
   tyden: zmenitDen(tydenFormulareNezjisteno(), "pondeli", denOtevreno("11:00", "20:00")),
 });
@@ -501,6 +725,8 @@ const upozorneni = readFileSync(join(root, "src/app/na-kole/admin/sprava/upozorn
 const standard = readFileSync(join(root, "src/app/na-kole/admin/na-kole-admin.css"), "utf8");
 const obsluha = readFileSync(join(root, "src/components/na-kole/admin/TydenniProvoz.tsx"), "utf8");
 const formular = readFileSync(join(root, "src/components/na-kole/admin/FormularMista.tsx"), "utf8");
+const obdobi = readFileSync(join(root, "src/components/na-kole/admin/SezonyAVyjimky.tsx"), "utf8");
+const plan = readFileSync(join(root, "docs/na-kole-realizacni-plan.md"), "utf8");
 overit(
   "Facebook a upozornění nic neodesílají",
   facebook.includes("Facebook") &&
@@ -546,6 +772,36 @@ overit(
     standard.includes("#b91c1c") &&
     standard.includes("font-size: 0.875rem") &&
     obsluha.includes("Další interval"),
+);
+overit(
+  "sezony a výjimky jsou v provozu a používají stejný editor",
+  formular.includes("SezonyAVyjimky") &&
+    obdobi.includes("Přidat sezonu") &&
+    obdobi.includes("Přidat výjimku") &&
+    obdobi.includes("Odebrat sezonu") &&
+    obdobi.includes("Odebrat výjimku") &&
+    obdobi.includes("TydenniProvoz") &&
+    obdobi.includes("RadekDne") &&
+    obdobi.includes('type="date"') &&
+    !obdobi.includes('type="time"') &&
+    obdobi.includes("včetně obou dnů") &&
+    obsluha.includes("Další interval") &&
+    obsluha.includes('inputMode="numeric"'),
+);
+overit(
+  "plán zapisuje schválené Učení",
+  plan.includes("3B.4") &&
+    plan.includes("Samostatná historie") &&
+    plan.includes("automaticky") &&
+    plan.includes("datum a čas zápisu") &&
+    plan.includes("Záloha") &&
+    plan.includes("počet záznamů") &&
+    plan.includes("období zápisů") &&
+    plan.includes("velikost") &&
+    plan.includes("Výpis historie tam není") &&
+    plan.includes("Vyprázdnění archivu tam není") &&
+    plan.includes("úspěšné uložení místa se neruší") &&
+    plan.includes("Napojení na AI API tam není"),
 );
 
 if (selhani > 0) {

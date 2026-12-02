@@ -16,7 +16,13 @@ import { NA_KOLE_VERZE_DOKUMENTU, validovatNaKoleDokument, type NaKoleMisto } fr
 export type VysledekAkceMista =
   | { stav: "ulozeno"; id: string; hlaska: string }
   | { stav: "odmitnuto"; hlaska: string }
-  | { stav: "neulozeno"; hlaska: string; cast?: CastFormulareMista };
+  | {
+      stav: "neulozeno";
+      hlaska: string;
+      cast?: CastFormulareMista;
+      sezony?: readonly string[];
+      vyjimky?: readonly string[];
+    };
 
 function prevest(
   vysledek: { stav: string; hlaska?: string },
@@ -35,6 +41,21 @@ function prevest(
   };
 }
 
+function neulozeno(chyba: {
+  hlaska: string;
+  cast: CastFormulareMista;
+  sezony?: readonly string[];
+  vyjimky?: readonly string[];
+}): VysledekAkceMista {
+  return {
+    stav: "neulozeno",
+    hlaska: chyba.hlaska,
+    cast: chyba.cast,
+    ...(chyba.sezony ? { sezony: chyba.sezony } : {}),
+    ...(chyba.vyjimky ? { vyjimky: chyba.vyjimky } : {}),
+  };
+}
+
 function jeUlozeneMisto(hodnota: unknown): hodnota is NaKoleMisto {
   const vysledek = validovatNaKoleDokument({
     verze: NA_KOLE_VERZE_DOKUMENTU,
@@ -47,7 +68,7 @@ export async function ulozitNoveMistoAkce(
   navrh: NavrhMistaFormulare,
 ): Promise<VysledekAkceMista> {
   const sestavene = sestavitNoveMisto(navrh);
-  if (!sestavene.ok) return { stav: "neulozeno", hlaska: sestavene.hlaska, cast: sestavene.cast };
+  if (!sestavene.ok) return neulozeno(sestavene);
   const vysledek = await ulozitNoveMisto(sestavene.misto);
   return prevest(vysledek, sestavene.misto.id, "Uloženo.");
 }
@@ -60,7 +81,7 @@ export async function ulozitMistoAkce(
     return { stav: "neulozeno", hlaska: "Původní místo není platné. Nic nebylo uloženo." };
   }
   const sestavene = sestavitUpravuMista(puvodni, navrh);
-  if (!sestavene.ok) return { stav: "neulozeno", hlaska: sestavene.hlaska, cast: sestavene.cast };
+  if (!sestavene.ok) return neulozeno(sestavene);
   const vysledek = await ulozitUpravuMista(puvodni, sestavene.misto);
   return prevest(vysledek, puvodni.id, "Uloženo.");
 }
