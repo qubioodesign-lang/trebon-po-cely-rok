@@ -248,6 +248,7 @@ overit(
 );
 const facebook = readFileSync(join(root, "src/app/na-kole/admin/sprava/facebook/page.tsx"), "utf8");
 const upozorneni = readFileSync(join(root, "src/app/na-kole/admin/sprava/upozorneni/page.tsx"), "utf8");
+const standard = readFileSync(join(root, "src/app/na-kole/admin/na-kole-admin.css"), "utf8");
 overit(
   "Facebook a upozornění nic neodesílají",
   facebook.includes("Facebook") &&
@@ -255,6 +256,20 @@ overit(
     !facebook.includes("ulozitBranaFacebook") &&
     upozorneni.includes("Europe/Prague") &&
     !upozorneni.includes("ulozitBranaPush"),
+);
+overit(
+  "mustr polí a rozestupů",
+  standard.includes("height: 36px") &&
+    standard.includes("height: 52px") &&
+    standard.includes("max-width: 600px") &&
+    standard.includes("gap: 4px") &&
+    standard.includes("gap: 8px") &&
+    standard.includes("gap: 12px") &&
+    standard.includes("min-height: 44px") &&
+    standard.includes("width: 44px") &&
+    standard.includes("font-weight: 600") &&
+    standard.includes("font-size: 1rem") &&
+    !standard.includes("min-width: 700px"),
 );
 
 if (selhani > 0) {

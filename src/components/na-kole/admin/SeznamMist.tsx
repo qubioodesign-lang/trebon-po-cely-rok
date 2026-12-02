@@ -18,9 +18,6 @@ const NAROCNOST = {
   3: "vlastní zjišťování",
 } as const;
 
-const TLACITKO =
-  "inline-flex min-h-11 items-center rounded-sm border border-text-velmiJemny/30 px-3 text-sm text-text-jemny";
-
 type SeznamMistProps = {
   mista: readonly NaKoleMisto[];
   pocatecniHledani: string;
@@ -48,12 +45,12 @@ export function SeznamMist({ mista, pocatecniHledani, hlaska }: SeznamMistProps)
 
   return (
     <section className="min-w-0" aria-labelledby="na-kole-admin-mista">
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+      <div className="nk-nadpis-radek">
         <h2 id="na-kole-admin-mista" className="brana-nadpis-sekce">
           Místa
           <span className="ml-2 font-light text-text-jemny">{mista.length}</span>
         </h2>
-        <Link href={noveHref} className={TLACITKO}>
+        <Link href={noveHref} className="nk-tlacitko">
           Přidat místo
         </Link>
       </div>
@@ -66,7 +63,7 @@ export function SeznamMist({ mista, pocatecniHledani, hlaska }: SeznamMistProps)
         aria-label="Hledat podle názvu nebo místopisu"
         placeholder="Název nebo místopis"
         onChange={(udalost) => setHledani(udalost.target.value)}
-        className="mt-2 min-h-11 w-full border border-text-velmiJemny/25 bg-transparent px-2 text-base text-text outline-none focus:border-text-jemny/50"
+        className="nk-pole mt-2"
       />
 
       {zobrazena.length === 0 ? (

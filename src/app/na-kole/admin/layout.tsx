@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { NaKoleAdminPrihlaseni } from "@/components/na-kole/admin/NaKoleAdminPrihlaseni";
 import { jeAdminPrihlasen } from "@/lib/autentizace";
 import "../../brana/brana.css";
+import "./na-kole-admin.css";
 
 export const dynamic = "force-dynamic";
 

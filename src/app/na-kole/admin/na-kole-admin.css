@@ -1,0 +1,180 @@
+/*
+ * Mustr administrace NA KOLE.
+ * Jednořádkové pole 36 px, poznámka 52 px, pole nejvýš 600 px.
+ * Popisek a pole 4 px, související prvky 8 px, nadpis a tlačítko 12 px.
+ * Tlačítko, ikona a rozbalovací řádek mají dotykovou plochu 44 px.
+ */
+
+.nk-nadpis-radek {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+}
+
+.nk-skupina {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding-bottom: 8px;
+}
+
+.nk-pole-obal {
+  display: flex;
+  width: 100%;
+  max-width: 600px;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  font-size: 0.875rem;
+  line-height: 1.25;
+  color: #2f2f2f;
+}
+
+.nk-pole-obal legend {
+  padding: 0;
+  font-weight: 400;
+}
+
+.nk-pole,
+.nk-poznamka {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 600px;
+  border: 1px solid rgb(154 154 154 / 0.25);
+  background: transparent;
+  padding: 0 8px;
+  font-size: 1rem;
+  line-height: 1.25;
+  color: #2f2f2f;
+}
+
+.nk-pole {
+  height: 36px;
+}
+
+.nk-poznamka {
+  height: 52px;
+  min-height: 52px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  resize: vertical;
+}
+
+.nk-pole:focus,
+.nk-poznamka:focus {
+  outline: none;
+  border-color: rgb(107 107 107 / 0.5);
+}
+
+.nk-tlacitko {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid rgb(154 154 154 / 0.3);
+  border-radius: 2px;
+  background: transparent;
+  font-size: 0.875rem;
+  line-height: 1.25;
+  color: #6b6b6b;
+}
+
+.nk-tlacitko:disabled {
+  opacity: 0.5;
+}
+
+.nk-cast {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: #2f2f2f;
+}
+
+.nk-zdroj-radek {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.nk-zdroj-nazev {
+  display: inline-flex;
+  min-width: 0;
+  height: 44px;
+  align-items: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.875rem;
+  line-height: 1.25;
+  color: #2f2f2f;
+}
+
+.nk-ikonka {
+  display: inline-flex;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  align-items: center;
+  justify-content: center;
+  color: #6b6b6b;
+}
+
+.nk-ikonka svg {
+  width: 16px;
+  height: 16px;
+}
+
+.nk-volby {
+  display: flex;
+  width: 100%;
+  max-width: 600px;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 0;
+}
+
+.nk-volba {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.875rem;
+  line-height: 1.25;
+  color: #2f2f2f;
+}
+
+.nk-bod {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-radius: 999px;
+}
+
+.nk-akce {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 8px;
+}

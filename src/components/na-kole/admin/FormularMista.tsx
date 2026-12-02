@@ -20,12 +20,6 @@ import {
 import { naKoleAdminCesta } from "@/lib/na-kole/admin/sekce";
 import type { NaKoleMisto } from "@/lib/na-kole/model";
 
-const VSTUP =
-  "min-h-11 w-full border border-text-velmiJemny/25 bg-transparent px-2 text-base text-text outline-none focus:border-text-jemny/50";
-
-const TLACITKO =
-  "inline-flex min-h-11 items-center rounded-sm border border-text-velmiJemny/30 px-3 text-sm text-text-jemny disabled:opacity-50";
-
 const NAROCNOST = [
   { hodnota: 1, barva: "#3f7d4e", text: "1 spolehlivý zdroj" },
   { hodnota: 2, barva: "#c4922a", text: "2 nepravidelný zdroj" },
@@ -259,7 +253,7 @@ export function FormularMista({
             <h3>
               <button
                 type="button"
-                className="flex min-h-11 w-full items-center justify-between gap-3 text-left text-sm font-medium text-text"
+                className="nk-cast"
                 aria-expanded={otevreno}
                 onClick={() => setOtevrene((stav) => prepnoutCast(stav, cast.id))}
               >
@@ -268,36 +262,36 @@ export function FormularMista({
               </button>
             </h3>
             {otevreno ? (
-              <div className="space-y-2 pb-3">
+              <div className="nk-skupina">
                 {cast.id === "misto" ? (
                   <>
-                    <label className="block text-sm text-text">
+                    <label className="nk-pole-obal">
                       Název
                       <input
                         value={navrh.nazev}
                         onChange={(udalost) => zmenit({ nazev: udalost.target.value })}
-                        className={`${VSTUP} mt-0.5`}
+                        className="nk-pole"
                       />
                     </label>
-                    <label className="block text-sm text-text">
+                    <label className="nk-pole-obal">
                       Místopis
                       <input
                         value={navrh.mistopis}
                         onChange={(udalost) => zmenit({ mistopis: udalost.target.value })}
-                        className={`${VSTUP} mt-0.5`}
+                        className="nk-pole"
                       />
                     </label>
-                    <label className="block text-sm text-text">
+                    <label className="nk-pole-obal">
                       Odkaz Mapy.com
                       <input
                         type="url"
                         inputMode="url"
                         value={navrh.odkazMapy}
                         onChange={(udalost) => zmenit({ odkazMapy: udalost.target.value })}
-                        className={`${VSTUP} mt-0.5`}
+                        className="nk-pole"
                       />
                     </label>
-                    <label className="flex min-h-11 items-center gap-2 text-sm text-text">
+                    <label className="nk-volba">
                       <input
                         type="checkbox"
                         checked={navrh.verejne}
@@ -327,20 +321,18 @@ export function FormularMista({
                         const nazev = zdroj.nazev.trim() || "Nový zdroj";
                         return (
                           <li key={zdroj.id} className="border-t border-text-velmiJemny/10">
-                            <div className="flex min-w-0 items-center">
+                            <div className="nk-zdroj-radek">
                               {odkaz ? (
                                 <a
                                   href={odkaz}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="inline-flex min-h-11 min-w-0 flex-1 items-center truncate text-sm text-text"
+                                  className="nk-zdroj-nazev"
                                 >
                                   {nazev}
                                 </a>
                               ) : (
-                                <span className="inline-flex min-h-11 min-w-0 flex-1 items-center truncate text-sm text-text">
-                                  {nazev}
-                                </span>
+                                <span className="nk-zdroj-nazev">{nazev}</span>
                               )}
                               {odkaz ? (
                                 <a
@@ -348,7 +340,7 @@ export function FormularMista({
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   aria-label={`Otevřít odkaz zdroje ${nazev}`}
-                                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center text-text-jemny"
+                                  className="nk-ikonka"
                                 >
                                   <IkonaOdkazu />
                                 </a>
@@ -357,46 +349,45 @@ export function FormularMista({
                                 type="button"
                                 aria-label={`Upravit zdroj ${nazev}`}
                                 aria-expanded={rozbaleno}
-                                className="inline-flex h-11 w-11 shrink-0 items-center justify-center text-text-jemny"
+                                className="nk-ikonka"
                                 onClick={() => setRozbaleneZdroje((stav) => prepnoutCast(stav, zdroj.id))}
                               >
                                 <IkonaTuzky />
                               </button>
                             </div>
                             {rozbaleno ? (
-                              <div className="space-y-2 pb-2">
-                                <label className="block text-sm text-text">
+                              <div className="nk-skupina">
+                                <label className="nk-pole-obal">
                                   Název zdroje
                                   <input
                                     value={zdroj.nazev}
                                     onChange={(udalost) => zmenitZdroj(zdroj.id, { nazev: udalost.target.value })}
-                                    className={`${VSTUP} mt-0.5`}
+                                    className="nk-pole"
                                   />
                                 </label>
-                                <label className="block text-sm text-text">
+                                <label className="nk-pole-obal">
                                   Odkaz zdroje
                                   <input
                                     type="url"
                                     inputMode="url"
                                     value={zdroj.odkaz}
                                     onChange={(udalost) => zmenitZdroj(zdroj.id, { odkaz: udalost.target.value })}
-                                    className={`${VSTUP} mt-0.5`}
+                                    className="nk-pole"
                                   />
                                 </label>
-                                <label className="block text-sm text-text">
+                                <label className="nk-pole-obal">
                                   Poznámka ke zdroji
                                   <textarea
                                     value={zdroj.poznamka}
-                                    rows={2}
                                     onChange={(udalost) =>
                                       zmenitZdroj(zdroj.id, { poznamka: udalost.target.value })
                                     }
-                                    className={`${VSTUP} mt-0.5 py-1`}
+                                    className="nk-poznamka"
                                   />
                                 </label>
                                 <button
                                   type="button"
-                                  className="min-h-11 text-sm text-text-jemny"
+                                  className="nk-tlacitko"
                                   onClick={() =>
                                     zmenit({
                                       zdroje: navrh.zdroje.filter((polozka) => polozka.id !== zdroj.id),
@@ -411,17 +402,14 @@ export function FormularMista({
                         );
                       })}
                     </ul>
-                    <button type="button" className={TLACITKO} onClick={pridatZdroj}>
+                    <button type="button" className="nk-tlacitko" onClick={pridatZdroj}>
                       Přidat zdroj
                     </button>
-                    <fieldset className="space-y-1">
-                      <legend className="text-sm text-text">Náročnost správy</legend>
-                      <div className="flex flex-wrap">
+                    <fieldset className="nk-pole-obal">
+                      <legend>Náročnost správy</legend>
+                      <div className="nk-volby">
                         {NAROCNOST.map((volba) => (
-                          <label
-                            key={volba.hodnota}
-                            className="flex min-h-11 items-center gap-2 pr-3 text-sm text-text"
-                          >
+                          <label key={volba.hodnota} className="nk-volba">
                             <input
                               type="radio"
                               name="narocnost"
@@ -429,24 +417,19 @@ export function FormularMista({
                               onChange={() => zmenit({ kategorieNarocnosti: volba.hodnota })}
                               className="h-5 w-5"
                             />
-                            <span
-                              className="inline-block h-2 w-2 rounded-full"
-                              style={{ backgroundColor: volba.barva }}
-                              aria-hidden
-                            />
+                            <span className="nk-bod" style={{ backgroundColor: volba.barva }} aria-hidden />
                             {volba.text}
                           </label>
                         ))}
                       </div>
                     </fieldset>
                     <p className="text-sm text-text-jemny">Termíny kontrol doplníme v další etapě.</p>
-                    <label className="block text-sm text-text">
+                    <label className="nk-pole-obal">
                       Interní poznámka
                       <textarea
                         value={navrh.poznamka}
-                        rows={3}
                         onChange={(udalost) => zmenit({ poznamka: udalost.target.value })}
-                        className={`${VSTUP} mt-0.5 py-1`}
+                        className="nk-poznamka"
                       />
                     </label>
                   </>
@@ -461,33 +444,33 @@ export function FormularMista({
         );
       })}
 
-      <div className="flex flex-wrap gap-2 pt-3">
-        <button type="submit" disabled={probiha} className={TLACITKO}>
+      <div className="nk-akce">
+        <button type="submit" disabled={probiha} className="nk-tlacitko">
           Uložit
         </button>
         {rezim === "nove" ? (
-          <button type="button" disabled={probiha} className={TLACITKO} onClick={() => void ulozit(true)}>
+          <button type="button" disabled={probiha} className="nk-tlacitko" onClick={() => void ulozit(true)}>
             Uložit a přidat další
           </button>
         ) : null}
-        <Link href={zpet} className={TLACITKO}>
+        <Link href={zpet} className="nk-tlacitko">
           Zpět
         </Link>
       </div>
 
       {rezim === "uprava" && puvodni ? (
-        <div className="pt-2">
+        <div className="nk-akce">
           {potvrzeni ? (
-            <div className="flex flex-wrap gap-2">
-              <button type="button" disabled={probiha} className={TLACITKO} onClick={() => void odstranit()}>
+            <>
+              <button type="button" disabled={probiha} className="nk-tlacitko" onClick={() => void odstranit()}>
                 Opravdu odstranit
               </button>
-              <button type="button" className={TLACITKO} onClick={() => setPotvrzeni(false)}>
+              <button type="button" className="nk-tlacitko" onClick={() => setPotvrzeni(false)}>
                 Ponechat
               </button>
-            </div>
+            </>
           ) : (
-            <button type="button" className={TLACITKO} onClick={() => setPotvrzeni(true)}>
+            <button type="button" className="nk-tlacitko" onClick={() => setPotvrzeni(true)}>
               Odstranit místo
             </button>
           )}
