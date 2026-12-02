@@ -178,3 +178,10 @@
   gap: 8px;
   padding-top: 8px;
 }
+
+.nk-chyba {
+  scroll-margin-top: 8rem;
+  font-size: 0.875rem;
+  line-height: 1.25;
+  color: #b91c1c;
+}

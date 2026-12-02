@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   odstranitMistoAkce,
   ulozitMistoAkce,
@@ -129,6 +129,7 @@ export function FormularMista({
   const router = useRouter();
   const [navrh, setNavrh] = useState<NavrhMistaFormulare>(vychozi);
   const [hlaska, setHlaska] = useState<string | null>(pocatecniHlaska);
+  const [jeChyba, setJeChyba] = useState(false);
   const [probiha, setProbiha] = useState(false);
   const [potvrzeni, setPotvrzeni] = useState(false);
   const [otevrene, setOtevrene] = useState<Set<CastDetailu>>(
@@ -139,9 +140,14 @@ export function FormularMista({
 
   const zpet = adresaZpet(hledani, puvodni?.id ?? null);
 
+  function nastavitHlaseni(text: string | null, chyba: boolean) {
+    setHlaska(text);
+    setJeChyba(chyba && text !== null);
+  }
+
   function zmenit(zmena: Partial<NavrhMistaFormulare>) {
     setNavrh((stav) => ({ ...stav, ...zmena }));
-    setHlaska(null);
+    nastavitHlaseni(null, false);
   }
 
   function zmenitZdroj(id: string, zmena: Partial<ZapisZdrojeFormulare>) {
@@ -149,11 +155,11 @@ export function FormularMista({
       ...stav,
       zdroje: stav.zdroje.map((zdroj) => (zdroj.id === id ? { ...zdroj, ...zmena } : zdroj)),
     }));
-    setHlaska(null);
+    nastavitHlaseni(null, false);
   }
 
   function zobrazitChybu(text: string, cast?: CastFormulareMista) {
-    setHlaska(text);
+    nastavitHlaseni(text, true);
     if (!cast) return;
     setOtevrene((stav) => otevritCast(stav, cast));
     if (cast === "zdroje") {
@@ -166,15 +172,17 @@ export function FormularMista({
         });
       }
     }
-    queueMicrotask(() => {
-      document.getElementById(`na-kole-cast-${cast}`)?.scrollIntoView({ block: "nearest" });
-    });
   }
+
+  useEffect(() => {
+    if (!jeChyba || !hlaska) return;
+    document.getElementById("na-kole-chyba")?.scrollIntoView({ block: "start" });
+  }, [jeChyba, hlaska]);
 
   async function ulozit(dalsi: boolean) {
     if (probiha) return;
     setProbiha(true);
-    setHlaska(null);
+    nastavitHlaseni(null, false);
     try {
       const vysledek =
         rezim === "nove" || !puvodni
@@ -189,7 +197,7 @@ export function FormularMista({
         setVzor(prazdnyDen("otevreno"));
         setOtevrene(new Set(["misto"]));
         setRozbaleneZdroje(new Set());
-        setHlaska("Uloženo.");
+        nastavitHlaseni("Uloženo.", false);
         router.replace(`${naKoleAdminCesta("sprava/mista/nove")}?ulozeno=1`);
         router.refresh();
         return;
@@ -197,7 +205,7 @@ export function FormularMista({
       router.push(adresaSeznamu(hledani, "ulozeno", vysledek.id));
       router.refresh();
     } catch {
-      setHlaska("Údaje se nepodařilo uložit. Rozpracované údaje zůstávají.");
+      nastavitHlaseni("Údaje se nepodařilo uložit. Rozpracované údaje zůstávají.", true);
     } finally {
       setProbiha(false);
     }
@@ -206,17 +214,17 @@ export function FormularMista({
   async function odstranit() {
     if (probiha || !puvodni) return;
     setProbiha(true);
-    setHlaska(null);
+    nastavitHlaseni(null, false);
     try {
       const vysledek = await odstranitMistoAkce(puvodni);
       if (vysledek.stav !== "ulozeno") {
-        setHlaska(vysledek.hlaska);
+        nastavitHlaseni(vysledek.hlaska, true);
         return;
       }
       router.push(adresaSeznamu(hledani, "odstraneno"));
       router.refresh();
     } catch {
-      setHlaska("Místo se nepodařilo odstranit. Rozpracované údaje zůstávají.");
+      nastavitHlaseni("Místo se nepodařilo odstranit. Rozpracované údaje zůstávají.", true);
     } finally {
       setProbiha(false);
     }
@@ -247,7 +255,15 @@ export function FormularMista({
             </span>
           ) : null}
         </h2>
-        {hlaska ? <p className="mt-1 text-sm text-text">{hlaska}</p> : null}
+        {hlaska ? (
+          <p
+            id={jeChyba ? "na-kole-chyba" : undefined}
+            className={jeChyba ? "nk-chyba mt-1" : "mt-1 text-sm text-text"}
+            role={jeChyba ? "alert" : "status"}
+          >
+            {hlaska}
+          </p>
+        ) : null}
       </header>
 
       {CASTI.map((cast) => {
@@ -317,9 +333,9 @@ export function FormularMista({
                     vzor={vzor}
                     onVzor={(den) => {
                       setVzor(den);
-                      setHlaska(null);
+                      nastavitHlaseni(null, false);
                     }}
-                    onHlaseni={setHlaska}
+                    onHlaseni={(text) => nastavitHlaseni(text, true)}
                   />
                 ) : null}
 

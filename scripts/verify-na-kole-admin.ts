@@ -500,6 +500,7 @@ const facebook = readFileSync(join(root, "src/app/na-kole/admin/sprava/facebook/
 const upozorneni = readFileSync(join(root, "src/app/na-kole/admin/sprava/upozorneni/page.tsx"), "utf8");
 const standard = readFileSync(join(root, "src/app/na-kole/admin/na-kole-admin.css"), "utf8");
 const obsluha = readFileSync(join(root, "src/components/na-kole/admin/TydenniProvoz.tsx"), "utf8");
+const formular = readFileSync(join(root, "src/components/na-kole/admin/FormularMista.tsx"), "utf8");
 overit(
   "Facebook a upozornění nic neodesílají",
   facebook.includes("Facebook") &&
@@ -534,6 +535,17 @@ overit(
     obsluha.includes('inputMode="numeric"') &&
     obsluha.includes("PoleCasu") &&
     !obsluha.includes('type="time"'),
+);
+overit(
+  "neúspěšné uložení je červené a posune se k hlášení",
+  formular.includes("nk-chyba") &&
+    formular.includes("na-kole-chyba") &&
+    formular.includes("scrollIntoView") &&
+    formular.includes("otevritCast") &&
+    standard.includes(".nk-chyba") &&
+    standard.includes("#b91c1c") &&
+    standard.includes("font-size: 0.875rem") &&
+    obsluha.includes("Další interval"),
 );
 
 if (selhani > 0) {

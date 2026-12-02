@@ -105,7 +105,9 @@ Hlášení je určené redaktorovi, ne programátorovi. Používá se běžná s
 
 Příklad: „Zadejte platný odkaz Mapy.com nebo ponechte pole prázdné.“
 
-Při validační chybě se otevře část, do které chyba patří, a u zdroje se rozbalí vadný zdroj. Rozpracované údaje zůstanou ve formuláři. Úspěch se ukáže až po potvrzeném uložení.
+Neúspěšné uložení je společné pro celou administraci NA KOLE. Hlášení je červené `#B91C1C`, stejně jako chyba v kulturní administraci záloh, a má 14 px. Úspěch, například „Uloženo.“, červený není.
+
+Obrazovka se posune k hlášení. Rozpracované údaje zůstanou. Část, do které chyba patří, se otevře a u zdroje se rozbalí vadný zdroj.
 
 ## Hranice etalonu
 
