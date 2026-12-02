@@ -520,6 +520,101 @@ spadne(
   "Intervaly se překrývají",
 );
 
+const sobotaDoNedeli = projde(
+  "sobota 11:00–02:00 a neděle zavřeno",
+  dokument([
+    misto("fiktivni-sobota-nedele", {
+      bezny: {
+        platnost: { typ: "neomezena" },
+        tyden: tydenDnu(
+          {
+            sobota: otevreno("11:00", "02:00"),
+            nedele: zavreno,
+          },
+          nezjisteno,
+        ),
+      },
+    }),
+  ]),
+);
+stejne(
+  "sobotní interval zůstává u soboty",
+  sobotaDoNedeli?.mista[0].bezny.tyden.sobota,
+  otevreno("11:00", "02:00"),
+);
+stejne("neděle zůstává zavřená", sobotaDoNedeli?.mista[0].bezny.tyden.nedele, {
+  stav: "zavreno",
+});
+
+projde(
+  "přesah z neděle do zavřeného pondělí",
+  dokument([
+    misto("fiktivni-nedele-zavrene-pondeli", {
+      bezny: {
+        platnost: { typ: "neomezena" },
+        tyden: tydenDnu(
+          {
+            nedele: otevreno("11:00", "02:00"),
+            pondeli: zavreno,
+          },
+          nezjisteno,
+        ),
+      },
+    }),
+  ]),
+);
+
+projde(
+  "konec sezony přes půlnoc do zavřeného dne",
+  dokument([
+    misto("fiktivni-sezona-zavreno", {
+      bezny: {
+        platnost: { typ: "neomezena" },
+        tyden: tydenDnu({ nedele: zavreno }, nezjisteno),
+      },
+      sezony: [
+        {
+          id: "podzim",
+          od: "2026-10-01",
+          do: "2026-10-31",
+          tyden: tydenDnu({ sobota: otevreno("22:00", "02:00") }, nezjisteno),
+        },
+      ],
+    }),
+  ]),
+);
+
+projde(
+  "výjimka zavře den zasažený přes půlnoc",
+  dokument([
+    misto("fiktivni-vyjimka-pulnoc", {
+      bezny: {
+        platnost: { typ: "neomezena" },
+        tyden: tydenDnu(
+          {
+            nedele: otevreno("22:00", "02:00"),
+            pondeli: otevreno("10:00", "18:00"),
+          },
+          nezjisteno,
+        ),
+      },
+      vyjimky: [vyjimka("zavrene-pondeli", "2026-11-30", "2026-11-30", zavreno)],
+    }),
+  ]),
+);
+
+projde(
+  "konec běžné platnosti přes půlnoc",
+  dokument([
+    misto("fiktivni-bezny-konec", {
+      bezny: {
+        platnost: { typ: "omezena", od: "2026-10-01", do: "2026-10-31" },
+        tyden: tydenDnu({ sobota: otevreno("11:00", "02:00") }, zavreno),
+      },
+    }),
+  ]),
+);
+
 spadne(
   "přechod z neděle na pondělí",
   dokument([
@@ -541,29 +636,12 @@ spadne(
 );
 
 spadne(
-  "přes půlnoc do zavřeného pondělí",
+  "konec sezony přes půlnoc do překrytého provozu",
   dokument([
-    misto("fiktivni-pulnoc-zavreno", {
+    misto("fiktivni-sezona-prekryv", {
       bezny: {
         platnost: { typ: "neomezena" },
-        tyden: tydenDnu(
-          { nedele: otevreno("22:00", "02:00"), pondeli: zavreno },
-          nezjisteno,
-        ),
-      },
-    }),
-  ]),
-  "nedele",
-  "zavřeného dne",
-);
-
-spadne(
-  "konec sezony přes půlnoc do zavřeného dne",
-  dokument([
-    misto("fiktivni-sezona-zavreno", {
-      bezny: {
-        platnost: { typ: "neomezena" },
-        tyden: tydenDnu({ nedele: zavreno }, nezjisteno),
+        tyden: tydenDnu({ nedele: otevreno("01:00", "10:00") }, nezjisteno),
       },
       sezony: [
         {
@@ -580,9 +658,9 @@ spadne(
 );
 
 spadne(
-  "výjimka zavře den zasažený přes půlnoc",
+  "výjimka s překrytým intervalem",
   dokument([
-    misto("fiktivni-vyjimka-pulnoc", {
+    misto("fiktivni-vyjimka-prekryv", {
       bezny: {
         platnost: { typ: "neomezena" },
         tyden: tydenDnu(
@@ -593,7 +671,7 @@ spadne(
           nezjisteno,
         ),
       },
-      vyjimky: [vyjimka("zavrene-pondeli", "2026-11-30", "2026-11-30", zavreno)],
+      vyjimky: [vyjimka("ranni", "2026-11-30", "2026-11-30", otevreno("01:00", "04:00"))],
     }),
   ]),
   "nedele",

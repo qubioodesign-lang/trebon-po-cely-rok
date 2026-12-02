@@ -10,8 +10,9 @@
  *
  * Interval s koncem nižším než začátek pokračuje do následujícího dne
  * a patří ke dni, kdy začal. Konec 00:00 je půlnoc. Stejný začátek a konec
- * neznamená 24 hodin. Přesah do zavřeného dne nebo do cizího intervalu
- * je neplatný. Nezjištěný následující den přesah neruší.
+ * neznamená 24 hodin. Zavřeno znamená, že v daném dni nezačíná nový provoz,
+ * a platný přesah z předchozího dne neruší. Skutečný překryv intervalů
+ * je neplatný. Nezjištěný následující den přesah také neruší.
  */
 
 export const NA_KOLE_VERZE_DOKUMENTU = 1;

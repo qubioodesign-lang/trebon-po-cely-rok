@@ -550,16 +550,11 @@ function presahDoDalsihoDne(stav: NaKoleStavDne): number {
   return nejdelsi;
 }
 
-function presahKoliduje(presah: number, dalsi: NaKoleStavDne): "zavreno" | "interval" | null {
-  if (presah <= 0 || dalsi.stav === "nezjisteno") return null;
-  if (dalsi.stav === "zavreno") return "zavreno";
-  if (dalsi.stav === "od") {
-    return (minuty(dalsi.od) ?? 0) < presah ? "interval" : null;
-  }
-  for (const interval of dalsi.intervaly) {
-    if ((minuty(interval.od) ?? 0) < presah) return "interval";
-  }
-  return null;
+/** Zavřeno a nezjištěno nový provoz nezahajují, proto platný přesah neruší. */
+function presahKoliduje(presah: number, dalsi: NaKoleStavDne): boolean {
+  if (presah <= 0 || dalsi.stav === "nezjisteno" || dalsi.stav === "zavreno") return false;
+  if (dalsi.stav === "od") return (minuty(dalsi.od) ?? 0) < presah;
+  return dalsi.intervaly.some((interval) => (minuty(interval.od) ?? 0) < presah);
 }
 
 function jeVRozsahu(iso: string, od: string, konec: string): boolean {
@@ -620,16 +615,13 @@ function overitPresahy(misto: RozvrhMista, cesta: string, sber: Sber): void {
     if (!dalsi || !stav) return;
     const stavDalsi = stavNaDatum(misto, dalsi);
     if (!stavDalsi) return;
-    const kolize = presahKoliduje(presahDoDalsihoDne(stav), stavDalsi);
-    if (!kolize) return;
+    if (!presahKoliduje(presahDoDalsihoDne(stav), stavDalsi)) return;
     const cestaStavuDne = cestaStavu(misto, iso, cesta);
     if (!cestaStavuDne || hlasene.has(cestaStavuDne)) return;
     hlasene.add(cestaStavuDne);
     sber.pridat(
       cestaStavuDne,
-      kolize === "zavreno"
-        ? `Interval přes půlnoc zasahuje do zavřeného dne ${dalsi}.`
-        : `Interval přes půlnoc se překrývá s provozem dne ${dalsi}.`,
+      `Interval přes půlnoc se překrývá s provozem dne ${dalsi}.`,
     );
   };
 
