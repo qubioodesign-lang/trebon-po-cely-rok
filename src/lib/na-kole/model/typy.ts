@@ -7,6 +7,11 @@
  * Po skončení výjimky se bere platná sezona, jinak platný běžný provoz.
  * Když neplatí nic z toho, výsledek je nezjištěno.
  * Konec platnosti není zavření a uplynutí kontroly platný údaj neruší.
+ *
+ * Interval s koncem nižším než začátek pokračuje do následujícího dne
+ * a patří ke dni, kdy začal. Konec 00:00 je půlnoc. Stejný začátek a konec
+ * neznamená 24 hodin. Přesah do zavřeného dne nebo do cizího intervalu
+ * je neplatný. Nezjištěný následující den přesah neruší.
  */
 
 export const NA_KOLE_VERZE_DOKUMENTU = 1;
@@ -52,7 +57,7 @@ export const NA_KOLE_MEZE = {
   odkaz: 500,
 } as const;
 
-/** Kanonický čas je HH:MM v jednom kalendářním dni. Přes půlnoc verze 1 neukládá. */
+/** Kanonický čas je HH:MM. Konec nižší než začátek patří do následujícího dne. */
 export type NaKoleInterval = {
   od: string;
   do: string;

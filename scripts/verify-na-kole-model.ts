@@ -383,18 +383,249 @@ spadne(
   "Datum není platné",
 );
 
-spadne(
-  "neplatný časový interval",
+projde(
+  "interval 11:00–02:00",
   dokument([
-    misto("fiktivni-cas", {
+    misto("fiktivni-pulnoc", {
       bezny: {
         platnost: { typ: "neomezena" },
-        tyden: tyden(otevreno("18:00", "10:00")),
+        tyden: tyden(otevreno("11:00", "02:00")),
+      },
+    }),
+  ]),
+);
+
+projde(
+  "interval 18:00–00:00",
+  dokument([
+    misto("fiktivni-pulnoc-nula", {
+      bezny: {
+        platnost: { typ: "neomezena" },
+        tyden: tydenDnu(
+          {
+            nedele: otevreno("18:00", "00:00"),
+            pondeli: otevreno("00:00", "06:00"),
+          },
+          otevreno("18:00", "00:00"),
+        ),
+      },
+    }),
+  ]),
+);
+
+projde(
+  "běžný interval 10:00–18:00",
+  dokument([
+    misto("fiktivni-denni", {
+      bezny: {
+        platnost: { typ: "neomezena" },
+        tyden: tyden(otevreno("10:00", "18:00")),
+      },
+    }),
+  ]),
+);
+
+projde(
+  "více intervalů s přesahem přes půlnoc",
+  dokument([
+    misto("fiktivni-pulnoc-vice", {
+      bezny: {
+        platnost: { typ: "neomezena" },
+        tyden: tydenDnu(
+          {
+            patek: {
+              stav: "otevreno",
+              intervaly: [
+                { od: "11:00", do: "14:00" },
+                { od: "22:00", do: "02:00" },
+              ],
+            },
+            sobota: otevreno("10:00", "16:00"),
+          },
+          nezjisteno,
+        ),
+      },
+    }),
+  ]),
+);
+
+projde(
+  "přes půlnoc navazuje na další den",
+  dokument([
+    misto("fiktivni-navazeni-dnu", {
+      bezny: {
+        platnost: { typ: "neomezena" },
+        tyden: tydenDnu(
+          {
+            nedele: otevreno("22:00", "02:00"),
+            pondeli: otevreno("02:00", "08:00"),
+          },
+          nezjisteno,
+        ),
+      },
+    }),
+  ]),
+);
+
+projde(
+  "přes půlnoc a nezjištěné pondělí",
+  dokument([
+    misto("fiktivni-pulnoc-nezjisteno", {
+      bezny: {
+        platnost: { typ: "neomezena" },
+        tyden: tydenDnu({ nedele: otevreno("22:00", "02:00") }, nezjisteno),
+      },
+    }),
+  ]),
+);
+
+projde(
+  "konec sezony přes půlnoc do nezjištěného dne",
+  dokument([
+    misto("fiktivni-sezona-presah", {
+      sezony: [
+        {
+          id: "podzim",
+          od: "2026-10-01",
+          do: "2026-10-31",
+          tyden: tydenDnu({ sobota: otevreno("22:00", "02:00") }, nezjisteno),
+        },
+      ],
+    }),
+  ]),
+);
+
+spadne(
+  "překryv intervalů přes půlnoc",
+  dokument([
+    misto("fiktivni-pulnoc-prekryv", {
+      bezny: {
+        platnost: { typ: "neomezena" },
+        tyden: tydenDnu(
+          {
+            patek: {
+              stav: "otevreno",
+              intervaly: [
+                { od: "22:00", do: "03:00" },
+                { od: "23:00", do: "01:00" },
+              ],
+            },
+          },
+          nezjisteno,
+        ),
       },
     }),
   ]),
   "intervaly",
-  "Čas konce musí být později",
+  "Intervaly se překrývají",
+);
+
+spadne(
+  "přechod z neděle na pondělí",
+  dokument([
+    misto("fiktivni-nedele-pondeli", {
+      bezny: {
+        platnost: { typ: "neomezena" },
+        tyden: tydenDnu(
+          {
+            nedele: otevreno("22:00", "02:00"),
+            pondeli: otevreno("01:00", "08:00"),
+          },
+          nezjisteno,
+        ),
+      },
+    }),
+  ]),
+  "nedele",
+  "přes půlnoc",
+);
+
+spadne(
+  "přes půlnoc do zavřeného pondělí",
+  dokument([
+    misto("fiktivni-pulnoc-zavreno", {
+      bezny: {
+        platnost: { typ: "neomezena" },
+        tyden: tydenDnu(
+          { nedele: otevreno("22:00", "02:00"), pondeli: zavreno },
+          nezjisteno,
+        ),
+      },
+    }),
+  ]),
+  "nedele",
+  "zavřeného dne",
+);
+
+spadne(
+  "konec sezony přes půlnoc do zavřeného dne",
+  dokument([
+    misto("fiktivni-sezona-zavreno", {
+      bezny: {
+        platnost: { typ: "neomezena" },
+        tyden: tydenDnu({ nedele: zavreno }, nezjisteno),
+      },
+      sezony: [
+        {
+          id: "podzim",
+          od: "2026-10-01",
+          do: "2026-10-31",
+          tyden: tydenDnu({ sobota: otevreno("22:00", "02:00") }, nezjisteno),
+        },
+      ],
+    }),
+  ]),
+  "sobota",
+  "2026-11-01",
+);
+
+spadne(
+  "výjimka zavře den zasažený přes půlnoc",
+  dokument([
+    misto("fiktivni-vyjimka-pulnoc", {
+      bezny: {
+        platnost: { typ: "neomezena" },
+        tyden: tydenDnu(
+          {
+            nedele: otevreno("22:00", "02:00"),
+            pondeli: otevreno("10:00", "18:00"),
+          },
+          nezjisteno,
+        ),
+      },
+      vyjimky: [vyjimka("zavrene-pondeli", "2026-11-30", "2026-11-30", zavreno)],
+    }),
+  ]),
+  "nedele",
+  "2026-11-30",
+);
+
+spadne(
+  "shodný čas začátku a konce",
+  dokument([
+    misto("fiktivni-stejny-cas", {
+      bezny: {
+        platnost: { typ: "neomezena" },
+        tyden: tyden(otevreno("11:00", "11:00")),
+      },
+    }),
+  ]),
+  "intervaly",
+  "Celých 24 hodin to neznamená",
+);
+
+spadne(
+  "půlnoc až půlnoc není 24 hodin",
+  dokument([
+    misto("fiktivni-cela-pulnoc", {
+      bezny: {
+        platnost: { typ: "neomezena" },
+        tyden: tyden(otevreno("00:00", "00:00")),
+      },
+    }),
+  ]),
+  "intervaly",
+  "Celých 24 hodin to neznamená",
 );
 
 spadne(

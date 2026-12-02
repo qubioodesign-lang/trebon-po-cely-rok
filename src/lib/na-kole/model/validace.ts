@@ -1,7 +1,8 @@
 /**
  * Čistá validace redakčního dokumentu NA KOLE.
- * Nečte úložiště, nepočítá provoz na datum a nemění plán kontrol.
+ * Nečte úložiště, neskládá veřejný text provozu a nemění plán kontrol.
  * Neznámé údaje odmítá, aby se při pozdějším rozšíření neztratily potichu.
+ * Interval přes půlnoc kontroluje proti následujícímu dni.
  */
 
 import {
@@ -166,6 +167,16 @@ function cistCas(hodnota: unknown, cesta: string, sber: Sber): string | null {
   return hodnota;
 }
 
+const MINUT_DNE = 24 * 60;
+
+/** Konec v minutách od půlnoci dne, kdy interval začal. Přes půlnoc přičte další den. */
+function konecVMinutach(od: string, konec: string): number | null {
+  const zacatek = minuty(od);
+  const casKonec = minuty(konec);
+  if (zacatek === null || casKonec === null || casKonec === zacatek) return null;
+  return casKonec < zacatek ? casKonec + MINUT_DNE : casKonec;
+}
+
 function cistIntervaly(
   hodnota: unknown,
   cesta: string,
@@ -196,8 +207,11 @@ function cistIntervaly(
       platne = false;
       return;
     }
-    if ((minuty(konec) ?? 0) <= (minuty(od) ?? 0)) {
-      sber.pridat(cestaIntervalu, "Čas konce musí být později než čas začátku.");
+    if (minuty(od) === minuty(konec)) {
+      sber.pridat(
+        cestaIntervalu,
+        "Začátek a konec nesmí být stejný čas. Celých 24 hodin to neznamená.",
+      );
       platne = false;
       return;
     }
@@ -207,10 +221,11 @@ function cistIntervaly(
 
   const serazene = [...intervaly].sort((a, b) => {
     const rozdil = (minuty(a.od) ?? 0) - (minuty(b.od) ?? 0);
-    return rozdil !== 0 ? rozdil : (minuty(a.do) ?? 0) - (minuty(b.do) ?? 0);
+    if (rozdil !== 0) return rozdil;
+    return (konecVMinutach(a.od, a.do) ?? 0) - (konecVMinutach(b.od, b.do) ?? 0);
   });
   for (let index = 1; index < serazene.length; index += 1) {
-    const predchozi = minuty(serazene[index - 1].do) ?? 0;
+    const predchozi = konecVMinutach(serazene[index - 1].od, serazene[index - 1].do) ?? 0;
     const dalsi = minuty(serazene[index].od) ?? 0;
     if (dalsi < predchozi) {
       sber.pridat(cesta, "Intervaly se překrývají.");
@@ -501,6 +516,152 @@ function overPrekryvy(
   }
 }
 
+function posunDatum(iso: string, dny: number): string | null {
+  const nalez = VZOR_DATA.exec(iso);
+  if (!nalez) return null;
+  const datum = new Date(
+    Date.UTC(Number(nalez[1]), Number(nalez[2]) - 1, Number(nalez[3]) + dny),
+  );
+  const rok = datum.getUTCFullYear();
+  if (rok < 2000 || rok > 2100) return null;
+  const mesic = String(datum.getUTCMonth() + 1).padStart(2, "0");
+  const den = String(datum.getUTCDate()).padStart(2, "0");
+  return `${rok}-${mesic}-${den}`;
+}
+
+function indexDne(iso: string): number {
+  const nalez = VZOR_DATA.exec(iso);
+  if (!nalez) return 0;
+  const den = new Date(
+    Date.UTC(Number(nalez[1]), Number(nalez[2]) - 1, Number(nalez[3]), 12),
+  ).getUTCDay();
+  return (den + 6) % 7;
+}
+
+function presahDoDalsihoDne(stav: NaKoleStavDne): number {
+  if (stav.stav !== "otevreno") return 0;
+  let nejdelsi = 0;
+  for (const interval of stav.intervaly) {
+    const konec = konecVMinutach(interval.od, interval.do);
+    if (konec !== null && konec > MINUT_DNE) {
+      nejdelsi = Math.max(nejdelsi, konec - MINUT_DNE);
+    }
+  }
+  return nejdelsi;
+}
+
+function presahKoliduje(presah: number, dalsi: NaKoleStavDne): "zavreno" | "interval" | null {
+  if (presah <= 0 || dalsi.stav === "nezjisteno") return null;
+  if (dalsi.stav === "zavreno") return "zavreno";
+  if (dalsi.stav === "od") {
+    return (minuty(dalsi.od) ?? 0) < presah ? "interval" : null;
+  }
+  for (const interval of dalsi.intervaly) {
+    if ((minuty(interval.od) ?? 0) < presah) return "interval";
+  }
+  return null;
+}
+
+function jeVRozsahu(iso: string, od: string, konec: string): boolean {
+  return iso >= od && iso <= konec;
+}
+
+type RozvrhMista = {
+  bezny: NaKoleBeznyProvoz;
+  sezony: readonly NaKoleSezona[];
+  vyjimky: readonly NaKoleVyjimka[];
+};
+
+function stavNaDatum(misto: RozvrhMista, iso: string): NaKoleStavDne | null {
+  for (const vyjimka of misto.vyjimky) {
+    if (jeVRozsahu(iso, vyjimka.od, vyjimka.do)) return vyjimka.udaj;
+  }
+  for (const sezona of misto.sezony) {
+    if (jeVRozsahu(iso, sezona.od, sezona.do)) {
+      return sezona.tyden[NA_KOLE_DNY[indexDne(iso)]];
+    }
+  }
+  const platnost = misto.bezny.platnost;
+  if (platnost.typ === "omezena" && !jeVRozsahu(iso, platnost.od, platnost.do)) return null;
+  return misto.bezny.tyden[NA_KOLE_DNY[indexDne(iso)]];
+}
+
+function cestaStavu(misto: RozvrhMista, iso: string, cesta: string): string | null {
+  const den = NA_KOLE_DNY[indexDne(iso)];
+  for (let index = 0; index < misto.vyjimky.length; index += 1) {
+    const vyjimka = misto.vyjimky[index];
+    if (jeVRozsahu(iso, vyjimka.od, vyjimka.do)) return `${cesta}.vyjimky[${index}]`;
+  }
+  for (let index = 0; index < misto.sezony.length; index += 1) {
+    const sezona = misto.sezony[index];
+    if (jeVRozsahu(iso, sezona.od, sezona.do)) {
+      return `${cesta}.sezony[${index}].tyden.${den}`;
+    }
+  }
+  const platnost = misto.bezny.platnost;
+  if (platnost.typ === "omezena" && !jeVRozsahu(iso, platnost.od, platnost.do)) return null;
+  return `${cesta}.bezny.tyden.${den}`;
+}
+
+function jePravidelnyDen(misto: RozvrhMista, iso: string): boolean {
+  if (misto.vyjimky.some((vyjimka) => jeVRozsahu(iso, vyjimka.od, vyjimka.do))) return false;
+  if (misto.sezony.some((sezona) => jeVRozsahu(iso, sezona.od, sezona.do))) return false;
+  const platnost = misto.bezny.platnost;
+  if (platnost.typ === "omezena" && !jeVRozsahu(iso, platnost.od, platnost.do)) return false;
+  return true;
+}
+
+function overitPresahy(misto: RozvrhMista, cesta: string, sber: Sber): void {
+  const hlasene = new Set<string>();
+
+  const zkontroluj = (iso: string) => {
+    const dalsi = posunDatum(iso, 1);
+    const stav = stavNaDatum(misto, iso);
+    if (!dalsi || !stav) return;
+    const stavDalsi = stavNaDatum(misto, dalsi);
+    if (!stavDalsi) return;
+    const kolize = presahKoliduje(presahDoDalsihoDne(stav), stavDalsi);
+    if (!kolize) return;
+    const cestaStavuDne = cestaStavu(misto, iso, cesta);
+    if (!cestaStavuDne || hlasene.has(cestaStavuDne)) return;
+    hlasene.add(cestaStavuDne);
+    sber.pridat(
+      cestaStavuDne,
+      kolize === "zavreno"
+        ? `Interval přes půlnoc zasahuje do zavřeného dne ${dalsi}.`
+        : `Interval přes půlnoc se překrývá s provozem dne ${dalsi}.`,
+    );
+  };
+
+  const projdi = (od: string, konec: string) => {
+    const pred = posunDatum(od, -1);
+    if (pred) zkontroluj(pred);
+    let datum: string | null = od;
+    while (datum && datum <= konec) {
+      zkontroluj(datum);
+      datum = posunDatum(datum, 1);
+    }
+  };
+
+  if (misto.bezny.platnost.typ === "omezena") {
+    projdi(misto.bezny.platnost.od, misto.bezny.platnost.do);
+  } else {
+    for (let offset = 0; offset < 7; offset += 1) {
+      for (let tyden = -1500; tyden <= 1500; tyden += 1) {
+        const datum = posunDatum("2026-11-30", tyden * 7 + offset);
+        if (!datum) continue;
+        const dalsi = posunDatum(datum, 1);
+        if (!dalsi || !jePravidelnyDen(misto, datum) || !jePravidelnyDen(misto, dalsi)) continue;
+        zkontroluj(datum);
+        break;
+      }
+    }
+  }
+
+  for (const sezona of misto.sezony) projdi(sezona.od, sezona.do);
+  for (const vyjimka of misto.vyjimky) projdi(vyjimka.od, vyjimka.do);
+}
+
 function cistMisto(hodnota: unknown, cesta: string, sber: Sber): NaKoleMisto | null {
   if (!jeObjekt(hodnota)) {
     sber.pridat(cesta, "Místo musí být objekt.");
@@ -575,6 +736,9 @@ function cistMisto(hodnota: unknown, cesta: string, sber: Sber): NaKoleMisto | n
   if (vyjimky) {
     stejneId(vyjimky, `${cesta}.vyjimky`, sber);
     overPrekryvy(vyjimky, `${cesta}.vyjimky`, "Výjimky", sber);
+  }
+  if (bezny && sezony && vyjimky) {
+    overitPresahy({ bezny, sezony, vyjimky }, cesta, sber);
   }
 
   if (
