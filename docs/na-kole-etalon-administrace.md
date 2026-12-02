@@ -1,6 +1,12 @@
 # NA KOLE — etalon administrace
 
-Závazný grafický a ergonomický mustr administrace NA KOLE. Schválený na notebooku i na telefonu Honor 70 v etapě 3A.1. Značka tohoto bodu je `na-kole-etalon-administrace`. Větev `na-kole-etapa-1` není součástí `main` ani produkce.
+Závazný grafický a ergonomický mustr administrace NA KOLE z etapy 3A.1. Značka tohoto bodu je `na-kole-etalon-administrace`. Větev `na-kole-etapa-1` není součástí `main` ani produkce.
+
+## Rozsah ověření
+
+Notebook: etalon 3A.1 je ověřený graficky i funkčně.
+
+Honor 70: etalon 3A.1 je ověřený graficky a z hlediska ovladatelnosti. Ukládání a editace byly funkčně ověřeny už v etapě 3A. Kompletní funkční test 3A.1 na mobilu nebyl opakován.
 
 Pro další části administrace se používají existující společné styly v `src/app/na-kole/admin/na-kole-admin.css`. Nové grafické řešení se nezavádí bez výslovného schválení.
 
