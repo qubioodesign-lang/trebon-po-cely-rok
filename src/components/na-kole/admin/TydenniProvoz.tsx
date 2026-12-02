@@ -12,6 +12,7 @@ import {
   prazdnyDen,
   pridatInterval,
   zapisCasu,
+  zapisData,
   zmenitDen,
   zmenitInterval,
   zmenitOd,
@@ -187,6 +188,33 @@ export function RadekDne({
         </button>
       ) : null}
     </div>
+  );
+}
+
+/** Společné datum pro sezony, výjimky a později platnost i kontroly. */
+export function PoleData({
+  hodnota,
+  oznaceni,
+  onChange,
+}: {
+  hodnota: string;
+  oznaceni: string;
+  onChange: (hodnota: string) => void;
+}) {
+  return (
+    <input
+      type="text"
+      inputMode="numeric"
+      autoComplete="off"
+      aria-label={oznaceni}
+      value={hodnota}
+      onChange={(udalost) => onChange(udalost.target.value)}
+      onBlur={(udalost) => {
+        const zapis = zapisData(udalost.target.value);
+        if (zapis !== udalost.target.value) onChange(zapis);
+      }}
+      className="nk-pole min-w-0"
+    />
   );
 }
 

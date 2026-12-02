@@ -10,7 +10,7 @@ import {
   type DenFormulare,
 } from "@/lib/na-kole/admin/provoz";
 import type { SezonaFormulare, VyjimkaFormulare } from "@/lib/na-kole/admin/mista";
-import { RadekDne, TydenniProvoz } from "@/components/na-kole/admin/TydenniProvoz";
+import { PoleData, RadekDne, TydenniProvoz } from "@/components/na-kole/admin/TydenniProvoz";
 
 type SezonyAVyjimkyProps = {
   sezony: readonly SezonaFormulare[];
@@ -124,36 +124,28 @@ export function SezonyAVyjimky({
                 <div className="nk-skupina">
                   <label className="nk-pole-obal">
                     Začátek
-                    <input
-                      type="date"
-                      min="2000-01-01"
-                      max="2100-12-31"
-                      value={sezona.od}
-                      onChange={(udalost) =>
+                    <PoleData
+                      oznaceni="Začátek sezony"
+                      hodnota={sezona.od}
+                      onChange={(od) =>
                         onSezony(
-                          sezony.map((polozka) =>
-                            polozka.id === sezona.id ? { ...polozka, od: udalost.target.value } : polozka,
-                          ),
+                          sezony.map((polozka) => (polozka.id === sezona.id ? { ...polozka, od } : polozka)),
                         )
                       }
-                      className="nk-pole min-w-0"
                     />
                   </label>
                   <label className="nk-pole-obal">
                     Konec
-                    <input
-                      type="date"
-                      min="2000-01-01"
-                      max="2100-12-31"
-                      value={sezona.do}
-                      onChange={(udalost) =>
+                    <PoleData
+                      oznaceni="Konec sezony"
+                      hodnota={sezona.do}
+                      onChange={(konec) =>
                         onSezony(
                           sezony.map((polozka) =>
-                            polozka.id === sezona.id ? { ...polozka, do: udalost.target.value } : polozka,
+                            polozka.id === sezona.id ? { ...polozka, do: konec } : polozka,
                           ),
                         )
                       }
-                      className="nk-pole min-w-0"
                     />
                   </label>
                   <TydenniProvoz
@@ -223,36 +215,28 @@ export function SezonyAVyjimky({
                 <div className="nk-skupina">
                   <label className="nk-pole-obal">
                     Začátek
-                    <input
-                      type="date"
-                      min="2000-01-01"
-                      max="2100-12-31"
-                      value={vyjimka.od}
-                      onChange={(udalost) =>
+                    <PoleData
+                      oznaceni="Začátek výjimky"
+                      hodnota={vyjimka.od}
+                      onChange={(od) =>
                         onVyjimky(
-                          vyjimky.map((polozka) =>
-                            polozka.id === vyjimka.id ? { ...polozka, od: udalost.target.value } : polozka,
-                          ),
+                          vyjimky.map((polozka) => (polozka.id === vyjimka.id ? { ...polozka, od } : polozka)),
                         )
                       }
-                      className="nk-pole min-w-0"
                     />
                   </label>
                   <label className="nk-pole-obal">
                     Konec
-                    <input
-                      type="date"
-                      min="2000-01-01"
-                      max="2100-12-31"
-                      value={vyjimka.do}
-                      onChange={(udalost) =>
+                    <PoleData
+                      oznaceni="Konec výjimky"
+                      hodnota={vyjimka.do}
+                      onChange={(konec) =>
                         onVyjimky(
                           vyjimky.map((polozka) =>
-                            polozka.id === vyjimka.id ? { ...polozka, do: udalost.target.value } : polozka,
+                            polozka.id === vyjimka.id ? { ...polozka, do: konec } : polozka,
                           ),
                         )
                       }
-                      className="nk-pole min-w-0"
                     />
                   </label>
                   <RadekDne

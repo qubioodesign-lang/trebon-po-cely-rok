@@ -13,8 +13,10 @@ import {
   denFormulareZeStavu,
   prelozitHlaseniProvozu,
   pripravitDen,
+  isoDatum,
   sestavitTyden,
   textRozsahu,
+  zapisData,
   tydenFormulareNezjisteno,
   tydenFormulareZTydne,
   type DenFormulare,
@@ -111,14 +113,14 @@ export function navrhZMista(misto: NaKoleMisto): NavrhMistaFormulare {
     tyden: tydenFormulareZTydne(misto.bezny.tyden),
     sezony: misto.sezony.map((sezona) => ({
       id: sezona.id,
-      od: sezona.od,
-      do: sezona.do,
+      od: zapisData(sezona.od),
+      do: zapisData(sezona.do),
       tyden: tydenFormulareZTydne(sezona.tyden),
     })),
     vyjimky: misto.vyjimky.map((vyjimka) => ({
       id: vyjimka.id,
-      od: vyjimka.od,
-      do: vyjimka.do,
+      od: zapisData(vyjimka.od),
+      do: zapisData(vyjimka.do),
       den: denFormulareZeStavu(vyjimka.udaj),
     })),
   };
@@ -224,8 +226,32 @@ function platneId(id: string, nahrada: string): string {
   return VZOR_ID.test(id) ? id : nahrada;
 }
 
-function konecRozsahu(od: string, konec: string): string {
-  return konec.trim() === "" ? od.trim() : konec.trim();
+function datumRozsahu(
+  odZapis: string,
+  doZapis: string,
+  id: string,
+  vyjimka: boolean,
+): { ok: true; od: string; do: string } | ChybaFormulareMista {
+  const zacatek = odZapis.trim();
+  const sezony = vyjimka ? undefined : [id];
+  const vyjimky = vyjimka ? [id] : undefined;
+  if (zacatek === "") {
+    return chybaProvozu(
+      vyjimka ? "U výjimky doplňte datum začátku." : "U sezony doplňte datum začátku.",
+      sezony,
+      vyjimky,
+    );
+  }
+  const od = isoDatum(zacatek);
+  const konec = isoDatum(doZapis.trim() === "" ? zacatek : doZapis);
+  if (!od || !konec) {
+    return chybaProvozu(
+      vyjimka ? "U výjimky zadejte platné datum." : "U sezony zadejte platné datum.",
+      sezony,
+      vyjimky,
+    );
+  }
+  return { ok: true, od, do: konec };
 }
 
 type RozsahSId = { id: string; od: string; do: string };
@@ -286,11 +312,9 @@ function sezonyZNavrhu(
   }
   const hotove: NaKoleSezona[] = [];
   for (const [index, sezona] of sezony.entries()) {
-    const od = sezona.od.trim();
-    if (od === "") {
-      return chybaProvozu("U sezony doplňte datum začátku.", [sezona.id]);
-    }
-    const konec = konecRozsahu(od, sezona.do);
+    const rozsahDat = datumRozsahu(sezona.od, sezona.do, sezona.id, false);
+    if (!rozsahDat.ok) return rozsahDat;
+    const { od, do: konec } = rozsahDat;
     const rozsah = textRozsahu(od, konec);
     const tyden = sestavitTyden(
       sezona.tyden,
@@ -314,11 +338,9 @@ function vyjimkyZNavrhu(
   }
   const hotove: NaKoleVyjimka[] = [];
   for (const [index, vyjimka] of vyjimky.entries()) {
-    const od = vyjimka.od.trim();
-    if (od === "") {
-      return chybaProvozu("U výjimky doplňte datum začátku.", undefined, [vyjimka.id]);
-    }
-    const konec = konecRozsahu(od, vyjimka.do);
+    const rozsahDat = datumRozsahu(vyjimka.od, vyjimka.do, vyjimka.id, true);
+    if (!rozsahDat.ok) return rozsahDat;
+    const { od, do: konec } = rozsahDat;
     const rozsah = textRozsahu(od, konec);
     const den = pripravitDen(vyjimka.den, "zadani", `U výjimky ${rozsah}`);
     if (!den.ok) return chybaProvozu(den.hlaska, undefined, [vyjimka.id]);

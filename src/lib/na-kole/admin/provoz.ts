@@ -157,6 +157,19 @@ export function zapisCasu(hodnota: string): string {
   return kanonickyCas(hodnota) ?? hodnota;
 }
 
+/**
+ * Společný převod data pro sezony, výjimky a později platnost i kontroly.
+ * Dvojciferný rok znamená 2000–2099. Chybějící rok se nedoplňuje.
+ * Neexistující den zůstane beze změny. Model dál dostane jen RRRR-MM-DD.
+ */
+export function zapisData(hodnota: string): string {
+  return kanonickeDatum(hodnota)?.text ?? hodnota;
+}
+
+export function isoDatum(hodnota: string): string | null {
+  return kanonickeDatum(hodnota)?.iso ?? null;
+}
+
 /** Jen nápověda pro redaktora. Platnost času rozhoduje datový model. */
 export function pokracujeDoDalsihoDne(od: string, konec: string): boolean {
   const casOd = kanonickyCas(od);
@@ -370,6 +383,48 @@ function textHlaseni(zprava: string, uvod: string): string {
     return `${uvod} zkontrolujte časy a uložte znovu.`;
   }
   return zprava;
+}
+
+function kanonickeDatum(hodnota: string): { iso: string; text: string } | null {
+  const text = hodnota.trim();
+  const ulozeny = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  if (ulozeny) return skutecneDatum(Number(ulozeny[3]), Number(ulozeny[2]), Number(ulozeny[1]));
+
+  const sTeckami = /^(\d{1,2})\.(\d{1,2})\.(\d{2}|\d{4})$/.exec(text);
+  if (sTeckami) {
+    const rok = sTeckami[3].length === 2 ? 2000 + Number(sTeckami[3]) : Number(sTeckami[3]);
+    return skutecneDatum(Number(sTeckami[1]), Number(sTeckami[2]), rok);
+  }
+
+  if (/^\d{8}$/.test(text)) {
+    return skutecneDatum(Number(text.slice(0, 2)), Number(text.slice(2, 4)), Number(text.slice(4)));
+  }
+  if (/^\d{6}$/.test(text)) {
+    return skutecneDatum(Number(text.slice(0, 2)), Number(text.slice(2, 4)), 2000 + Number(text.slice(4)));
+  }
+  return null;
+}
+
+function skutecneDatum(
+  den: number,
+  mesic: number,
+  rok: number,
+): { iso: string; text: string } | null {
+  if (rok < 2000 || rok > 2100 || mesic < 1 || mesic > 12 || den < 1 || den > 31) return null;
+  const kontrola = new Date(Date.UTC(rok, mesic - 1, den));
+  if (
+    kontrola.getUTCFullYear() !== rok ||
+    kontrola.getUTCMonth() !== mesic - 1 ||
+    kontrola.getUTCDate() !== den
+  ) {
+    return null;
+  }
+  const denText = String(den).padStart(2, "0");
+  const mesicText = String(mesic).padStart(2, "0");
+  return {
+    iso: `${rok}-${mesicText}-${denText}`,
+    text: `${denText}.${mesicText}.${rok}`,
+  };
 }
 
 function kanonickyCas(hodnota: string): string | null {

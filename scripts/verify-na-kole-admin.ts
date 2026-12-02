@@ -29,9 +29,11 @@ import {
   NA_KOLE_DNU_VSEDNI,
   aplikovatNaDny,
   aplikovatPripravenyDen,
+  isoDatum,
   prazdnyDen,
   textRozsahu,
   textTydneProPrehled,
+  zapisData,
   tydenFormulareNezjisteno,
   zapisCasu,
   zmenitDen,
@@ -678,6 +680,68 @@ if (bohate) {
       JSON.stringify(bezSezony.misto.bezny.tyden) === JSON.stringify(bohate.bezny.tyden),
   );
 }
+overit(
+  "osm číslic data je 25.07.2027",
+  zapisData("25072027") === "25.07.2027" && isoDatum("25072027") === "2027-07-25",
+);
+overit(
+  "šest číslic data doplní století",
+  zapisData("250727") === "25.07.2027" && isoDatum("250727") === "2027-07-25",
+);
+overit(
+  "datum s tečkami se doplní nulami",
+  zapisData("25.7.2027") === "25.07.2027" &&
+    zapisData("25.7.27") === "25.07.2027" &&
+    zapisData("5.7.2027") === "05.07.2027",
+);
+overit(
+  "rok se nedoplňuje a nejednoznačný zápis zůstane",
+  zapisData("2507") === "2507" &&
+    isoDatum("2507") === null &&
+    zapisData("25.7.") === "25.7." &&
+    zapisData("2572027") === "2572027",
+);
+overit(
+  "neexistující den se neupraví",
+  zapisData("31.04.2027") === "31.04.2027" &&
+    isoDatum("29022027") === null &&
+    isoDatum("29022028") === "2028-02-29" &&
+    isoDatum("31122100") === "2100-12-31",
+);
+const ciselnaSezona = sestavitNoveMisto(navrh({ sezony: [sezonaNavrh("leto", "25072027", "")] }));
+overit(
+  "sezona z číslic a prázdný konec je jeden den",
+  ciselnaSezona.ok &&
+    ciselnaSezona.misto.sezony[0]?.od === "2027-07-25" &&
+    ciselnaSezona.misto.sezony[0]?.do === "2027-07-25",
+);
+const ciselnaVyjimka = sestavitNoveMisto(
+  navrh({ vyjimky: [vyjimkaNavrh("den", "250727", "", prazdnyDen("zavreno"))] }),
+);
+overit(
+  "výjimka z číslic a prázdný konec je jeden den",
+  ciselnaVyjimka.ok &&
+    ciselnaVyjimka.misto.vyjimky[0]?.od === "2027-07-25" &&
+    ciselnaVyjimka.misto.vyjimky[0]?.do === "2027-07-25" &&
+    ciselnaVyjimka.misto.vyjimky[0]?.udaj.stav === "zavreno",
+);
+const neplatneDatum = navrh({ sezony: [sezonaNavrh("spatne", "31.04.2027", "")] });
+const predNeplatnym = JSON.stringify(neplatneDatum);
+const odmítnuteDatum = sestavitNoveMisto(neplatneDatum);
+overit(
+  "neplatné datum sezony má návod a rozepsaný text zůstane",
+  !odmítnuteDatum.ok &&
+    odmítnuteDatum.hlaska.includes("platné datum") &&
+    odmítnuteDatum.sezony?.[0] === "spatne" &&
+    JSON.stringify(neplatneDatum) === predNeplatnym,
+);
+if (seSezonou.ok) {
+  const nactenaSezona = navrhZMista(seSezonou.misto).sezony[0];
+  overit(
+    "uložená sezona se v poli ukáže s tečkami",
+    nactenaSezona?.od === "01.06.2026" && nactenaSezona.do === "31.08.2026",
+  );
+}
 overit("přehled jednoho dne", textRozsahu("2026-12-24", "2026-12-24") === "24. 12. 2026");
 overit("přehled období", textRozsahu("2026-06-01", "2026-08-31") === "1. 6. 2026 – 31. 8. 2026");
 overit(
@@ -782,8 +846,11 @@ overit(
     obdobi.includes("Odebrat výjimku") &&
     obdobi.includes("TydenniProvoz") &&
     obdobi.includes("RadekDne") &&
-    obdobi.includes('type="date"') &&
+    obdobi.includes("PoleData") &&
+    !obdobi.includes('type="date"') &&
     !obdobi.includes('type="time"') &&
+    obsluha.includes("PoleData") &&
+    obsluha.includes('inputMode="numeric"') &&
     obdobi.includes("včetně obou dnů") &&
     obsluha.includes("Další interval") &&
     obsluha.includes('inputMode="numeric"'),
