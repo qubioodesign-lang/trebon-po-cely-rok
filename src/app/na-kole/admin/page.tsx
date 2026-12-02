@@ -1,0 +1,11 @@
+import { redirect } from "next/navigation";
+import { jeAdminPrihlasen } from "@/lib/autentizace";
+import { naKoleAdminCesta } from "@/lib/na-kole/admin/sekce";
+
+export default async function StrankaNaKoleAdmin() {
+  if (!(await jeAdminPrihlasen())) {
+    return null;
+  }
+
+  redirect(naKoleAdminCesta("sprava/zastavky"));
+}
