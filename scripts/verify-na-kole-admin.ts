@@ -31,6 +31,7 @@ import {
   aplikovatPripravenyDen,
   prazdnyDen,
   tydenFormulareNezjisteno,
+  zapisCasu,
   zmenitDen,
   type DenFormulare,
 } from "../src/lib/na-kole/admin/provoz";
@@ -326,6 +327,50 @@ const presPulnoc = sestavitNoveMisto(
   navrh({ tyden: zmenitDen(tydenFormulareNezjisteno(), "sobota", denOtevreno("18:00", "02:00")) }),
 );
 overit(
+  "čtyři číslice jsou 14:00",
+  zapisCasu("1400") === "14:00" && zapisCasu("14:00") === "14:00" && zapisCasu("14.00") === "14:00",
+);
+overit(
+  "tři číslice a zápis s dvojtečkou doplní nulu",
+  zapisCasu("900") === "09:00" && zapisCasu("9:00") === "09:00" && zapisCasu("9.00") === "09:00" && zapisCasu("140") === "01:40",
+);
+overit(
+  "neúplný a neplatný čas zůstane rozepsaný",
+  zapisCasu("14") === "14" && zapisCasu("1460") === "1460" && zapisCasu("2400") === "2400" && zapisCasu("14:00:00") === "14:00",
+);
+const cislice = sestavitNoveMisto(
+  navrh({ tyden: zmenitDen(tydenFormulareNezjisteno(), "pondeli", denOtevreno("1400", "2000")) }),
+);
+overit(
+  "číslice se při uložení převedou na HH:MM",
+  cislice.ok &&
+    cislice.misto.bezny.tyden.pondeli.stav === "otevreno" &&
+    cislice.misto.bezny.tyden.pondeli.intervaly[0]?.od === "14:00" &&
+    cislice.misto.bezny.tyden.pondeli.intervaly[0]?.do === "20:00",
+);
+const pulnocCislice = sestavitNoveMisto(
+  navrh({ tyden: zmenitDen(tydenFormulareNezjisteno(), "sobota", denOtevreno("1800", "0200")) }),
+);
+overit(
+  "číslice přes půlnoc se uloží",
+  pulnocCislice.ok &&
+    pulnocCislice.misto.bezny.tyden.sobota.stav === "otevreno" &&
+    pulnocCislice.misto.bezny.tyden.sobota.intervaly[0]?.od === "18:00" &&
+    pulnocCislice.misto.bezny.tyden.sobota.intervaly[0]?.do === "02:00",
+);
+const neuplnyCas = denOtevreno("14", "2000");
+const chybaCislic = sestavitNoveMisto(
+  navrh({ tyden: zmenitDen(tydenFormulareNezjisteno(), "pondeli", neuplnyCas) }),
+);
+overit(
+  "neúplný čas má návod a rozepsaný údaj zůstane",
+  !chybaCislic.ok &&
+    chybaCislic.cast === "provoz" &&
+    chybaCislic.hlaska.includes("14:00") &&
+    !chybaCislic.hlaska.toLowerCase().includes("null") &&
+    neuplnyCas.intervaly[0]?.od === "14",
+);
+overit(
   "provoz přes půlnoc se uloží",
   presPulnoc.ok &&
     presPulnoc.misto.bezny.tyden.sobota.stav === "otevreno" &&
@@ -485,7 +530,10 @@ overit(
     obsluha.includes("Zavřeno všude") &&
     obsluha.includes("Nezjištěno všude") &&
     obsluha.includes("Další interval") &&
-    obsluha.includes("Nezjištěno není zavřeno"),
+    obsluha.includes("Nezjištěno není zavřeno") &&
+    obsluha.includes('inputMode="numeric"') &&
+    obsluha.includes("PoleCasu") &&
+    !obsluha.includes('type="time"'),
 );
 
 if (selhani > 0) {

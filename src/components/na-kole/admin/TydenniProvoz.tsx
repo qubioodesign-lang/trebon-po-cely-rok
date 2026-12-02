@@ -11,6 +11,7 @@ import {
   pokracujeDoDalsihoDne,
   prazdnyDen,
   pridatInterval,
+  zapisCasu,
   zmenitDen,
   zmenitInterval,
   zmenitOd,
@@ -119,13 +120,10 @@ function EditorDne({
       </div>
       {den.stav === "od" ? (
         <div className="w-[7.5rem] max-w-full shrink-0">
-          <input
-            type="time"
-            step={60}
-            aria-label={`Otevřeno od ${nazev}`}
-            value={den.od}
-            onChange={(udalost) => onChange(zmenitOd(den, udalost.target.value))}
-            className="nk-pole"
+          <PoleCasu
+            oznaceni={`Otevřeno od ${nazev}`}
+            hodnota={den.od}
+            onChange={(hodnota) => onChange(zmenitOd(den, hodnota))}
           />
         </div>
       ) : null}
@@ -133,26 +131,20 @@ function EditorDne({
         ? den.intervaly.map((interval, index) => (
             <span key={`${klic ?? "vzor"}-${index}`} className="inline-flex min-w-0 flex-wrap items-center gap-2">
               <span className="w-[7.5rem] max-w-full shrink-0">
-                <input
-                  type="time"
-                  step={60}
-                  aria-label={`Začátek ${index + 1} ${nazev}`}
-                  value={interval.od}
-                  onChange={(udalost) => onChange(zmenitInterval(den, index, "od", udalost.target.value))}
-                  className="nk-pole"
+                <PoleCasu
+                  oznaceni={`Začátek ${index + 1} ${nazev}`}
+                  hodnota={interval.od}
+                  onChange={(hodnota) => onChange(zmenitInterval(den, index, "od", hodnota))}
                 />
               </span>
               <span className="text-sm text-text-jemny" aria-hidden>
                 –
               </span>
               <span className="w-[7.5rem] max-w-full shrink-0">
-                <input
-                  type="time"
-                  step={60}
-                  aria-label={`Konec ${index + 1} ${nazev}`}
-                  value={interval.do}
-                  onChange={(udalost) => onChange(zmenitInterval(den, index, "do", udalost.target.value))}
-                  className="nk-pole"
+                <PoleCasu
+                  oznaceni={`Konec ${index + 1} ${nazev}`}
+                  hodnota={interval.do}
+                  onChange={(hodnota) => onChange(zmenitInterval(den, index, "do", hodnota))}
                 />
               </span>
               {pokracujeDoDalsihoDne(interval.od, interval.do) ? (
@@ -184,5 +176,32 @@ function EditorDne({
         </button>
       ) : null}
     </div>
+  );
+}
+
+/** Společné časové pole pro běžný týden, sezony i výjimky. */
+export function PoleCasu({
+  hodnota,
+  oznaceni,
+  onChange,
+}: {
+  hodnota: string;
+  oznaceni: string;
+  onChange: (hodnota: string) => void;
+}) {
+  return (
+    <input
+      type="text"
+      inputMode="numeric"
+      autoComplete="off"
+      aria-label={oznaceni}
+      value={hodnota}
+      onChange={(udalost) => onChange(udalost.target.value)}
+      onBlur={(udalost) => {
+        const zapis = zapisCasu(udalost.target.value);
+        if (zapis !== udalost.target.value) onChange(zapis);
+      }}
+      className="nk-pole"
+    />
   );
 }

@@ -52,6 +52,7 @@ export const NAZVY_DNU: Record<NaKoleDen, { kratce: string; sesta: string }> = {
 
 const VZOR_CASU = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const VZOR_CASU_S_SEKUNDAMI = /^([01]\d|2[0-3]):([0-5]\d):[0-5]\d$/;
+const VZOR_CASU_S_ODDELOVACEM = /^([01]?\d|2[0-3])[.:]([0-5]\d)$/;
 
 export function prazdnyDen(stav: StavDneFormulare = "nezjisteno"): DenFormulare {
   return {
@@ -146,6 +147,14 @@ export function pridatInterval(den: DenFormulare): DenFormulare | { hlaska: stri
 export function odebratInterval(den: DenFormulare, index: number): DenFormulare {
   if (den.intervaly.length <= 1) return den;
   return { ...den, intervaly: den.intervaly.filter((_, poradi) => poradi !== index) };
+}
+
+/**
+ * Po opuštění pole ukáže HH:MM. Neplatný rozepsaný text nechá být.
+ * Stejný převod používá uložení a půjde použít u sezon a výjimek.
+ */
+export function zapisCasu(hodnota: string): string {
+  return kanonickyCas(hodnota) ?? hodnota;
 }
 
 /** Jen nápověda pro redaktora. Platnost času rozhoduje datový model. */
@@ -274,7 +283,18 @@ function kanonickyCas(hodnota: string): string | null {
   const text = hodnota.trim();
   const sSekundami = VZOR_CASU_S_SEKUNDAMI.exec(text);
   if (sSekundami) return `${sSekundami[1]}:${sSekundami[2]}`;
-  return VZOR_CASU.test(text) ? text : null;
+  if (VZOR_CASU.test(text)) return text;
+
+  const sOddelovacem = VZOR_CASU_S_ODDELOVACEM.exec(text);
+  if (sOddelovacem) return `${sOddelovacem[1].padStart(2, "0")}:${sOddelovacem[2]}`;
+
+  if (/^\d{3,4}$/.test(text)) {
+    const cislice = text.padStart(4, "0");
+    const hodiny = Number(cislice.slice(0, 2));
+    const minuty = Number(cislice.slice(2));
+    if (hodiny <= 23 && minuty <= 59) return `${cislice.slice(0, 2)}:${cislice.slice(2)}`;
+  }
+  return null;
 }
 
 function overitModelem(
