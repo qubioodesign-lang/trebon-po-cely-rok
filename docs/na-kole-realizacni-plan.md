@@ -9,6 +9,7 @@ Větev `na-kole-etapa-1`. Plán nemění produkci ani `main`.
 - 3B.4 Učení. Dokončeno.
 - 3C vyhodnocování provozu a veřejné zobrazení skutečných dat. Dokončeno.
 - 3D administrace záchranných záloh. Dokončeno.
+- 4A interní lokalita. Dokončeno.
 
 ## 3B.2 Sezony a výjimky
 
@@ -114,3 +115,27 @@ Konečný stav je Místa 0, Záchranné zálohy 0 a Učení 0.
 Záložka Facebook používá stejnou obsluhu jako kulturní BRÁNA. Správce vybere PNG nebo JPEG do 8 MB. Systém složí kartu 1200×630 na podkladu #FAF8F5 a odkaz vrátí až po veřejném ověření souboru. Odkaz je https://www.trebonpocelyrok.cz/na-kole?fbk={id} a otevírá NA KOLE – DNES. Parametr fbk obsah stránky nemění a do analytiky se nezapisuje.
 
 Praktické ověření zápisu, veřejné dostupnosti obrázku a celého facebookového mechanismu je povinnou součástí závěrečné integrace před veřejným spuštěním.
+
+## 4A Interní lokalita
+
+Dokončeno. V části Místo je nepovinné pole Interní lokalita pod Názvem a nad Místopisem. Údaj se ukládá s místem, zůstává v záloze i v Učení a ve veřejném výřezu není. Veřejné řazení se nemění. Vyhledávání v administraci Místa porovnává název, interní lokalitu i místopis stejnou cestou, včetně zápisu bez diakritiky.
+
+Autor potvrdil praktickou zkoušku na notebooku a na Honor 70. Ověřilo se:
+
+- grafika na notebooku a Honor 70
+- uložení a načtení interní lokality
+- úprava na Honor 70
+- shoda dat mezi zařízeními
+- vyhledávání podle interní lokality
+- vyhledávání bez diakritiky
+- nezměněné veřejné řazení
+- interní lokalita veřejně skrytá
+- zachování údaje v záloze a obnově
+- úplné záznamy v Učení
+- kontrola staženého JSON
+
+Při prvním hledání výrazu stankov se místo nenašlo. Po Ctrl + F5 se stejné hledání zopakovalo a místo se našlo. Přesná příčina nebyla prokázána. Kód se kvůli tomu neměnil.
+
+Konečný stav je Místa 0, Záchranné zálohy 0 a Učení 0.
+
+Etapa 4B se nezahajuje.

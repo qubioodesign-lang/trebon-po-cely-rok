@@ -38,6 +38,14 @@ Záchranné zálohy v záložce Záloha prošly na notebooku i na Honor 70. Graf
 
 Závěrečný stav je Místa 0, Záchranné zálohy 0 a Učení 0.
 
+## Praktické ověření 4A
+
+Interní lokalita v části Místo prošla na notebooku i na Honor 70. Grafika byla na obou schválena. Uložení, načtení, úprava na Honor 70, shoda dat, vyhledávání podle lokality i bez diakritiky, skrytí na veřejné stránce, nezměněné veřejné řazení, záloha, obnova, úplné záznamy Učení a kontrola staženého JSON prošly.
+
+Při prvním hledání výrazu stankov se místo nenašlo. Po Ctrl + F5 se stejné hledání zopakovalo a místo se našlo. Přesná příčina nebyla prokázána. Kód se kvůli tomu neměnil.
+
+Závěrečný stav je Místa 0, Záchranné zálohy 0 a Učení 0.
+
 ## Zásady
 
 Maximální prostorová úspornost. Mobil a notebook jsou rovnocenné. Související prvky patří k sobě. Redaktor má mít minimum kliknutí a posouvání. Složitost nese systém, nikoliv redaktor.
