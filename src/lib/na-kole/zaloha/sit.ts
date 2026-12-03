@@ -20,6 +20,7 @@ import {
 } from "./obalka";
 import {
   nacistSeznamZalohNaKole,
+  obnovitNaKoleZeSouboru,
   obnovitNaKoleZeZalohy,
   smazatZalohuNaKole,
   stahnoutZalohuNaKole,
@@ -160,6 +161,7 @@ export function obnovitDokumentNaKoleZeZalohy(vstup: {
   id: string;
   potvrzeni: boolean;
   ocekavanaZnacka: string;
+  otisk?: string;
 }) {
   return sPrihlasenim(() =>
     obnovitNaKoleZeZalohy(vytvoritSit(), vstup, {
@@ -167,6 +169,35 @@ export function obnovitDokumentNaKoleZeZalohy(vstup: {
       nahoda: nahodneId,
     }),
   );
+}
+
+/** Místní soubor se neukládá. Obnova dál běží stejným mechanismem jako online záloha. */
+export function obnovitDokumentNaKoleZeSouboru(vstup: {
+  text: string;
+  potvrzeni: boolean;
+  ocekavanaZnacka: string;
+  otisk: string;
+}) {
+  return sPrihlasenim(() =>
+    obnovitNaKoleZeSouboru(vytvoritSit(), vstup, {
+      cas: () => new Date(),
+      nahoda: nahodneId,
+    }),
+  );
+}
+
+export function nacistZnackuZivehoDokumentuNaKole() {
+  return sPrihlasenim(async () => {
+    const cteni = await nacistUlozenyNaKoleDokument();
+    if (cteni.stav === "platny") return { stav: "platny" as const, znacka: cteni.etag };
+    if (cteni.stav === "neexistuje") {
+      return { stav: "chybi" as const, hlaska: NA_KOLE_ZALOHA_HLASKY.zivyChybi };
+    }
+    if (cteni.stav === "neplatny") {
+      return { stav: "neplatny" as const, hlaska: NA_KOLE_ZALOHA_HLASKY.zivyNeplatny };
+    }
+    return { stav: "nedostupne" as const, hlaska: NA_KOLE_ZALOHA_HLASKY.zivyNedostupny };
+  });
 }
 
 /**

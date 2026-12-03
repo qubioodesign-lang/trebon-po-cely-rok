@@ -43,6 +43,7 @@ export const NA_KOLE_ZALOHA_HLASKY = {
   obnovaNepotvrzena: "Výsledek obnovy se nepodařilo potvrdit. Nebyl označen za úspěšný.",
   neshoda: "Dokument po obnově neodpovídá vybrané záloze. Obnova není úspěšná.",
   obnoveno: "Obnova je ověřená. Dokument odpovídá vybrané záloze.",
+  jinyObsah: "Vybraná záloha nesouhlasí s potvrzením. Obnova neproběhla.",
 } as const;
 
 export type NaKoleZaloha = {
@@ -89,6 +90,11 @@ export function serializovatZalohu(zaloha: NaKoleZaloha): string {
     vytvoreno: zaloha.vytvoreno,
     dokument: zaloha.dokument,
   });
+}
+
+/** Otisk přesného obsahu, na který se váže potvrzení obnovy. */
+export function otiskZalohy(zaloha: NaKoleZaloha): string {
+  return serializovatZalohu(zaloha);
 }
 
 function jeObjekt(hodnota: unknown): hodnota is Record<string, unknown> {

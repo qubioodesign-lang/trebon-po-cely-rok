@@ -29,7 +29,9 @@ import {
   cestaZalohyNaKole,
   dokumentyPraktickeZkouskyZalohy,
   nacistSeznamZalohNaKole,
+  obnovitNaKoleZeSouboru,
   obnovitNaKoleZeZalohy,
+  otiskZalohy,
   popisZivehoDokumentu,
   serializovatZalohu,
   sestavitIdZalohy,
@@ -599,6 +601,8 @@ function pripravitUklid(volby: {
         id: polozka,
         stav: "platna" as const,
         vytvoreno: "2026-12-02T13:49:42.441Z",
+        pocetMist: 0,
+        velikostBajtu: 1,
       })),
     }),
     stahnout: async (zadane) => {
@@ -852,6 +856,16 @@ async function hlavni(): Promise<void> {
       seznam.polozky[0].vytvoreno === druhyCas &&
       seznam.polozky[1]?.stav === "platna" &&
       seznam.polozky[1].vytvoreno === prvniCas,
+  );
+  overit(
+    "seznam platné zálohy uvádí počet míst a velikost",
+    seznam.stav === "nacteno" &&
+      seznam.polozky[0]?.stav === "platna" &&
+      seznam.polozky[0].pocetMist === 0 &&
+      seznam.polozky[0].velikostBajtu > 0 &&
+      seznam.polozky[1]?.stav === "platna" &&
+      seznam.polozky[1].pocetMist === puvodni.mista.length &&
+      seznam.polozky[1].velikostBajtu > 0,
   );
 
   if (prvni.stav !== "vytvorena") throw new Error("První záloha nevznikla.");
@@ -1119,6 +1133,117 @@ async function hlavni(): Promise<void> {
   await overitPotvrzeniAPrehled();
   await overitUklid();
 
+  const souborText = serializovatZalohu({
+    verzeZalohy: NA_KOLE_VERZE_ZALOHY,
+    vytvoreno: prvniCas,
+    dokument: prazdnyDokument(),
+  });
+  const souborOtisk = otiskZalohy({
+    verzeZalohy: NA_KOLE_VERZE_ZALOHY,
+    vytvoreno: prvniCas,
+    dokument: prazdnyDokument(),
+  });
+  const zeSouboru = pamet(puvodni);
+  const spatnyOtisk = await obnovitNaKoleZeSouboru(
+    zeSouboru.io,
+    { text: souborText, potvrzeni: true, ocekavanaZnacka: "1", otisk: "jiny-otisk" },
+    zdroje([druhyCas], ["dddddddd"]),
+  );
+  const poskozenySoubor = await obnovitNaKoleZeSouboru(
+    zeSouboru.io,
+    { text: "{", potvrzeni: true, ocekavanaZnacka: "1", otisk: "{" },
+    zdroje([druhyCas], ["dddddddd"]),
+  );
+  const ciziKlic = await obnovitNaKoleZeSouboru(
+    zeSouboru.io,
+    {
+      text: souborText.replace(/}$/, ',"heslo":"tajne"}'),
+      potvrzeni: true,
+      ocekavanaZnacka: "1",
+      otisk: souborOtisk,
+    },
+    zdroje([druhyCas], ["dddddddd"]),
+  );
+  const jinaVerzeSouboru = await obnovitNaKoleZeSouboru(
+    zeSouboru.io,
+    {
+      text: souborText.replace('"verzeZalohy":1', '"verzeZalohy":2'),
+      potvrzeni: true,
+      ocekavanaZnacka: "1",
+      otisk: souborOtisk,
+    },
+    zdroje([druhyCas], ["dddddddd"]),
+  );
+  const bezPotvrzeniSouboru = await obnovitNaKoleZeSouboru(
+    zeSouboru.io,
+    { text: souborText, potvrzeni: false, ocekavanaZnacka: "1", otisk: souborOtisk },
+    zdroje([druhyCas], ["dddddddd"]),
+  );
+  const staraZnacka = await obnovitNaKoleZeSouboru(
+    zeSouboru.io,
+    { text: souborText, potvrzeni: true, ocekavanaZnacka: "stara", otisk: souborOtisk },
+    zdroje([druhyCas], ["dddddddd"]),
+  );
+  overit(
+    "poškozený nebo nepotvrzený soubor se neobnovuje",
+    spatnyOtisk.stav === "jinyObsah" &&
+      poskozenySoubor.stav === "poskozenaZaloha" &&
+      ciziKlic.stav === "poskozenaZaloha" &&
+      jinaVerzeSouboru.stav === "nekompatibilniVerze" &&
+      bezPotvrzeniSouboru.stav === "vyzadujePotvrzeni" &&
+      staraZnacka.stav === "konflikt" &&
+      zeSouboru.pocty.zalohyZapisy === 0 &&
+      zeSouboru.pocty.ziveZapisy === 0 &&
+      zeSouboru.soubory.size === 0 &&
+      JSON.stringify(zeSouboru.stav().dokument) === JSON.stringify(puvodni),
+  );
+
+  const obnovaSouboru = await obnovitNaKoleZeSouboru(
+    zeSouboru.io,
+    { text: souborText, potvrzeni: true, ocekavanaZnacka: "1", otisk: souborOtisk },
+    zdroje([tretiCas], ["eeeeeeee"]),
+  );
+  const ulozenaBezpecnost = [...zeSouboru.soubory.values()];
+  const overenaBezpecnost =
+    ulozenaBezpecnost.length === 1 ? validovatSouborZalohy(ulozenaBezpecnost[0] ?? "") : null;
+  overit(
+    "obnova z místního souboru neukládá jeho kopii",
+    obnovaSouboru.stav === "obnoveno" &&
+      zeSouboru.pocty.zalohyZapisy === 1 &&
+      zeSouboru.pocty.ziveZapisy === 1 &&
+      zeSouboru.soubory.size === 1 &&
+      !ulozenaBezpecnost.includes(souborText) &&
+      overenaBezpecnost?.ok === true &&
+      JSON.stringify(overenaBezpecnost.zaloha.dokument) === JSON.stringify(puvodni) &&
+      JSON.stringify(zeSouboru.stav().dokument) === JSON.stringify(prazdnyDokument()) &&
+      obnovaSouboru.bezpecnostniZalohaId !== undefined,
+  );
+
+  const online = pamet(puvodni);
+  const onlineZaloha = await vytvoritZalohuNaKole(online.io, zdroje([prvniCas], ["ffffffff"]));
+  if (onlineZaloha.stav !== "vytvorena") throw new Error("Online záloha pro otisk nevznikla.");
+  const stazeny = await stahnoutZalohuNaKole(online.io, onlineZaloha.id);
+  if (stazeny.stav !== "soubor") throw new Error("Online záloha pro otisk nejde stáhnout.");
+  const zapisyPredOdmítnutim = online.pocty.ziveZapisy;
+  const zalohyPredOdmítnutim = online.pocty.zalohyZapisy;
+  const odmitnutyObsah = await obnovitNaKoleZeZalohy(
+    online.io,
+    {
+      id: onlineZaloha.id,
+      potvrzeni: true,
+      ocekavanaZnacka: online.stav().etag,
+      otisk: "jiny-otisk",
+    },
+    zdroje([druhyCas], ["11111111"]),
+  );
+  overit(
+    "obnova s jiným obsahem nic nezapíše a nezkouší novější verzi",
+    odmitnutyObsah.stav === "jinyObsah" &&
+      online.pocty.ziveZapisy === zapisyPredOdmítnutim &&
+      online.pocty.zalohyZapisy === zalohyPredOdmítnutim &&
+      online.soubory.size === 1,
+  );
+
   const root = fileURLToPath(new URL("..", import.meta.url));
   const slozka = cestySouboru(join(root, "src/lib/na-kole/zaloha"))
     .map((cesta) => readFileSync(cesta, "utf8"))
@@ -1129,6 +1254,33 @@ async function hlavni(): Promise<void> {
   const slozkaUklidu = join(root, "src/app/na-kole/admin/uklid-zalohy");
   const aplikace = cestySouboru(join(root, "src/app")).filter((cesta) =>
     readFileSync(cesta, "utf8").includes("na-kole/zaloha"),
+  );
+  const povolenaAdministrace = aplikace.every((cesta) => {
+    const normalni = cesta.replaceAll("\\", "/");
+    const text = readFileSync(cesta, "utf8");
+    return (
+      (normalni.includes("/na-kole/admin/sprava/zaloha/") ||
+        normalni.includes("/api/na-kole/zaloha/")) &&
+      !text.includes("brana-uceni") &&
+      !text.includes("BLOB_READ_WRITE_TOKEN") &&
+      !text.includes("na-kole/uloziste")
+    );
+  });
+  const rozhrani = readFileSync(
+    join(root, "src/components/na-kole/admin/NaKoleZalohyPrehled.tsx"),
+    "utf8",
+  );
+  const akceZaloh = readFileSync(
+    join(root, "src/app/na-kole/admin/sprava/zaloha/zalohy-akce.ts"),
+    "utf8",
+  );
+  const obnovaSouboruVAkci = akceZaloh.slice(
+    akceZaloh.indexOf("export async function obnovitZalohuZeSouboruAkce"),
+    akceZaloh.indexOf("export async function odstranitZalohuAkce"),
+  );
+  const obnovaSouboruVSiti = sit.slice(
+    sit.indexOf("export function obnovitDokumentNaKoleZeSouboru"),
+    sit.indexOf("export function nacistZnackuZivehoDokumentuNaKole"),
   );
   const textUklidu = readFileSync(join(root, "src/lib/na-kole/zaloha/uklid.ts"), "utf8");
   const bezneCteni = sit.slice(sit.indexOf("nacistZalohu: async"), sit.indexOf("ulozitZalohu:"));
@@ -1142,7 +1294,25 @@ async function hlavni(): Promise<void> {
   const cestaZalohy = cestaZalohyNaKole(idUplne);
   overit(
     "oddělení od živého dokumentu a kulturních dat",
-    aplikace.length === 0 &&
+    povolenaAdministrace &&
+      aplikace.length > 0 &&
+      obnovaSouboruVSiti.includes("sPrihlasenim") &&
+      obnovaSouboruVSiti.includes("obnovitNaKoleZeSouboru") &&
+      !obnovaSouboruVSiti.includes("ulozitZalohu") &&
+      !obnovaSouboruVSiti.includes("put(") &&
+      !obnovaSouboruVAkci.includes("vytvoritZalohu") &&
+      !sit.includes("zaznamenatNaKoleHistorii") &&
+      !sit.includes("ulozitNaKolePrikaz") &&
+      rozhrani.includes("Záchranné zálohy") &&
+      rozhrani.includes("Vytvořit zálohu") &&
+      rozhrani.includes("Obnovit ze souboru") &&
+      rozhrani.includes("Opravdu obnovit") &&
+      rozhrani.includes("Opravdu odstranit") &&
+      rozhrani.includes("Ponechat") &&
+      rozhrani.includes("nahradí aktuální stav míst") &&
+      rozhrani.includes("bezpečnostní záloha") &&
+      !rozhrani.includes("window.confirm") &&
+      !rozhrani.includes("nk-chyba") &&
       !slozka.includes("ukazkova") &&
       !slozka.includes("BLOB_READ_WRITE_TOKEN") &&
       !slozka.includes("vercel_blob") &&

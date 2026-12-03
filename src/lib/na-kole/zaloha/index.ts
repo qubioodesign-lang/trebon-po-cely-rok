@@ -7,6 +7,7 @@ export {
   idZCestyZalohy,
   jeIdZalohyNaKole,
   nazevSouboruZalohy,
+  otiskZalohy,
   serializovatZalohu,
   sestavitIdZalohy,
   validovatSouborZalohy,
@@ -14,6 +15,7 @@ export {
 export type { NaKoleZaloha, VysledekValidaceZalohy } from "./obalka";
 export {
   nacistSeznamZalohNaKole,
+  obnovitNaKoleZeSouboru,
   obnovitNaKoleZeZalohy,
   smazatZalohuNaKole,
   stahnoutZalohuNaKole,

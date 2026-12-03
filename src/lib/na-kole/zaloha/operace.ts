@@ -4,6 +4,7 @@ import {
   NA_KOLE_VERZE_ZALOHY,
   NA_KOLE_ZALOHA_HLASKY,
   nazevSouboruZalohy,
+  otiskZalohy,
   serializovatZalohu,
   sestavitIdZalohy,
   validovatSouborZalohy,
@@ -69,7 +70,13 @@ export type VysledekVytvoreniZalohy =
   | { stav: "selhala"; hlaska: typeof NA_KOLE_ZALOHA_HLASKY.selhala };
 
 export type PolozkaSeznamuZaloh =
-  | { id: string; stav: "platna"; vytvoreno: string }
+  | {
+      id: string;
+      stav: "platna";
+      vytvoreno: string;
+      pocetMist: number;
+      velikostBajtu: number;
+    }
   | { id: string; stav: "neplatna" }
   | { id: string; stav: "nekompatibilni" }
   | { id: string; stav: "neoverena" };
@@ -145,7 +152,8 @@ export type VysledekObnovyZalohy =
       stav: "neshoda";
       bezpecnostniZalohaId: string;
       hlaska: typeof NA_KOLE_ZALOHA_HLASKY.neshoda;
-    };
+    }
+  | { stav: "jinyObsah"; hlaska: typeof NA_KOLE_ZALOHA_HLASKY.jinyObsah };
 
 type UlozenaObalka =
   | { stav: "vytvorena"; id: string; zaloha: NaKoleZaloha }
@@ -291,7 +299,13 @@ export async function nacistSeznamZalohNaKole(io: ZalohaIo): Promise<VysledekSez
       });
       continue;
     }
-    polozky.push({ id, stav: "platna", vytvoreno: validace.zaloha.vytvoreno });
+    polozky.push({
+      id,
+      stav: "platna",
+      vytvoreno: validace.zaloha.vytvoreno,
+      pocetMist: validace.zaloha.dokument.mista.length,
+      velikostBajtu: new TextEncoder().encode(cteni.text).length,
+    });
   }
 
   polozky.sort((a, b) => {
@@ -370,38 +384,14 @@ export async function smazatZalohuNaKole(io: ZalohaIo, id: string): Promise<Vysl
  * Obnova není tiché přepsání.
  * Nejdřív ověří zálohu a živý dokument, uloží jeho bezpečnostní zálohu
  * a živá data změní jen při souhlasné značce z okamžiku potvrzení.
+ * Stejný závěr používá obnova z online zálohy i z místního souboru.
  */
-export async function obnovitNaKoleZeZalohy(
+async function dokoncitObnovu(
   io: ZalohaIo,
-  zadost: { id: string; potvrzeni: boolean; ocekavanaZnacka: string },
+  zaloha: NaKoleZaloha,
+  ocekavanaZnacka: string,
   zdroje: ZdrojeZalohy,
 ): Promise<VysledekObnovyZalohy> {
-  if (
-    zadost.potvrzeni !== true ||
-    typeof zadost.ocekavanaZnacka !== "string" ||
-    zadost.ocekavanaZnacka.trim() === ""
-  ) {
-    return { stav: "vyzadujePotvrzeni", hlaska: NA_KOLE_ZALOHA_HLASKY.vyzadujePotvrzeni };
-  }
-  if (!jeIdZalohyNaKole(zadost.id)) {
-    return { stav: "neplatneId", hlaska: NA_KOLE_ZALOHA_HLASKY.neplatneId };
-  }
-
-  const soubor = await stahnoutZalohuNaKole(io, zadost.id);
-  if (soubor.stav === "chybi") return { stav: "zalohaChybi", hlaska: NA_KOLE_ZALOHA_HLASKY.chybi };
-  if (soubor.stav === "nedostupne") {
-    return { stav: "nedostupne", hlaska: NA_KOLE_ZALOHA_HLASKY.zalohaNedostupna };
-  }
-  if (soubor.stav === "poskozena") {
-    return { stav: "poskozenaZaloha", hlaska: NA_KOLE_ZALOHA_HLASKY.poskozena };
-  }
-  if (soubor.stav === "nekompatibilniVerze") {
-    return { stav: "nekompatibilniVerze", hlaska: NA_KOLE_ZALOHA_HLASKY.nekompatibilniVerze };
-  }
-  if (soubor.stav !== "soubor") {
-    return { stav: "poskozenaZaloha", hlaska: NA_KOLE_ZALOHA_HLASKY.poskozena };
-  }
-
   const zivy = await nacistZivy(io);
   if (zivy.stav === "nedostupne") {
     return { stav: "zivyDokumentNedostupny", hlaska: NA_KOLE_ZALOHA_HLASKY.zivyNedostupny };
@@ -412,7 +402,7 @@ export async function obnovitNaKoleZeZalohy(
   if (zivy.stav !== "platny") {
     return { stav: "zivyDokumentChybi", hlaska: NA_KOLE_ZALOHA_HLASKY.zivyChybi };
   }
-  if (zivy.etag !== zadost.ocekavanaZnacka) {
+  if (zivy.etag !== ocekavanaZnacka) {
     return { stav: "konflikt", hlaska: NA_KOLE_ZALOHA_HLASKY.konflikt };
   }
 
@@ -440,7 +430,7 @@ export async function obnovitNaKoleZeZalohy(
 
   let zapis: VysledekZapisuZiveho;
   try {
-    zapis = await io.ulozitZivy(kopie(soubor.zaloha.dokument), znovu.etag);
+    zapis = await io.ulozitZivy(kopie(zaloha.dokument), znovu.etag);
   } catch {
     zapis = { stav: "nejiste" };
   }
@@ -460,7 +450,7 @@ export async function obnovitNaKoleZeZalohy(
       hlaska: NA_KOLE_ZALOHA_HLASKY.obnovaNepotvrzena,
     };
   }
-  const shodne = stejnyDokument(overeni.dokument, soubor.zaloha.dokument);
+  const shodne = stejnyDokument(overeni.dokument, zaloha.dokument);
   if (zapis.stav === "selhalo") {
     return {
       stav: "obnovaSelhala",
@@ -489,4 +479,71 @@ export async function obnovitNaKoleZeZalohy(
     bezpecnostniZalohaId: bezpecnost.id,
     hlaska: NA_KOLE_ZALOHA_HLASKY.obnoveno,
   };
+}
+
+function potvrzeniObnovy(zadost: { potvrzeni: boolean; ocekavanaZnacka: string }): boolean {
+  return (
+    zadost.potvrzeni === true &&
+    typeof zadost.ocekavanaZnacka === "string" &&
+    zadost.ocekavanaZnacka.trim() !== ""
+  );
+}
+
+export async function obnovitNaKoleZeZalohy(
+  io: ZalohaIo,
+  zadost: { id: string; potvrzeni: boolean; ocekavanaZnacka: string; otisk?: string },
+  zdroje: ZdrojeZalohy,
+): Promise<VysledekObnovyZalohy> {
+  if (!potvrzeniObnovy(zadost)) {
+    return { stav: "vyzadujePotvrzeni", hlaska: NA_KOLE_ZALOHA_HLASKY.vyzadujePotvrzeni };
+  }
+  if (!jeIdZalohyNaKole(zadost.id)) {
+    return { stav: "neplatneId", hlaska: NA_KOLE_ZALOHA_HLASKY.neplatneId };
+  }
+
+  const soubor = await stahnoutZalohuNaKole(io, zadost.id);
+  if (soubor.stav === "chybi") return { stav: "zalohaChybi", hlaska: NA_KOLE_ZALOHA_HLASKY.chybi };
+  if (soubor.stav === "nedostupne") {
+    return { stav: "nedostupne", hlaska: NA_KOLE_ZALOHA_HLASKY.zalohaNedostupna };
+  }
+  if (soubor.stav === "poskozena") {
+    return { stav: "poskozenaZaloha", hlaska: NA_KOLE_ZALOHA_HLASKY.poskozena };
+  }
+  if (soubor.stav === "nekompatibilniVerze") {
+    return { stav: "nekompatibilniVerze", hlaska: NA_KOLE_ZALOHA_HLASKY.nekompatibilniVerze };
+  }
+  if (soubor.stav !== "soubor") {
+    return { stav: "poskozenaZaloha", hlaska: NA_KOLE_ZALOHA_HLASKY.poskozena };
+  }
+  if (zadost.otisk !== undefined && zadost.otisk !== otiskZalohy(soubor.zaloha)) {
+    return { stav: "jinyObsah", hlaska: NA_KOLE_ZALOHA_HLASKY.jinyObsah };
+  }
+
+  return dokoncitObnovu(io, soubor.zaloha, zadost.ocekavanaZnacka, zdroje);
+}
+
+/**
+ * Obnova z místního souboru používá stejný závěr jako online záloha.
+ * Soubor se do online záloh neukládá. Bezpečnostní záloha patří současnému živému dokumentu.
+ */
+export async function obnovitNaKoleZeSouboru(
+  io: ZalohaIo,
+  zadost: { text: string; potvrzeni: boolean; ocekavanaZnacka: string; otisk: string },
+  zdroje: ZdrojeZalohy,
+): Promise<VysledekObnovyZalohy> {
+  if (!potvrzeniObnovy(zadost)) {
+    return { stav: "vyzadujePotvrzeni", hlaska: NA_KOLE_ZALOHA_HLASKY.vyzadujePotvrzeni };
+  }
+
+  const validace = validovatSouborZalohy(zadost.text);
+  if (!validace.ok) {
+    return validace.duvod === "nekompatibilniVerze"
+      ? { stav: "nekompatibilniVerze", hlaska: NA_KOLE_ZALOHA_HLASKY.nekompatibilniVerze }
+      : { stav: "poskozenaZaloha", hlaska: NA_KOLE_ZALOHA_HLASKY.poskozena };
+  }
+  if (zadost.otisk !== otiskZalohy(validace.zaloha)) {
+    return { stav: "jinyObsah", hlaska: NA_KOLE_ZALOHA_HLASKY.jinyObsah };
+  }
+
+  return dokoncitObnovu(io, validace.zaloha, zadost.ocekavanaZnacka, zdroje);
 }

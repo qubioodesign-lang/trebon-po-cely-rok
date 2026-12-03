@@ -743,8 +743,9 @@ async function hlavni(): Promise<void> {
   );
   overit(
     "sekce Učení v Záloze",
-    zaloha.includes("NaKoleUceniPrehled") &&
-      zaloha.includes("Obsluha záchranných záloh tu zatím není.") &&
+    zaloha.includes("<NaKoleZalohyPrehled") &&
+      zaloha.indexOf("<NaKoleZalohyPrehled") < zaloha.indexOf("<NaKoleUceniPrehled") &&
+      zaloha.includes("<NaKoleUceniPrehled") &&
       prehledSoubor.includes("Počet záznamů") &&
       prehledSoubor.includes("Období") &&
       prehledSoubor.includes("Velikost") &&
