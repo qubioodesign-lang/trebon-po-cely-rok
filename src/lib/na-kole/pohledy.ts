@@ -23,6 +23,7 @@ export type NaKoleVypisMista = {
   id: string;
   nazev: string;
   lokalita: string | null;
+  odkazMapy: string | null;
   radky: string[];
 };
 
@@ -83,6 +84,7 @@ function radekMista(misto: NaKoleVerejneMisto, pohled: NaKoleCasovyPohled, dnes:
     id: misto.id,
     nazev: misto.nazev,
     lokalita: misto.mistopis,
+    odkazMapy: misto.odkazMapy,
     radky: radkyPohledu(misto, pohled, dnes),
   };
 }

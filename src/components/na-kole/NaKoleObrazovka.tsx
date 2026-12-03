@@ -55,9 +55,17 @@ function RadekMista({ misto }: { misto: NaKoleVypisMista }) {
             <span className="na-kole-misto-lokalita"> · {misto.lokalita}</span>
           ) : null}
         </p>
-        <span className="na-kole-spendlik">
-          <NaKoleIkonaSpendlík className="na-kole-spendlik-ikona" />
-        </span>
+        {misto.odkazMapy ? (
+          <a
+            href={misto.odkazMapy}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="na-kole-spendlik"
+            aria-label={`Mapa místa ${misto.nazev}`}
+          >
+            <NaKoleIkonaSpendlík className="na-kole-spendlik-ikona" />
+          </a>
+        ) : null}
       </div>
       <p className="na-kole-misto-provoz">
         {misto.radky.map((radek) => (

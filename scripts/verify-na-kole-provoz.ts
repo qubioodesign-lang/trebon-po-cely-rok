@@ -3,6 +3,9 @@
  * Administrace i veřejný pohled berou stejné řádky.
  * Dnes otevřeno nezná hodinu a nepočítá včerejší přesah.
  */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { BranaDatum } from "@/lib/brana/cas";
 import {
   NA_KOLE_DNY,
@@ -305,6 +308,88 @@ stejne(
 const prazdnyPohled = sestavitNaKolePohled([], "dnes", ctvrtek);
 stejne("prázdný seznam má nulu", prazdnyPohled.vetaDnes?.pocet, 0);
 stejne("jiný pohled počet nemá", sestavitNaKolePohled([], "tyden", ctvrtek).vetaDnes, null);
+
+const sOdkazem = misto("s-odkazem", "S odkazem", {
+  odkazMapy: "https://mapy.com/s/fiktivni-s-odkazem",
+  interniLokalita: "TAJNA-MAPA-LOKALITA",
+  poznamka: "TAJNA-MAPA-POZNAMKA",
+  vyber: { zarazeno: true, poradi: 1 },
+});
+const bezOdkazu = misto("bez-odkazu", "Bez odkazu");
+const skryteSOdkazem = misto("skryte-s-odkazem", "Skryté s odkazem", {
+  verejne: false,
+  odkazMapy: "https://mapy.com/s/fiktivni-skryte",
+  poznamka: "TAJNA-SKRYTA-MAPA",
+});
+const mapaVerejna = verejnyPohledNaKole({
+  verze: 1,
+  mista: [sOdkazem, bezOdkazu, skryteSOdkazem],
+});
+const mapaJson = JSON.stringify(mapaVerejna);
+stejne(
+  "skryté místo s odkazem není veřejně",
+  mapaVerejna.mista.some((polozka) => polozka.id === "skryte-s-odkazem"),
+  false,
+);
+stejne("veřejný JSON nemá skrytý odkaz", mapaJson.includes("fiktivni-skryte"), false);
+stejne("veřejný JSON nemá interní lokalitu", mapaJson.includes("TAJNA-MAPA-LOKALITA"), false);
+stejne("veřejný JSON nemá poznámku", mapaJson.includes("TAJNA-MAPA-POZNAMKA"), false);
+stejne("veřejný JSON nemá skrytou poznámku", mapaJson.includes("TAJNA-SKRYTA-MAPA"), false);
+stejne(
+  "místo s odkazem si adresu nechá",
+  mapaVerejna.mista.find((polozka) => polozka.id === "s-odkazem")?.odkazMapy,
+  "https://mapy.com/s/fiktivni-s-odkazem",
+);
+stejne(
+  "místo bez odkazu má null",
+  mapaVerejna.mista.find((polozka) => polozka.id === "bez-odkazu")?.odkazMapy,
+  null,
+);
+for (const pohledId of pohledy) {
+  const sestava = sestavitNaKolePohled(mapaVerejna.mista, pohledId, ctvrtek);
+  const radky = [...sestava.vyber, ...sestava.ostatni];
+  stejne(
+    `pohled ${pohledId} ponechá uložený odkaz`,
+    radky.find((polozka) => polozka.id === "s-odkazem")?.odkazMapy,
+    "https://mapy.com/s/fiktivni-s-odkazem",
+  );
+  stejne(
+    `pohled ${pohledId} místo bez odkazu`,
+    radky.find((polozka) => polozka.id === "bez-odkazu")?.odkazMapy,
+    null,
+  );
+  stejne(
+    `pohled ${pohledId} skryté místo neukáže`,
+    radky.some((polozka) => polozka.id === "skryte-s-odkazem"),
+    false,
+  );
+}
+
+const root = fileURLToPath(new URL("..", import.meta.url));
+const obrazovka = readFileSync(join(root, "src/components/na-kole/NaKoleObrazovka.tsx"), "utf8");
+const swipe = readFileSync(join(root, "src/components/na-kole/NaKoleSwipe.tsx"), "utf8");
+const styl = readFileSync(join(root, "src/app/na-kole/na-kole.css"), "utf8");
+stejne(
+  "špendlík je odkaz jen s uloženou adresou",
+  obrazovka.includes("misto.odkazMapy ? (") &&
+    obrazovka.includes('href={misto.odkazMapy}') &&
+    obrazovka.includes('target="_blank"') &&
+    obrazovka.includes('rel="noopener noreferrer"') &&
+    obrazovka.includes("na-kole-spendlik") &&
+    obrazovka.includes("na-kole-spendlik-ikona") &&
+    !obrazovka.includes("sessionStorage"),
+  true,
+);
+stejne(
+  "gesta a grafika špendlíku zůstaly",
+  swipe.includes("MIN_VZDALENOST_SWIPE = 50") &&
+    swipe.includes("PRAH_ROZHODNUTI_SMERU = 10") &&
+    swipe.includes("jeInteraktivniPrvek") &&
+    styl.includes("width: 2.75rem") &&
+    styl.includes("height: 2.75rem") &&
+    styl.includes("width: calc(0.95rem * 1.25)"),
+  true,
+);
 
 if (process.exitCode) {
   console.error("Ověření provozu NA KOLE selhalo.");
