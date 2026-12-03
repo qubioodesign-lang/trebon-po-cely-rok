@@ -11,6 +11,7 @@ import {
 import {
   naKoleHref,
   NA_KOLE_POHLEDY,
+  zobrazeniPlovoucihoPredelu,
   type NaKolePohled,
   type NaKoleVetaDnes,
   type NaKoleVypisMista,
@@ -121,6 +122,8 @@ export function NaKoleObrazovka({
     };
   }, [vynucenyVzhled]);
 
+  const castiSeznamu = zobrazeniPlovoucihoPredelu(vyber.length, ostatni.length);
+
   return (
     <div className="na-kole-root" data-na-kole-vzhled={nocRezim ? "noc" : "den"}>
       <NaKolePozadi nocRezim={nocRezim} />
@@ -227,12 +230,14 @@ export function NaKoleObrazovka({
               {vetaDnes.po}
             </p>
           ) : null}
-          <ul className="na-kole-seznam">
-            {vyber.map((misto) => (
-              <RadekMista key={misto.id} misto={misto} />
-            ))}
-          </ul>
-          {ostatni.length > 0 ? (
+          {castiSeznamu.vyber ? (
+            <ul className="na-kole-seznam">
+              {vyber.map((misto) => (
+                <RadekMista key={misto.id} misto={misto} />
+              ))}
+            </ul>
+          ) : null}
+          {castiSeznamu.predel ? (
             <>
               <div className="na-kole-propojeni">
                 <svg
@@ -263,11 +268,13 @@ export function NaKoleObrazovka({
               <p className="na-kole-predel">Dále A–Z</p>
             </>
           ) : null}
-          <ul className="na-kole-seznam">
-            {ostatni.map((misto) => (
-              <RadekMista key={misto.id} misto={misto} />
-            ))}
-          </ul>
+          {castiSeznamu.ostatni ? (
+            <ul className="na-kole-seznam">
+              {ostatni.map((misto) => (
+                <RadekMista key={misto.id} misto={misto} />
+              ))}
+            </ul>
+          ) : null}
             </>
           )}
         </NaKoleSwipe>

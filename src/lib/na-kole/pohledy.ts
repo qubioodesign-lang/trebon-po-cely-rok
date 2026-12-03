@@ -89,6 +89,29 @@ function radekMista(misto: NaKoleVerejneMisto, pohled: NaKoleCasovyPohled, dnes:
   };
 }
 
+export type ZobrazeniPlovoucihoPredelu = {
+  vyber: boolean;
+  predel: boolean;
+  ostatni: boolean;
+};
+
+/**
+ * Předěl jen mezi dvěma neprázdnými veřejnými částmi.
+ * Prázdný seznam se nevykreslí. Skryté místo se sem už nedostane.
+ */
+export function zobrazeniPlovoucihoPredelu(
+  vyber: number,
+  ostatni: number,
+): ZobrazeniPlovoucihoPredelu {
+  const maVyber = vyber > 0;
+  const maOstatni = ostatni > 0;
+  return {
+    vyber: maVyber,
+    predel: maVyber && maOstatni,
+    ostatni: maOstatni,
+  };
+}
+
 export function sestavitNaKolePohled(
   mista: readonly NaKoleVerejneMisto[],
   pohled: NaKolePohled,

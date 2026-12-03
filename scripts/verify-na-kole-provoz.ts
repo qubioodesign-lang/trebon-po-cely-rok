@@ -16,7 +16,11 @@ import {
   type NaKoleStavDne,
   type NaKoleTyden,
 } from "@/lib/na-kole/model";
-import { sestavitNaKolePohled, textOrientacnihoObdobi } from "@/lib/na-kole/pohledy";
+import {
+  sestavitNaKolePohled,
+  textOrientacnihoObdobi,
+  zobrazeniPlovoucihoPredelu,
+} from "@/lib/na-kole/pohledy";
 import {
   NA_KOLE_HLASKA_VEREJNY_NEDOSTUPNY,
   NA_KOLE_HLASKA_VEREJNY_NEPLATNY,
@@ -388,6 +392,145 @@ stejne(
     styl.includes("width: 2.75rem") &&
     styl.includes("height: 2.75rem") &&
     styl.includes("width: calc(0.95rem * 1.25)"),
+  true,
+);
+
+stejne("předěl při části ve Výběru", zobrazeniPlovoucihoPredelu(1, 2), {
+  vyber: true,
+  predel: true,
+  ostatni: true,
+});
+stejne("bez Výběru jen abeceda", zobrazeniPlovoucihoPredelu(0, 3), {
+  vyber: false,
+  predel: false,
+  ostatni: true,
+});
+stejne("celý Výběr bez předělu", zobrazeniPlovoucihoPredelu(4, 0), {
+  vyber: true,
+  predel: false,
+  ostatni: false,
+});
+stejne("prázdné veřejné místo bez seznamu", zobrazeniPlovoucihoPredelu(0, 0), {
+  vyber: false,
+  predel: false,
+  ostatni: false,
+});
+
+const skryteVeVyberu = misto("skryte-ve-vyberu", "Skryté ve Výběru", {
+  verejne: false,
+  vyber: { zarazeno: true, poradi: 9 },
+});
+const skryteMimoVyber = misto("skryte-mimo-vyber", "Skryté mimo Výběr", {
+  verejne: false,
+});
+const verejnyVyber = misto("verejny-vyber", "Veřejný výběr", {
+  vyber: { zarazeno: true, poradi: 1 },
+});
+const verejnyDruhy = misto("verejny-druhy", "Veřejný druhý", {
+  vyber: { zarazeno: true, poradi: 2 },
+});
+const abecedni = misto("abecedni", "Abecední zastávka");
+
+function stavPredelu(mista: NaKoleMisto[]) {
+  return pohledy.map((pohledId) => {
+    const verejnaMista = verejnyPohledNaKole({ verze: 1, mista }).mista;
+    const sestava = sestavitNaKolePohled(verejnaMista, pohledId, ctvrtek);
+    return {
+      pohled: pohledId,
+      vyber: sestava.vyber.map((polozka) => polozka.id),
+      ostatni: sestava.ostatni.map((polozka) => polozka.id),
+      zobrazeni: zobrazeniPlovoucihoPredelu(sestava.vyber.length, sestava.ostatni.length),
+      skryte: verejnaMista.some((polozka) => polozka.id.startsWith("skryte")),
+    };
+  });
+}
+
+stejne("část veřejných míst ve Výběru", stavPredelu([verejnyVyber, abecedni, skryteVeVyberu]), [
+  {
+    pohled: "dnes",
+    vyber: ["verejny-vyber"],
+    ostatni: ["abecedni"],
+    zobrazeni: { vyber: true, predel: true, ostatni: true },
+    skryte: false,
+  },
+  {
+    pohled: "zitra",
+    vyber: ["verejny-vyber"],
+    ostatni: ["abecedni"],
+    zobrazeni: { vyber: true, predel: true, ostatni: true },
+    skryte: false,
+  },
+  {
+    pohled: "vikend",
+    vyber: ["verejny-vyber"],
+    ostatni: ["abecedni"],
+    zobrazeni: { vyber: true, predel: true, ostatni: true },
+    skryte: false,
+  },
+  {
+    pohled: "tyden",
+    vyber: ["verejny-vyber"],
+    ostatni: ["abecedni"],
+    zobrazeni: { vyber: true, predel: true, ostatni: true },
+    skryte: false,
+  },
+]);
+stejne(
+  "žádné veřejné místo ve Výběru",
+  stavPredelu([skryteVeVyberu, abecedni]),
+  pohledy.map((pohledId) => ({
+    pohled: pohledId,
+    vyber: [],
+    ostatni: ["abecedni"],
+    zobrazeni: { vyber: false, predel: false, ostatni: true },
+    skryte: false,
+  })),
+);
+stejne(
+  "všechna veřejná místa ve Výběru",
+  stavPredelu([verejnyVyber, verejnyDruhy, skryteMimoVyber]),
+  pohledy.map((pohledId) => ({
+    pohled: pohledId,
+    vyber: ["verejny-vyber", "verejny-druhy"],
+    ostatni: [],
+    zobrazeni: { vyber: true, predel: false, ostatni: false },
+    skryte: false,
+  })),
+);
+stejne(
+  "žádné veřejné místo",
+  stavPredelu([skryteVeVyberu, skryteMimoVyber]),
+  pohledy.map((pohledId) => ({
+    pohled: pohledId,
+    vyber: [],
+    ostatni: [],
+    zobrazeni: { vyber: false, predel: false, ostatni: false },
+    skryte: false,
+  })),
+);
+stejne(
+  "prázdný dokument bez předělu",
+  stavPredelu([]),
+  pohledy.map((pohledId) => ({
+    pohled: pohledId,
+    vyber: [],
+    ostatni: [],
+    zobrazeni: { vyber: false, predel: false, ostatni: false },
+    skryte: false,
+  })),
+);
+stejne(
+  "obrazovka předěl váže na obě veřejné části",
+  obrazovka.includes("zobrazeniPlovoucihoPredelu(vyber.length, ostatni.length)") &&
+    obrazovka.includes("castiSeznamu.vyber") &&
+    obrazovka.includes("castiSeznamu.predel") &&
+    obrazovka.includes("castiSeznamu.ostatni") &&
+    obrazovka.includes("Nakouknout do Třeboně") &&
+    obrazovka.includes("Dále A–Z") &&
+    obrazovka.includes("NA_KOLE_UKAZKOVE_PROLNUTI") &&
+    obrazovka.includes("NA_KOLE_UKAZKOVY_VZTAH") &&
+    obrazovka.includes("NA_KOLE_UKAZKOVA_AKTUALIZACE") &&
+    !obrazovka.includes("Znáte zajímavou zastávku"),
   true,
 );
 
