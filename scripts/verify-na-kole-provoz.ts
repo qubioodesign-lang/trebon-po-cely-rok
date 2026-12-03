@@ -22,6 +22,7 @@ import {
   textOrientacnihoObdobi,
   zobrazeniPlovoucihoPredelu,
 } from "@/lib/na-kole/pohledy";
+import { hrefVzkazuNaKole, navratVzkazuNaKole } from "@/lib/na-kole/navrat-vzkazu";
 import { textPoctuSrdciNaKole, textProlnutiNaKole } from "@/lib/na-kole/spolecne-udaje";
 import {
   NA_KOLE_HLASKA_VEREJNY_NEDOSTUPNY,
@@ -624,9 +625,9 @@ stejne(
     vyzva.includes("<BranaIkonaObalka />") &&
     vyzva.includes("na-kole-uvod-ikona--pivo") &&
     vyzva.includes("na-kole-uvod-ikona--jidlo") &&
-    !vyzva.includes("<a") &&
-    !vyzva.includes("<button") &&
-    !vyzva.includes("href"),
+    vyzva.includes('href={odkazVzkazu}') &&
+    vyzva.includes("</Link>") &&
+    !vyzva.includes("<button"),
   true,
 );
 stejne(
@@ -678,6 +679,72 @@ stejne(
   "další změna v 15:30 je půlnoc",
   dalsiZmenaAktualizaceVPraze(odpoledne).getTime(),
   okamzikZPrahy(2026, 8, 2, 0, 0).getTime(),
+);
+
+const pohledyVzkazu = ["/na-kole", "/na-kole/zitra", "/na-kole/vikend", "/na-kole/tyden"] as const;
+for (const cestaPohledu of pohledyVzkazu) {
+  stejne(
+    `návrat ${cestaPohledu}`,
+    navratVzkazuNaKole(cestaPohledu),
+    cestaPohledu,
+  );
+  stejne(
+    `odkaz z www na ${cestaPohledu}`,
+    hrefVzkazuNaKole("/brana/vzkaz", cestaPohledu),
+    `/brana/vzkaz?navrat=${encodeURIComponent(cestaPohledu)}`,
+  );
+}
+stejne("odkaz na subdoméně", hrefVzkazuNaKole("/vzkaz", "/na-kole/tyden"), "/vzkaz?navrat=%2Fna-kole%2Ftyden");
+for (const zakazany of [
+  null,
+  undefined,
+  "",
+  " ",
+  "/na-kole/",
+  "/na-kole?vzhled=noc",
+  "/Na-kole",
+  "/na-kole/admin",
+  "/brana",
+  "https://evil.example/na-kole",
+  "//evil.example/na-kole",
+  "/na-kole/zitra/dalsi",
+]) {
+  stejne(`zakázaný návrat ${String(zakazany)}`, navratVzkazuNaKole(zakazany), null);
+}
+stejne("neznámá cesta odkaz nemění", hrefVzkazuNaKole("/brana/vzkaz", "/brana"), "/brana/vzkaz");
+
+const formular = readFileSync(join(root, "src/components/brana/vzkaz/BranaVzkazFormular.tsx"), "utf8");
+const vzkazStranka = readFileSync(join(root, "src/components/brana/vzkaz/BranaVzkazStranka.tsx"), "utf8");
+const vzkazPage = readFileSync(join(root, "src/app/brana/vzkaz/page.tsx"), "utf8");
+stejne(
+  "hlavička i celá výzva otevírají stejný vzkaz",
+  (obrazovka.match(/href=\{odkazVzkazu\}/g) ?? []).length === 2 &&
+    obrazovka.includes('aria-label="Nechte vzkaz BRÁNĚ"') &&
+    stranka.includes('hrefVzkazuNaKole(branaVerejnaCesta("vzkaz", host), pohledCesta)') &&
+    !obrazovka.includes('fetch("/api/brana/vzkaz"'),
+  true,
+);
+stejne(
+  "Aktualizováno zůstává mimo klikací výzvu",
+  obrazovka.indexOf('className="na-kole-pata-aktualizace"') > obrazovka.indexOf("</Link>") &&
+    !obrazovka.slice(obrazovka.indexOf('className="na-kole-pata-aktualizace"')).includes("odkazVzkazu"),
+  true,
+);
+stejne(
+  "bez platného návratu zůstává kulturní Dnes",
+  formular.includes('useBranaVerejnaCesta("dnes")') &&
+    formular.includes("navratVzkazuNaKole(navrat) ?? branaDomov") &&
+    formular.includes("router.push(cil)") &&
+    formular.includes('setStav("uspech")') &&
+    formular.includes("Nechte vzkaz BRÁNĚ") &&
+    formular.includes("Odeslat vzkaz") &&
+    formular.includes("Vzkaz možná nedoputoval. Zkuste to prosím ještě jednou.") &&
+    formular.includes('fetch("/api/brana/vzkaz"') &&
+    vzkazStranka.includes("<BranaVzkazFormular navrat={navrat} />") &&
+    vzkazStranka.includes("navrat = null") &&
+    vzkazPage.includes("navratVzkazuNaKole(surovy)") &&
+    !formular.includes("after("),
+  true,
 );
 
 if (process.exitCode) {

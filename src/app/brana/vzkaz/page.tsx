@@ -1,14 +1,26 @@
 import { BranaVzkazStranka } from "@/components/brana/vzkaz/BranaVzkazStranka";
 import { generateBranaViewport } from "@/components/brana/BranaVerejnaStranka";
 import { jeNocniRezimVPraze } from "@/lib/brana/cas";
+import { navratVzkazuNaKole } from "@/lib/na-kole/navrat-vzkazu";
 
 export const dynamic = "force-dynamic";
 
 export const generateViewport = generateBranaViewport;
 
 /** Stránka pro psaní vzkazu BRÁNĚ – /brana/vzkaz */
-export default function StrankaBranaVzkaz() {
+export default async function StrankaBranaVzkaz({
+  searchParams,
+}: {
+  searchParams: Promise<{ navrat?: string | string[] }>;
+}) {
+  const dotaz = await searchParams;
+  const surovy = Array.isArray(dotaz.navrat) ? dotaz.navrat[0] : dotaz.navrat;
   const vychoziNocRezim = jeNocniRezimVPraze();
 
-  return <BranaVzkazStranka vychoziNocRezim={vychoziNocRezim} />;
+  return (
+    <BranaVzkazStranka
+      vychoziNocRezim={vychoziNocRezim}
+      navrat={navratVzkazuNaKole(surovy)}
+    />
+  );
 }

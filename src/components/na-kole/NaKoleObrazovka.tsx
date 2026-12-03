@@ -41,6 +41,7 @@ type NaKoleObrazovkaProps = {
   ostatni: NaKoleVypisMista[];
   pocetSrdci: string | null;
   prolnuti: string | null;
+  odkazVzkazu: string;
 };
 
 function RadekMista({ misto }: { misto: NaKoleVypisMista }) {
@@ -88,6 +89,7 @@ export function NaKoleObrazovka({
   ostatni,
   pocetSrdci,
   prolnuti,
+  odkazVzkazu,
 }: NaKoleObrazovkaProps) {
   const [nocRezim, setNocRezim] = useState(vychoziNoc);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -131,7 +133,13 @@ export function NaKoleObrazovka({
         <div className="na-kole-horni-celek">
           <header className="na-kole-horni-lista">
             <div className="na-kole-ikona-misto">
-              <BranaIkonaObalka />
+              <Link
+                href={odkazVzkazu}
+                className="flex h-full w-full items-center justify-center text-white no-underline"
+                aria-label="Nechte vzkaz BRÁNĚ"
+              >
+                <BranaIkonaObalka />
+              </Link>
             </div>
             <p className="na-kole-nadpis">
               <span className="na-kole-znacka">BRÁNA</span>
@@ -282,7 +290,11 @@ export function NaKoleObrazovka({
             </>
           )}
           <footer className="na-kole-pata">
-            <div className="na-kole-pata-vyzva">
+            <Link
+              href={odkazVzkazu}
+              className="na-kole-pata-vyzva"
+              aria-label="Nechte vzkaz BRÁNĚ"
+            >
               <span className="na-kole-ikona-misto">
                 <BranaIkonaObalka />
               </span>
@@ -293,7 +305,7 @@ export function NaKoleObrazovka({
               </span>
               <p className="na-kole-pata-text">Znáte zajímavou zastávku?</p>
               <p className="na-kole-pata-text">Zanechte vzkaz</p>
-            </div>
+            </Link>
             <p className="na-kole-pata-aktualizace">
               <BranaTextAktualizace />
             </p>

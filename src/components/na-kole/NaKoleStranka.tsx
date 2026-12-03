@@ -1,13 +1,17 @@
+import { headers } from "next/headers";
 import { dnesVPraze, formatDenDatum, jeNocniRezimVPraze } from "@/lib/brana/cas";
+import { branaVerejnaCesta } from "@/lib/brana/cesty";
 import { nacistPozvankuPrvnihoProlnuti } from "@/lib/brana/pozvanka-prolnuti-cteni";
 import { nacistVztahPocet } from "@/lib/brana/vztah-uloziste";
 import { jeNaKoleTestovaciBeh } from "@/lib/na-kole/pojistka-blob";
 import {
+  NA_KOLE_POHLEDY,
   parseNaKoleVzhled,
   sestavitNaKolePohled,
   textOrientacnihoObdobi,
   type NaKolePohled,
 } from "@/lib/na-kole/pohledy";
+import { hrefVzkazuNaKole } from "@/lib/na-kole/navrat-vzkazu";
 import { textPoctuSrdciNaKole, textProlnutiNaKole } from "@/lib/na-kole/spolecne-udaje";
 import { nacistVerejnyDokumentNaKole } from "@/lib/na-kole/verejny-zdroj";
 import { NaKoleObrazovka } from "./NaKoleObrazovka";
@@ -20,6 +24,9 @@ type NaKoleStrankaProps = {
 export async function NaKoleStranka({ pohled, vzhled }: NaKoleStrankaProps) {
   const vynucenyVzhled = parseNaKoleVzhled(vzhled);
   const dnes = dnesVPraze();
+  const host = (await headers()).get("host");
+  const pohledCesta = NA_KOLE_POHLEDY.find((polozka) => polozka.id === pohled)?.cesta ?? "/na-kole";
+  const odkazVzkazu = hrefVzkazuNaKole(branaVerejnaCesta("vzkaz", host), pohledCesta);
   const [nacteni, vztah, pozvanka] = await Promise.all([
     nacistVerejnyDokumentNaKole(),
     nacistVztahPocet(),
@@ -41,6 +48,7 @@ export async function NaKoleStranka({ pohled, vzhled }: NaKoleStrankaProps) {
       ostatni={sestava?.ostatni ?? []}
       pocetSrdci={textPoctuSrdciNaKole(vztah, jeNaKoleTestovaciBeh())}
       prolnuti={textProlnutiNaKole(pozvanka?.popis)}
+      odkazVzkazu={odkazVzkazu}
     />
   );
 }

@@ -10,6 +10,7 @@ import {
 } from "react";
 import { BRANA_MAX_DELKA_VZKAZU } from "@/lib/brana/vzkaz/konstanty";
 import { useBranaVerejnaCesta } from "@/lib/brana/use-brana-cesty";
+import { navratVzkazuNaKole } from "@/lib/na-kole/navrat-vzkazu";
 import {
   BranaVzkazPotvrzeniListek,
   TRIDA_BRANA_VZKAZ_LISTEK,
@@ -20,9 +21,10 @@ const HLASKA_CHYBY =
 
 type StavFormulare = "psani" | "odesilani" | "uspech";
 
-export function BranaVzkazFormular() {
+export function BranaVzkazFormular({ navrat = null }: { navrat?: string | null }) {
   const router = useRouter();
   const branaDomov = useBranaVerejnaCesta("dnes");
+  const cil = navratVzkazuNaKole(navrat) ?? branaDomov;
   const [text, setText] = useState("");
   const [stav, setStav] = useState<StavFormulare>("psani");
   const [chybovaZprava, setChybovaZprava] = useState<string | null>(null);
@@ -53,8 +55,8 @@ export function BranaVzkazFormular() {
   }, []);
 
   const zavritStranku = useCallback(() => {
-    router.push(branaDomov);
-  }, [router, branaDomov]);
+    router.push(cil);
+  }, [router, cil]);
 
   const handleOdeslat = async (event: FormEvent) => {
     event.preventDefault();

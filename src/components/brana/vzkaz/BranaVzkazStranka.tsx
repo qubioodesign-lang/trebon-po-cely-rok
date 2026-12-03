@@ -4,15 +4,19 @@ import { BranaVzkazFormular } from "./BranaVzkazFormular";
 
 type BranaVzkazStrankaProps = {
   vychoziNocRezim: boolean;
+  navrat?: string | null;
 };
 
-export function BranaVzkazStranka({ vychoziNocRezim }: BranaVzkazStrankaProps) {
+export function BranaVzkazStranka({
+  vychoziNocRezim,
+  navrat = null,
+}: BranaVzkazStrankaProps) {
   return (
     <BranaDenniDobaObal
       vychoziNocRezim={vychoziNocRezim}
       desktopPanel={<BranaDesktopInformacniPanel />}
     >
-      <BranaVzkazFormular />
+      <BranaVzkazFormular navrat={navrat} />
     </BranaDenniDobaObal>
   );
 }
