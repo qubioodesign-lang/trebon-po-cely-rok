@@ -39,6 +39,7 @@ type NaKoleObrazovkaProps = {
   vychoziNoc: boolean;
   datum: string;
   orientace: string;
+  chyba: string | null;
   vetaDnes: NaKoleVetaDnes | null;
   vyber: NaKoleVypisMista[];
   ostatni: NaKoleVypisMista[];
@@ -75,6 +76,7 @@ export function NaKoleObrazovka({
   vychoziNoc,
   datum,
   orientace,
+  chyba,
   vetaDnes,
   vyber,
   ostatni,
@@ -205,6 +207,10 @@ export function NaKoleObrazovka({
               </span>
             </span>
           </p>
+          {chyba ? (
+            <p className="na-kole-uvod">{chyba}</p>
+          ) : (
+            <>
           {vetaDnes ? (
             <p className="na-kole-dnes-veta">
               {vetaDnes.pred}
@@ -254,6 +260,8 @@ export function NaKoleObrazovka({
               <RadekMista key={misto.id} misto={misto} />
             ))}
           </ul>
+            </>
+          )}
         </NaKoleSwipe>
       </div>
     </div>

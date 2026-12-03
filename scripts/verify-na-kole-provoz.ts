@@ -1,238 +1,301 @@
 /**
- * Ověření zobrazování otevíracích dob Na kole.
- * Spuštění: npm run test:na-kole-provoz
+ * Společné vyhodnocení provozu NA KOLE.
+ * Administrace i veřejný pohled berou stejné řádky.
+ * Dnes otevřeno nezná hodinu a nepočítá včerejší přesah.
  */
-
-import type { BranaDatum } from "../src/lib/brana/cas";
+import type { BranaDatum } from "@/lib/brana/cas";
 import {
-  NA_KOLE_UKAZKOVA_MISTA,
+  NA_KOLE_DNY,
+  verejnyPohledNaKole,
+  type NaKoleDen,
+  type NaKoleDokument,
   type NaKoleMisto,
-  type NaKoleProvozniUdaj,
-} from "../src/lib/na-kole/ukazkova-data";
+  type NaKoleStavDne,
+  type NaKoleTyden,
+} from "@/lib/na-kole/model";
+import { sestavitNaKolePohled, textOrientacnihoObdobi } from "@/lib/na-kole/pohledy";
 import {
-  jePotvrzeneOtevreni,
-  pocetOtevrenychZastavek,
-  provozVDen,
-  radkyProvozu,
-  seraditMista,
-  textOrientacnihoObdobi,
-  textProvoznihoUdaje,
-} from "../src/lib/na-kole/pohledy";
+  NA_KOLE_HLASKA_VEREJNY_NEDOSTUPNY,
+  NA_KOLE_HLASKA_VEREJNY_NEPLATNY,
+  pocetDnesOtevreno,
+  radkyPohledu,
+  textStavu,
+  vysledekVerejnehoCteni,
+} from "@/lib/na-kole/vyhodnoceni";
 
-const datum = (rok: number, mesic: number, den: number): BranaDatum => ({
-  rok,
-  mesic,
-  den,
-});
+const POMLCKA = "\u2013";
 
-let chyby = 0;
+function datum(rok: number, mesic: number, den: number): BranaDatum {
+  return { rok, mesic, den };
+}
 
-function stejne(nazev: string, skutecnost: unknown, ocekavano: unknown): void {
+function stejne(nazev: string, skutecnost: unknown, ocekavano: unknown) {
   const a = JSON.stringify(skutecnost);
   const b = JSON.stringify(ocekavano);
-  if (a === b) {
-    console.log(`OK  ${nazev}`);
-    return;
+  if (a !== b) {
+    console.error(`${nazev}\n  skutečnost: ${a}\n  očekáváno: ${b}`);
+    process.exitCode = 1;
   }
-  chyby += 1;
-  console.error(`CHYBA ${nazev}`);
-  console.error(`  očekáváno ${b}`);
-  console.error(`  vráceno  ${a}`);
 }
 
-function misto(id: string): NaKoleMisto {
-  const nalezene = NA_KOLE_UKAZKOVA_MISTA.find((polozka) => polozka.id === id);
-  if (!nalezene) {
-    throw new Error(`Chybí ukázková zastávka ${id}`);
-  }
-  return nalezene;
+function otevreno(od: string, konec: string): NaKoleStavDne {
+  return { stav: "otevreno", intervaly: [{ od, do: konec }] };
 }
 
-const otevreno = (od: string, doz: string): NaKoleProvozniUdaj => ({
-  stav: "otevreno",
-  intervaly: [{ od, do: doz }],
+function tyden(stav: NaKoleStavDne): NaKoleTyden {
+  return Object.fromEntries(NA_KOLE_DNY.map((den) => [den, stav])) as NaKoleTyden;
+}
+
+function tydenDnu(dny: Partial<Record<NaKoleDen, NaKoleStavDne>>, vychozi: NaKoleStavDne): NaKoleTyden {
+  return Object.fromEntries(NA_KOLE_DNY.map((den) => [den, dny[den] ?? vychozi])) as NaKoleTyden;
+}
+
+function misto(id: string, nazev: string, uprava: Partial<NaKoleMisto> = {}): NaKoleMisto {
+  return {
+    id,
+    nazev,
+    mistopis: "Fiktivní hráz",
+    odkazMapy: null,
+    verejne: true,
+    vyber: { zarazeno: false },
+    kategorieNarocnosti: 1,
+    zdroje: [{ id: "web", nazev: "Fiktivní web", odkaz: null, poznamka: null }],
+    poznamka: null,
+    kontrola: { posledniOvereni: null, nejblizsiKontrola: null, pravidelnost: "individualni" },
+    bezny: { platnost: { typ: "neomezena" }, tyden: tyden({ stav: "nezjisteno" }) },
+    sezony: [],
+    vyjimky: [],
+    ...uprava,
+  };
+}
+
+const ctvrtek = datum(2026, 12, 3);
+const patek = datum(2026, 12, 4);
+const sobota = datum(2026, 12, 5);
+const nedele = datum(2026, 12, 6);
+const bezny = otevreno("08:00", "20:00");
+const sezonni = otevreno("10:00", "16:00");
+const zavreno: NaKoleStavDne = { stav: "zavreno" };
+
+const hlavni = misto("hráz", "Hráz", {
+  bezny: {
+    platnost: { typ: "omezena", od: "2026-01-01", do: "2026-12-31" },
+    tyden: tyden(bezny),
+  },
+  sezony: [{ id: "leto", od: "2026-06-01", do: "2026-08-31", tyden: tyden(sezonni) }],
+  vyjimky: [
+    { id: "sirsi", od: "2026-07-15", do: "2026-07-16", udaj: zavreno },
+    { id: "uzsi", od: "2026-07-15", do: "2026-07-15", udaj: otevreno("12:00", "15:00") },
+    { id: "vanoce", od: "2026-12-24", do: "2026-12-26", udaj: zavreno },
+  ],
+  kontrola: {
+    posledniOvereni: "2020-01-01",
+    nejblizsiKontrola: "2020-01-08",
+    pravidelnost: 7,
+  },
 });
-const zavreno: NaKoleProvozniUdaj = { stav: "zavreno" };
-const nezjisteno: NaKoleProvozniUdaj = { stav: "nezjisteno" };
 
-stejne("jeden interval", textProvoznihoUdaje(otevreno("14", "18")), "14–18");
-stejne("minuty", textProvoznihoUdaje(otevreno("10:30", "18")), "10:30–18");
-stejne("od hodiny", textProvoznihoUdaje({ stav: "od", od: "11" }), "Od 11");
-stejne("zavřeno", textProvoznihoUdaje(zavreno), "Zavřeno");
-stejne("nezjištěno", textProvoznihoUdaje(nezjisteno), "Nezjištěno");
+const bezKontroly = misto("hráz-bez", "Hráz", {
+  bezny: hlavni.bezny,
+  sezony: hlavni.sezony,
+  vyjimky: hlavni.vyjimky,
+});
+
+stejne("úsporné celé hodiny", textStavu(otevreno("14:00", "18:00")), `14${POMLCKA}18`);
+stejne("minuty jen když nejsou nulové", textStavu(otevreno("14:30", "18:00")), `14:30${POMLCKA}18`);
+stejne("bez nuly na začátku", textStavu(bezny), `8${POMLCKA}20`);
 stejne(
   "více intervalů",
-  textProvoznihoUdaje({
+  textStavu({
     stav: "otevreno",
     intervaly: [
-      { od: "11", do: "14" },
-      { od: "17", do: "22" },
+      { od: "11:00", do: "14:00" },
+      { od: "17:00", do: "22:00" },
     ],
   }),
-  "11–14, 17–22",
+  `11${POMLCKA}14, 17${POMLCKA}22`,
 );
-stejne("otevřeno se počítá", jePotvrzeneOtevreni(otevreno("14", "18")), true);
-stejne("od se počítá", jePotvrzeneOtevreni({ stav: "od", od: "11" }), true);
-stejne("zavřeno se nepočítá", jePotvrzeneOtevreni(zavreno), false);
-stejne("nezjištěno se nepočítá", jePotvrzeneOtevreni(nezjisteno), false);
+stejne("známý začátek", textStavu({ stav: "od", od: "11:00" }), "Od 11");
+stejne("zavřeno", textStavu(zavreno), "Zavřeno");
+stejne("nezjištěno", textStavu({ stav: "nezjisteno" }), "Nezjištěno");
 
-const dnes = datum(2026, 12, 1);
-const cafe = misto("cafe-pod-duby");
-const kaple = misto("kaple-u-lavky");
-const basta = misto("rybarska-basta");
-const cesta = misto("cesta-kolem-sveta");
-const krizku = misto("u-krizku");
-const stoka = misto("zlata-stoka");
-const hospoda = misto("hospoda-v-rakosi");
-const mlyn = misto("borovansky-mlyn");
+stejne("výjimka má přednost", radkyPohledu(hlavni, "dnes", datum(2026, 7, 15)), ["Zavřeno"]);
+stejne("po výjimce sezona", radkyPohledu(hlavni, "dnes", datum(2026, 7, 17)), [`10${POMLCKA}16`]);
+stejne("poslední den sezony", radkyPohledu(hlavni, "dnes", datum(2026, 8, 31)), [`10${POMLCKA}16`]);
+stejne("den po sezoně běžný provoz", radkyPohledu(hlavni, "dnes", datum(2026, 9, 1)), [`8${POMLCKA}20`]);
+stejne("první den platnosti", radkyPohledu(hlavni, "dnes", datum(2026, 1, 1)), [`8${POMLCKA}20`]);
+stejne("poslední den platnosti", radkyPohledu(hlavni, "dnes", datum(2026, 12, 31)), [`8${POMLCKA}20`]);
+stejne("po platnosti nezjištěno", radkyPohledu(hlavni, "dnes", datum(2027, 1, 1)), ["Nezjištěno"]);
+stejne("propadlý termín kontroly nemění provoz", radkyPohledu(hlavni, "tyden", ctvrtek), radkyPohledu(bezKontroly, "tyden", ctvrtek));
+stejne("vánoční výjimka", radkyPohledu(hlavni, "dnes", datum(2026, 12, 24)), ["Zavřeno"]);
+stejne("návrat po výjimce", radkyPohledu(hlavni, "dnes", datum(2026, 12, 27)), [`8${POMLCKA}20`]);
 
-stejne("dnes jen úterý", radkyProvozu(stoka, "dnes", dnes), ["14–18"]);
-stejne("zítra jen středa", radkyProvozu(stoka, "zitra", dnes), ["14–18"]);
-stejne("dnes bez zkratky dne", radkyProvozu(hospoda, "dnes", dnes), ["11–14, 17–22"]);
-stejne("minuty v běžném dni", radkyProvozu(mlyn, "dnes", dnes), ["10:30–18"]);
+const pulnoc = misto("noc", "Noční", {
+  bezny: {
+    platnost: { typ: "neomezena" },
+    tyden: tydenDnu(
+      { sobota: otevreno("18:00", "02:00"), nedele: zavreno },
+      { stav: "nezjisteno" },
+    ),
+  },
+});
+stejne("přesah patří sobotě", radkyPohledu(pulnoc, "dnes", sobota), [`18${POMLCKA}02`]);
+stejne("neděle bez textu o přesahu", radkyPohledu(pulnoc, "dnes", nedele), ["Zavřeno"]);
+stejne(
+  "víkend bez pokračování",
+  radkyPohledu(pulnoc, "vikend", ctvrtek),
+  [`So 18${POMLCKA}02`, "Ne Zavřeno"],
+);
 
-stejne("víkend sloučený", radkyProvozu(basta, "vikend", datum(2026, 11, 20)), [
-  "So–Ne 9–17",
+const odMisto = misto("od", "Od jedenácti", {
+  bezny: { platnost: { typ: "neomezena" }, tyden: tyden({ stav: "od", od: "11:00" }) },
+});
+const skryte = misto("skryte", "Skrytá", {
+  verejne: false,
+  bezny: { platnost: { typ: "neomezena" }, tyden: tyden(bezny) },
+});
+const zavrene = misto("zavrene", "Zavřená", {
+  bezny: { platnost: { typ: "neomezena" }, tyden: tyden(zavreno) },
+});
+const neznama = misto("neznama", "Neznámá");
+const kratce = misto("kratce", "Krátce", {
+  bezny: { platnost: { typ: "neomezena" }, tyden: tyden(otevreno("08:00", "09:00")) },
+});
+
+stejne(
+  "dnes otevřeno nezávisí na hodině a nepočítá skryté ani přesah",
+  pocetDnesOtevreno([hlavni, odMisto, skryte, zavrene, neznama, kratce, pulnoc], nedele),
+  3,
+);
+stejne(
+  "stejný počet při druhém čtení",
+  pocetDnesOtevreno([hlavni, odMisto, skryte, zavrene, neznama, kratce, pulnoc], nedele),
+  pocetDnesOtevreno([hlavni, odMisto, skryte, zavrene, neznama, kratce, pulnoc], nedele),
+);
+stejne("sobotní přesah se počítá jen v sobotu", pocetDnesOtevreno([pulnoc], sobota), 1);
+stejne("nedělní přesah se nepočítá", pocetDnesOtevreno([pulnoc], nedele), 0);
+
+const tydenni = misto("týden", "Týdenní", {
+  bezny: {
+    platnost: { typ: "neomezena" },
+    tyden: tydenDnu(
+      {
+        pondeli: otevreno("14:00", "18:00"),
+        utery: otevreno("14:00", "18:00"),
+        streda: otevreno("14:00", "18:00"),
+        ctvrtek: otevreno("14:00", "18:00"),
+        patek: otevreno("14:00", "18:00"),
+        sobota: otevreno("10:00", "18:00"),
+        nedele: zavreno,
+      },
+      { stav: "nezjisteno" },
+    ),
+  },
+});
+
+stejne("dnes bez zkratky dne", radkyPohledu(tydenni, "dnes", ctvrtek), [`14${POMLCKA}18`]);
+stejne("zítra je následující den", radkyPohledu(tydenni, "zitra", ctvrtek), [`14${POMLCKA}18`]);
+stejne("pátek před víkendem", radkyPohledu(tydenni, "zitra", patek), [`10${POMLCKA}18`]);
+stejne("chronologie od čtvrtka", radkyPohledu(tydenni, "tyden", ctvrtek), [
+  `Čt${POMLCKA}Pá 14${POMLCKA}18`,
+  `So 10${POMLCKA}18`,
+  "Ne Zavřeno",
+  `Po${POMLCKA}St 14${POMLCKA}18`,
 ]);
-stejne("víkend rozdělený", radkyProvozu(stoka, "vikend", dnes), [
-  "So 10–18",
+stejne("denně při shodě sedmi dnů", radkyPohledu(hlavni, "tyden", ctvrtek), [`Denně 8${POMLCKA}20`]);
+stejne("víkend aktuálního týdne v neděli", radkyPohledu(tydenni, "vikend", nedele), [
+  `So 10${POMLCKA}18`,
   "Ne Zavřeno",
 ]);
 
-stejne("týden denně", radkyProvozu(mlyn, "tyden", datum(2026, 11, 16)), [
-  "Denně 10:30–18",
-]);
-stejne("týden od pondělí", radkyProvozu(stoka, "tyden", dnes), [
-  "Po–Pá 14–18",
-  "So 10–18",
-  "Ne Zavřeno",
-]);
-stejne("týden víkend otevřený", radkyProvozu(basta, "tyden", datum(2026, 11, 16)), [
-  "Po–Pá Zavřeno",
-  "So–Ne 9–17",
-]);
-stejne("týden sedm řádků", radkyProvozu(krizku, "tyden", dnes), [
-  "Po 8–9",
-  "Út 9–10",
-  "St 10–11",
-  "Čt 11–12",
-  "Pá 12–13",
-  "So 13–14",
-  "Ne 14–15",
-]);
-stejne("týden více intervalů", radkyProvozu(hospoda, "tyden", datum(2026, 11, 16)), [
-  "Po Zavřeno",
-  "Út–Pá 11–14, 17–22",
-  "So 11–23",
-  "Ne 11–21",
+stejne("hlavička dne", textOrientacnihoObdobi("dnes", ctvrtek), "Čtvrtek 3. 12.");
+stejne("hlavička zítřka přes měsíc", textOrientacnihoObdobi("zitra", datum(2026, 11, 30)), "Úterý 1. 12.");
+stejne("hlavička týdne ve stejném měsíci", textOrientacnihoObdobi("tyden", datum(2026, 12, 1)), `1.${POMLCKA}7. 12.`);
+stejne("hlavička přes měsíc", textOrientacnihoObdobi("tyden", datum(2026, 11, 30)), `30. 11. ${POMLCKA} 6. 12.`);
+stejne("hlavička přes rok", textOrientacnihoObdobi("tyden", datum(2026, 12, 30)), `30. 12. ${POMLCKA} 5. 1.`);
+
+const presRok = misto("rok", "Přes rok", {
+  bezny: {
+    platnost: { typ: "neomezena" },
+    tyden: tydenDnu(
+      {
+        sobota: otevreno("10:00", "18:00"),
+        nedele: otevreno("10:00", "18:00"),
+      },
+      bezny,
+    ),
+  },
+});
+stejne("chronologie přes rok", radkyPohledu(presRok, "tyden", datum(2026, 12, 30)), [
+  `St${POMLCKA}Pá 8${POMLCKA}20`,
+  `So${POMLCKA}Ne 10${POMLCKA}18`,
+  `Po${POMLCKA}Út 8${POMLCKA}20`,
 ]);
 
-stejne(
-  "záhlaví týdne včetně dneška",
-  textOrientacnihoObdobi("tyden", dnes),
-  "1.–7. 12.",
-);
-stejne(
-  "přechod měsíců v záhlaví",
-  textOrientacnihoObdobi("tyden", datum(2026, 11, 30)),
-  "30. 11. – 6. 12.",
-);
-stejne(
-  "přechod roků v záhlaví",
-  textOrientacnihoObdobi("tyden", datum(2026, 12, 30)),
-  "30. 12. – 5. 1.",
-);
+const vyberZavreny = misto("vyber-b", "Výběr později", {
+  vyber: { zarazeno: true, poradi: 2 },
+  bezny: { platnost: { typ: "neomezena" }, tyden: tyden(bezny) },
+});
+const vyberOtevreny = misto("vyber-a", "Výběr dřív", {
+  vyber: { zarazeno: true, poradi: 1 },
+  bezny: { platnost: { typ: "neomezena" }, tyden: tyden(zavreno) },
+});
+const zaba = misto("zaba", "Žába", {
+  bezny: { platnost: { typ: "neomezena" }, tyden: tyden(bezny) },
+});
+const alfa = misto("alfa", "Alfa", {
+  bezny: { platnost: { typ: "neomezena" }, tyden: tyden(zavreno) },
+});
 
-stejne("jednodenní zavření", radkyProvozu(cafe, "dnes", datum(2026, 12, 2)), ["Zavřeno"]);
-stejne("den před zavřením", radkyProvozu(cafe, "dnes", dnes), ["8–20"]);
-stejne("návrat po zavření", radkyProvozu(cafe, "dnes", datum(2026, 12, 3)), ["8–20"]);
-stejne("zavření ve týdnu", radkyProvozu(cafe, "tyden", dnes), [
-  "Po–Út 8–20",
-  "St Zavřeno",
-  "Čt–Ne 8–20",
-]);
-
-stejne("mimořádné otevření", radkyProvozu(kaple, "dnes", datum(2026, 12, 5)), ["14–17"]);
-stejne("kaple před výjimkou", radkyProvozu(kaple, "dnes", dnes), ["Zavřeno"]);
-stejne("návrat po otevření", radkyProvozu(kaple, "dnes", datum(2026, 12, 6)), ["Zavřeno"]);
-stejne("otevření ve víkendu", radkyProvozu(kaple, "vikend", dnes), [
-  "So 14–17",
-  "Ne Zavřeno",
-]);
-
-stejne("vícedenní výjimka", radkyProvozu(basta, "tyden", dnes), [
-  "Po–St Zavřeno",
-  "Čt–Pá 10–16",
-  "So–Ne 9–17",
-]);
-stejne("během výjimky", radkyProvozu(basta, "dnes", datum(2026, 12, 3)), ["10–16"]);
-stejne("návrat po vícedenní výjimce", radkyProvozu(basta, "tyden", datum(2026, 12, 8)), [
-  "Po–Pá Zavřeno",
-  "So–Ne 9–17",
-]);
-
-stejne("přes rok otevřeno", textProvoznihoUdaje(provozVDen(cesta, datum(2026, 12, 31))), "10–18");
-stejne("přes rok poslední den", textProvoznihoUdaje(provozVDen(cesta, datum(2027, 1, 2))), "10–18");
-stejne("návrat po přelomu roku", textProvoznihoUdaje(provozVDen(cesta, datum(2027, 1, 3))), "Nezjištěno");
-stejne("týden přes rok", radkyProvozu(cesta, "tyden", datum(2026, 12, 30)), [
-  "Po–St Nezjištěno",
-  "Čt–So 10–18",
-  "Ne Nezjištěno",
-]);
-
-const prekryta: NaKoleMisto = {
-  id: "prekryti",
-  nazev: "Překrytí",
-  lokalita: null,
-  poradiVyberu: null,
-  tyden: [otevreno("8", "16"), otevreno("8", "16"), otevreno("8", "16"), otevreno("8", "16"), otevreno("8", "16"), otevreno("8", "16"), otevreno("8", "16")],
-  vyjimky: [
-    {
-      od: datum(2026, 12, 1),
-      do: datum(2026, 12, 5),
-      udaj: zavreno,
-    },
-    {
-      od: datum(2026, 12, 3),
-      do: datum(2026, 12, 3),
-      udaj: otevreno("12", "15"),
-    },
-  ],
+const dokument: NaKoleDokument = {
+  verze: 1,
+  mista: [zaba, vyberZavreny, skryte, alfa, vyberOtevreny],
 };
-stejne("pozdější výjimka má přednost", textProvoznihoUdaje(provozVDen(prekryta, datum(2026, 12, 3))), "12–15");
-stejne("širší výjimka zůstává vedle", textProvoznihoUdaje(provozVDen(prekryta, datum(2026, 12, 4))), "Zavřeno");
+const verejna = verejnyPohledNaKole(dokument).mista;
+const pohled = sestavitNaKolePohled(verejna, "dnes", ctvrtek);
 
-stejne("počet 1. 12.", pocetOtevrenychZastavek(NA_KOLE_UKAZKOVA_MISTA, dnes), 12);
-stejne("počet při zavření", pocetOtevrenychZastavek(NA_KOLE_UKAZKOVA_MISTA, datum(2026, 12, 2)), 11);
-stejne("počet při otevření", pocetOtevrenychZastavek(NA_KOLE_UKAZKOVA_MISTA, datum(2026, 12, 5)), 14);
-stejne("počet po návratu", pocetOtevrenychZastavek(NA_KOLE_UKAZKOVA_MISTA, datum(2026, 12, 8)), 12);
-
-const poradi = seraditMista(NA_KOLE_UKAZKOVA_MISTA);
 stejne(
-  "pořadí zastávek",
-  [...poradi.vyber, ...poradi.ostatni].map((polozka) => polozka.id),
-  [
-    "zlata-stoka",
-    "hajenka",
-    "rybarska-basta",
-    "cafe-pod-duby",
-    "na-konci-aleje",
-    "borovansky-mlyn",
-    "cesta-kolem-sveta",
-    "hospoda-v-rakosi",
-    "kaple-u-lavky",
-    "lovecka-chata",
-    "obcerstveni-pod-duby",
-    "pristaviste",
-    "sadky",
-    "u-krizku",
-    "vytopna",
-  ],
+  "pořadí výběru nezávisí na provozu",
+  pohled.vyber.map((polozka) => polozka.id),
+  ["vyber-a", "vyber-b"],
+);
+stejne(
+  "ostatní česky abecedně",
+  pohled.ostatni.map((polozka) => polozka.id),
+  ["alfa", "zaba"],
+);
+stejne("skryté místo není ve veřejném výřezu", verejna.some((polozka) => polozka.id === "skryte"), false);
+stejne("veřejný počet vynechává skryté a zavřené", pohled.vetaDnes?.pocet, 2);
+stejne(
+  "administrace a veřejný výřez mají stejný týden",
+  radkyPohledu(tydenni, "tyden", ctvrtek),
+  radkyPohledu(verejnyPohledNaKole({ verze: 1, mista: [tydenni] }).mista[0]!, "tyden", ctvrtek),
 );
 
-if (chyby > 0) {
-  console.error(`\n${chyby} chyb`);
-  process.exit(1);
-}
+stejne("prázdný dokument", vysledekVerejnehoCteni("neexistuje", null), { stav: "mista", mista: [] });
+stejne(
+  "platný dokument bez míst",
+  vysledekVerejnehoCteni("platny", { verze: 1, mista: [] }),
+  { stav: "mista", mista: [] },
+);
+stejne("neplatný dokument není nula", vysledekVerejnehoCteni("neplatny", null).stav, "chyba");
+stejne(
+  "neplatný dokument má vlastní větu",
+  vysledekVerejnehoCteni("neplatny", null),
+  { stav: "chyba", hlaska: NA_KOLE_HLASKA_VEREJNY_NEPLATNY },
+);
+stejne(
+  "nedostupný dokument není prázdný seznam",
+  vysledekVerejnehoCteni("nedostupne", null),
+  { stav: "chyba", hlaska: NA_KOLE_HLASKA_VEREJNY_NEDOSTUPNY },
+);
 
-console.log("\nVšechna ověření otevíracích dob prošla.");
+const prazdnyPohled = sestavitNaKolePohled([], "dnes", ctvrtek);
+stejne("prázdný seznam má nulu", prazdnyPohled.vetaDnes?.pocet, 0);
+stejne("jiný pohled počet nemá", sestavitNaKolePohled([], "tyden", ctvrtek).vetaDnes, null);
+
+if (process.exitCode) {
+  console.error("Ověření provozu NA KOLE selhalo.");
+  process.exit(process.exitCode);
+}
+console.log("Všechna ověření provozu NA KOLE prošla.");

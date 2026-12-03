@@ -13,6 +13,8 @@ import {
   otevritCast,
   prazdnyNavrhMista,
   prepnoutCast,
+  sestavitNoveMisto,
+  sestavitUpravuMista,
   type CastFormulareMista,
   type NavrhMistaFormulare,
   type ZapisZdrojeFormulare,
@@ -20,6 +22,9 @@ import {
 import { UpozorneniHistorie } from "@/components/na-kole/admin/UpozorneniHistorie";
 import { prazdnyDen, type DenFormulare } from "@/lib/na-kole/admin/provoz";
 import { naKoleAdminCesta } from "@/lib/na-kole/admin/sekce";
+import { NA_KOLE_POHLEDY, type NaKolePohled } from "@/lib/na-kole/pohledy";
+import { radkyPohledu } from "@/lib/na-kole/vyhodnoceni";
+import type { BranaDatum } from "@/lib/brana/cas";
 import type { NaKoleMisto, NaKolePravidelnostKontroly } from "@/lib/na-kole/model";
 import { SezonyAVyjimky } from "@/components/na-kole/admin/SezonyAVyjimky";
 import { PoleData, TydenniProvoz } from "@/components/na-kole/admin/TydenniProvoz";
@@ -52,31 +57,37 @@ type FormularMistaProps = {
   puvodni: NaKoleMisto | null;
   vychozi: NavrhMistaFormulare;
   hledani: string;
+  pohled: NaKolePohled;
+  dnes: BranaDatum;
   pocatecniHlaska: string | null;
   pocatecniUpozorneni?: string | null;
 };
 
+function parametryNavratu(hledani: string, pohled: NaKolePohled): URLSearchParams {
+  const parametry = new URLSearchParams();
+  if (hledani.trim() !== "") parametry.set("q", hledani.trim());
+  parametry.set("pohled", pohled);
+  return parametry;
+}
+
 function adresaSeznamu(
   hledani: string,
+  pohled: NaKolePohled,
   stav: "ulozeno" | "odstraneno",
   id?: string,
   historieSelhala = false,
 ): string {
-  const parametry = new URLSearchParams();
-  if (hledani.trim() !== "") parametry.set("q", hledani.trim());
+  const parametry = parametryNavratu(hledani, pohled);
   parametry.set(stav, "1");
   if (historieSelhala) parametry.set("historie", "selhala");
   const kotva = id ? `#misto-${id}` : "";
   return `${naKoleAdminCesta("sprava/mista")}?${parametry.toString()}${kotva}`;
 }
 
-function adresaZpet(hledani: string, id: string | null): string {
-  const parametry = new URLSearchParams();
-  if (hledani.trim() !== "") parametry.set("q", hledani.trim());
-  const dotaz = parametry.toString();
-  const zaklad = naKoleAdminCesta("sprava/mista");
+function adresaZpet(hledani: string, pohled: NaKolePohled, id: string | null): string {
+  const parametry = parametryNavratu(hledani, pohled);
   const kotva = id ? `#misto-${id}` : "";
-  return `${zaklad}${dotaz === "" ? "" : `?${dotaz}`}${kotva}`;
+  return `${naKoleAdminCesta("sprava/mista")}?${parametry.toString()}${kotva}`;
 }
 
 function noveIdZdroje(): string {
@@ -141,6 +152,8 @@ export function FormularMista({
   puvodni,
   vychozi,
   hledani,
+  pohled,
+  dnes,
   pocatecniHlaska,
   pocatecniUpozorneni = null,
 }: FormularMistaProps) {
@@ -160,7 +173,7 @@ export function FormularMista({
   const [vzorySezon, setVzorySezon] = useState<Record<string, DenFormulare>>({});
   const [vzor, setVzor] = useState<DenFormulare>(() => prazdnyDen("otevreno"));
 
-  const zpet = adresaZpet(hledani, puvodni?.id ?? null);
+  const zpet = adresaZpet(hledani, pohled, puvodni?.id ?? null);
 
   function nastavitHlaseni(text: string | null, chyba: boolean) {
     setHlaska(text);
@@ -249,14 +262,14 @@ export function FormularMista({
         setRozbaleneVyjimky(new Set());
         nastavitHlaseni("Uloženo.", false);
         setUpozorneni(vysledek.upozorneni);
-        const parametry = new URLSearchParams();
+        const parametry = parametryNavratu(hledani, pohled);
         parametry.set("ulozeno", "1");
         if (vysledek.upozorneni) parametry.set("historie", "selhala");
         router.replace(`${naKoleAdminCesta("sprava/mista/nove")}?${parametry.toString()}`);
         router.refresh();
         return;
       }
-      router.push(adresaSeznamu(hledani, "ulozeno", vysledek.id, Boolean(vysledek.upozorneni)));
+      router.push(adresaSeznamu(hledani, pohled, "ulozeno", vysledek.id, Boolean(vysledek.upozorneni)));
       router.refresh();
     } catch {
       nastavitHlaseni("Údaje se nepodařilo uložit. Rozpracované údaje zůstávají.", true);
@@ -276,7 +289,9 @@ export function FormularMista({
         nastavitHlaseni(vysledek.hlaska, true);
         return;
       }
-      router.push(adresaSeznamu(hledani, "odstraneno", undefined, Boolean(vysledek.upozorneni)));
+      router.push(
+        adresaSeznamu(hledani, pohled, "odstraneno", undefined, Boolean(vysledek.upozorneni)),
+      );
       router.refresh();
     } catch {
       nastavitHlaseni("Místo se nepodařilo odstranit. Rozpracované údaje zůstávají.", true);
@@ -621,9 +636,7 @@ export function FormularMista({
                   </>
                 ) : null}
 
-                {cast.id === "nahled" ? (
-                  <p className="text-sm text-text-jemny">Náhled pro návštěvníky doplníme později.</p>
-                ) : null}
+                {cast.id === "nahled" ? <NahledProvozu navrh={navrh} puvodni={puvodni} dnes={dnes} /> : null}
               </div>
             ) : null}
           </section>
@@ -663,5 +676,42 @@ export function FormularMista({
         </div>
       ) : null}
     </form>
+  );
+}
+
+function NahledProvozu({
+  navrh,
+  puvodni,
+  dnes,
+}: {
+  navrh: NavrhMistaFormulare;
+  puvodni: NaKoleMisto | null;
+  dnes: BranaDatum;
+}) {
+  const sestaveni = puvodni ? sestavitUpravuMista(puvodni, navrh) : sestavitNoveMisto(navrh);
+  const misto = sestaveni.ok ? sestaveni.misto : puvodni;
+  if (!misto) {
+    return (
+      <p className="text-sm text-text-jemny">
+        Až budou údaje platné, ukáže se tu provoz pro návštěvníky.
+      </p>
+    );
+  }
+  return (
+    <div className="nk-skupina">
+      {misto.verejne ? null : (
+        <p className="text-sm text-text-jemny">Návštěvníci tohle místo nevidí.</p>
+      )}
+      {NA_KOLE_POHLEDY.map((polozka) => (
+        <p key={polozka.id} className="text-sm">
+          <span className="font-semibold">{polozka.label}</span>
+          {radkyPohledu(misto, polozka.id, dnes).map((radek, index) => (
+            <span key={`${polozka.id}-${index}`} className="block">
+              {radek}
+            </span>
+          ))}
+        </p>
+      ))}
+    </div>
   );
 }

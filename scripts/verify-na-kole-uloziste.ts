@@ -620,13 +620,15 @@ async function hlavni(): Promise<void> {
   const napojeniZalohy = join(root, "src/lib/na-kole/zaloha/sit.ts");
   const zkouskaZalohy = join(root, "src/lib/na-kole/zaloha/zkouska.ts");
   const spravaMist = join(root, "src/lib/na-kole/admin/mista-sit.ts");
+  const verejnyZdroj = join(root, "src/lib/na-kole/verejny-zdroj.ts");
   const ostatniNaKole = textSlozky(
     join(root, "src/lib/na-kole"),
     (cesta) =>
       cesta.includes(`${join("na-kole", "uloziste")}`) ||
       cesta === napojeniZalohy ||
       cesta === zkouskaZalohy ||
-      cesta === spravaMist,
+      cesta === spravaMist ||
+      cesta === verejnyZdroj,
   );
   const sitZalohy = readFileSync(napojeniZalohy, "utf8");
   const blob = readFileSync(join(root, "src/lib/na-kole/uloziste/blob.ts"), "utf8");
@@ -655,7 +657,10 @@ async function hlavni(): Promise<void> {
       blob.includes('access: "private"') &&
       blob.includes("ifMatch: etag") &&
       cesta.includes("na-kole/dokument.json") &&
-      !cesta.includes("brana-"),
+      !cesta.includes("brana-") &&
+      readFileSync(verejnyZdroj, "utf8").includes("nacistUlozenyNaKoleDokument") &&
+      !readFileSync(verejnyZdroj, "utf8").includes("ukazkova") &&
+      !readFileSync(verejnyZdroj, "utf8").includes("BLOB_READ_WRITE_TOKEN"),
   );
 
   console.log("Všechna ověření ukládání prošla.");

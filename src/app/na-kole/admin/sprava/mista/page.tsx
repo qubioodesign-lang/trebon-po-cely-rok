@@ -7,7 +7,9 @@ import {
   NA_KOLE_HLASKA_HISTORIE_ODSTRANENI,
   NA_KOLE_HLASKA_HISTORIE_ULOZENI,
 } from "@/lib/na-kole/historie/archiv";
+import { dnesVPraze } from "@/lib/brana/cas";
 import { nacistMistaProSpravu } from "@/lib/na-kole/admin/mista-sit";
+import { nacistCasovyPohled } from "@/lib/na-kole/vyhodnoceni";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +29,13 @@ function textChyby(nacteni: { stav: string; hlaska?: string }): string {
 export default async function StrankaMist({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; ulozeno?: string; odstraneno?: string; historie?: string }>;
+  searchParams: Promise<{
+    q?: string;
+    ulozeno?: string;
+    odstraneno?: string;
+    historie?: string;
+    pohled?: string;
+  }>;
 }) {
   if (!(await jeAdminPrihlasen())) return null;
 
@@ -60,6 +68,8 @@ export default async function StrankaMist({
         <SeznamMist
           mista={nacteni.dokument.mista}
           pocatecniHledani={typeof dotaz.q === "string" ? dotaz.q : ""}
+          pohled={nacistCasovyPohled(dotaz.pohled)}
+          dnes={dnesVPraze()}
           hlaska={hlaska}
           upozorneni={upozorneni}
         />

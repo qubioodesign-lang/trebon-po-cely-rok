@@ -1,8 +1,10 @@
 import { FormularMista } from "@/components/na-kole/admin/FormularMista";
 import { NaKoleAdminObal } from "@/components/na-kole/admin/NaKoleAdminObal";
 import { jeAdminPrihlasen } from "@/lib/autentizace";
+import { dnesVPraze } from "@/lib/brana/cas";
 import { jeChybaNacteni, navrhZMista } from "@/lib/na-kole/admin/mista";
 import { nacistMistaProSpravu } from "@/lib/na-kole/admin/mista-sit";
+import { nacistCasovyPohled } from "@/lib/na-kole/vyhodnoceni";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +13,7 @@ export default async function StrankaMista({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; pohled?: string }>;
 }) {
   if (!(await jeAdminPrihlasen())) return null;
   const { id } = await params;
@@ -32,6 +34,8 @@ export default async function StrankaMista({
           puvodni={misto}
           vychozi={navrhZMista(misto)}
           hledani={typeof dotaz.q === "string" ? dotaz.q : ""}
+          pohled={nacistCasovyPohled(dotaz.pohled)}
+          dnes={dnesVPraze()}
           pocatecniHlaska={null}
         />
       ) : (

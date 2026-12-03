@@ -5,6 +5,7 @@ import {
   textOrientacnihoObdobi,
   type NaKolePohled,
 } from "@/lib/na-kole/pohledy";
+import { nacistVerejnyDokumentNaKole } from "@/lib/na-kole/verejny-zdroj";
 import { NaKoleObrazovka } from "./NaKoleObrazovka";
 
 type NaKoleStrankaProps = {
@@ -12,10 +13,12 @@ type NaKoleStrankaProps = {
   vzhled?: string | string[];
 };
 
-export function NaKoleStranka({ pohled, vzhled }: NaKoleStrankaProps) {
+export async function NaKoleStranka({ pohled, vzhled }: NaKoleStrankaProps) {
   const vynucenyVzhled = parseNaKoleVzhled(vzhled);
   const dnes = dnesVPraze();
-  const sestava = sestavitNaKolePohled(pohled, dnes);
+  const nacteni = await nacistVerejnyDokumentNaKole();
+  const sestava =
+    nacteni.stav === "mista" ? sestavitNaKolePohled(nacteni.mista, pohled, dnes) : null;
 
   return (
     <NaKoleObrazovka
@@ -24,9 +27,10 @@ export function NaKoleStranka({ pohled, vzhled }: NaKoleStrankaProps) {
       vychoziNoc={vynucenyVzhled ? vynucenyVzhled === "noc" : jeNocniRezimVPraze()}
       datum={formatDenDatum(dnes)}
       orientace={textOrientacnihoObdobi(pohled, dnes)}
-      vetaDnes={sestava.vetaDnes}
-      vyber={sestava.vyber}
-      ostatni={sestava.ostatni}
+      chyba={nacteni.stav === "chyba" ? nacteni.hlaska : null}
+      vetaDnes={sestava?.vetaDnes ?? null}
+      vyber={sestava?.vyber ?? []}
+      ostatni={sestava?.ostatni ?? []}
     />
   );
 }

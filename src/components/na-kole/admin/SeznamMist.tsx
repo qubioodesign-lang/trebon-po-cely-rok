@@ -2,10 +2,13 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import type { BranaDatum } from "@/lib/brana/cas";
 import { UpozorneniHistorie } from "@/components/na-kole/admin/UpozorneniHistorie";
 import { filtrovatMista, seraditMistaAbecedne } from "@/lib/na-kole/admin/mista";
 import { naKoleAdminCesta } from "@/lib/na-kole/admin/sekce";
+import { NA_KOLE_POHLEDY, type NaKolePohled } from "@/lib/na-kole/pohledy";
 import type { NaKoleMisto } from "@/lib/na-kole/model";
+import { radkyPohledu } from "@/lib/na-kole/vyhodnoceni";
 
 const BARVY = {
   1: "#3f7d4e",
@@ -22,28 +25,42 @@ const NAROCNOST = {
 type SeznamMistProps = {
   mista: readonly NaKoleMisto[];
   pocatecniHledani: string;
+  pohled: NaKolePohled;
+  dnes: BranaDatum;
   hlaska: string | null;
   upozorneni?: string | null;
 };
 
-function adresaMista(id: string, hledani: string): string {
-  const zaklad = naKoleAdminCesta(`sprava/mista/${id}`);
-  const dotaz = hledani.trim();
-  return dotaz === "" ? zaklad : `${zaklad}?q=${encodeURIComponent(dotaz)}`;
+function parametryNavratu(hledani: string, pohled: NaKolePohled): URLSearchParams {
+  const parametry = new URLSearchParams();
+  if (hledani.trim() !== "") parametry.set("q", hledani.trim());
+  parametry.set("pohled", pohled);
+  return parametry;
 }
 
-export function SeznamMist({ mista, pocatecniHledani, hlaska, upozorneni = null }: SeznamMistProps) {
+function adresaPohledu(pohled: NaKolePohled, hledani: string): string {
+  return `${naKoleAdminCesta("sprava/mista")}?${parametryNavratu(hledani, pohled).toString()}`;
+}
+
+function adresaMista(id: string, hledani: string, pohled: NaKolePohled): string {
+  return `${naKoleAdminCesta(`sprava/mista/${id}`)}?${parametryNavratu(hledani, pohled).toString()}`;
+}
+
+export function SeznamMist({
+  mista,
+  pocatecniHledani,
+  pohled,
+  dnes,
+  hlaska,
+  upozorneni = null,
+}: SeznamMistProps) {
   const [hledani, setHledani] = useState(pocatecniHledani);
   const serazena = useMemo(() => seraditMistaAbecedne(mista), [mista]);
   const zobrazena = useMemo(
     () => filtrovatMista(serazena, hledani),
     [serazena, hledani],
   );
-  const dotaz = hledani.trim();
-  const noveHref =
-    dotaz === ""
-      ? naKoleAdminCesta("sprava/mista/nove")
-      : `${naKoleAdminCesta("sprava/mista/nove")}?q=${encodeURIComponent(dotaz)}`;
+  const noveHref = `${naKoleAdminCesta("sprava/mista/nove")}?${parametryNavratu(hledani, pohled).toString()}`;
 
   return (
     <section className="min-w-0" aria-labelledby="na-kole-admin-mista">
@@ -59,6 +76,19 @@ export function SeznamMist({ mista, pocatecniHledani, hlaska, upozorneni = null 
 
       {hlaska ? <p className="mt-1 text-sm text-text">{hlaska}</p> : null}
       <UpozorneniHistorie text={upozorneni} />
+
+      <nav className="nk-volby" aria-label="Časový pohled">
+        {NA_KOLE_POHLEDY.map((polozka) => (
+          <Link
+            key={polozka.id}
+            href={adresaPohledu(polozka.id, hledani)}
+            className={polozka.id === pohled ? "nk-volba font-medium" : "nk-volba text-text-jemny"}
+            aria-current={polozka.id === pohled ? "page" : undefined}
+          >
+            {polozka.label}
+          </Link>
+        ))}
+      </nav>
 
       <input
         type="search"
@@ -78,7 +108,7 @@ export function SeznamMist({ mista, pocatecniHledani, hlaska, upozorneni = null 
           {zobrazena.map((misto) => (
             <li key={misto.id} id={`misto-${misto.id}`} className="scroll-mt-28">
               <Link
-                href={adresaMista(misto.id, hledani)}
+                href={adresaMista(misto.id, hledani, pohled)}
                 className={`flex min-h-11 min-w-0 items-center gap-2 py-1 ${
                   misto.verejne ? "" : "text-text-jemny"
                 }`}
@@ -102,6 +132,9 @@ export function SeznamMist({ mista, pocatecniHledani, hlaska, upozorneni = null 
                     <span className="sr-only">
                       {`, náročnost ${misto.kategorieNarocnosti}, ${NAROCNOST[misto.kategorieNarocnosti]}`}
                     </span>
+                  </span>
+                  <span className="block text-sm text-text-jemny">
+                    {radkyPohledu(misto, pohled, dnes).join(" · ")}
                   </span>
                 </span>
                 {misto.verejne ? null : (
