@@ -112,7 +112,7 @@ export function VyberMist({ mista }: VyberMistProps) {
               <RadekMista key={misto.id} misto={misto} ceka={ceka}>
                 <button
                   type="button"
-                  className="nk-tlacitko"
+                  className="nk-tlacitko nk-tlacitko-vyber"
                   disabled={ceka || index === 0}
                   aria-label={`Posunout ${misto.nazev} nahoru`}
                   onClick={() => zmenit(misto.id, "nahoru")}
@@ -121,7 +121,7 @@ export function VyberMist({ mista }: VyberMistProps) {
                 </button>
                 <button
                   type="button"
-                  className="nk-tlacitko"
+                  className="nk-tlacitko nk-tlacitko-vyber"
                   disabled={ceka || index === vyber.length - 1}
                   aria-label={`Posunout ${misto.nazev} dolů`}
                   onClick={() => zmenit(misto.id, "dolu")}
@@ -130,7 +130,7 @@ export function VyberMist({ mista }: VyberMistProps) {
                 </button>
                 <button
                   type="button"
-                  className="nk-tlacitko"
+                  className="nk-tlacitko nk-tlacitko-vyber"
                   disabled={ceka}
                   aria-label={`Odebrat ${misto.nazev} z Výběru`}
                   onClick={() => zmenit(misto.id, "odebrat")}
@@ -159,7 +159,7 @@ export function VyberMist({ mista }: VyberMistProps) {
               <RadekMista key={misto.id} misto={misto} ceka={ceka}>
                 <button
                   type="button"
-                  className="nk-tlacitko"
+                  className="nk-tlacitko nk-tlacitko-vyber"
                   disabled={ceka}
                   aria-label={`Zařadit ${misto.nazev} do Výběru`}
                   onClick={() => zmenit(misto.id, "zaradit")}

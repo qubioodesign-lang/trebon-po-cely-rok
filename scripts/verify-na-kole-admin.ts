@@ -1155,7 +1155,15 @@ overit(
     readFileSync(join(root, "src/components/na-kole/admin/VyberMist.tsx"), "utf8").includes("max-w-[600px]") &&
     readFileSync(join(root, "src/components/na-kole/admin/VyberMist.tsx"), "utf8").includes("text-text-jemny") &&
     !readFileSync(join(root, "src/components/na-kole/admin/VyberMist.tsx"), "utf8").includes("flex-1") &&
-    readFileSync(join(root, "src/components/na-kole/admin/VyberMist.tsx"), "utf8").includes("nk-tlacitko") &&
+    readFileSync(join(root, "src/components/na-kole/admin/VyberMist.tsx"), "utf8").includes("nk-tlacitko nk-tlacitko-vyber") &&
+    standard.includes(".nk-tlacitko-vyber") &&
+    standard.includes("font-size: 12px") &&
+    standard.includes("height: 25px") &&
+    standard.includes("min-width: 44px") &&
+    standard.includes("font-size: 0.875rem") &&
+    !readFileSync(join(root, "src/components/na-kole/admin/SeznamMist.tsx"), "utf8").includes(
+      "nk-tlacitko-vyber",
+    ) &&
     readFileSync(join(root, "src/components/na-kole/admin/VyberMist.tsx"), "utf8").includes("nk-chyba") &&
     readFileSync(join(root, "src/components/na-kole/admin/VyberMist.tsx"), "utf8").includes("scrollIntoView") &&
     !readFileSync(join(root, "src/components/na-kole/admin/VyberMist.tsx"), "utf8").includes("draggable") &&

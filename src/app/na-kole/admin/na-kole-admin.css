@@ -92,6 +92,33 @@
   opacity: 0.5;
 }
 
+/* Akce Výběru: rámeček je nižší než dotyková plocha a plochy se nedotýkají. */
+.nk-tlacitko-vyber {
+  position: relative;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 4px;
+  border-color: transparent;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.nk-tlacitko-vyber::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: 25px;
+  transform: translateY(-50%);
+  box-sizing: border-box;
+  border: 1px solid rgb(154 154 154 / 0.3);
+  border-radius: 2px;
+  pointer-events: none;
+}
+
 .nk-cast {
   display: flex;
   width: 100%;
