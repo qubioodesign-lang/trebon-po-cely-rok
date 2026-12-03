@@ -7,6 +7,18 @@ import { UpozorneniHistorie } from "@/components/na-kole/admin/UpozorneniHistori
 import type { NaKoleMisto } from "@/lib/na-kole/model";
 import { seraditOstatni, seraditVyber, type NaKoleAkceVyberu } from "@/lib/na-kole/vyber";
 
+const BARVY = {
+  1: "#3f7d4e",
+  2: "#c4922a",
+  3: "#cf9168",
+} as const;
+
+const NAROCNOST = {
+  1: "spolehlivý zdroj",
+  2: "nepravidelný zdroj",
+  3: "vlastní zjišťování",
+} as const;
+
 type VyberMistProps = {
   mista: readonly NaKoleMisto[];
 };
@@ -21,15 +33,31 @@ function RadekMista({
   children: ReactNode;
 }) {
   return (
-    <li className="flex min-h-11 min-w-0 flex-wrap items-center gap-2 py-1">
-      <span
-        className={`min-w-0 flex-1 truncate text-sm ${misto.verejne ? "text-text" : "text-text-jemny"}`}
-      >
-        {misto.nazev}
-        {misto.mistopis ? <span className="font-light"> · {misto.mistopis}</span> : null}
-        {misto.verejne ? null : <span className="ml-2">Skryté</span>}
+    <li className="flex min-h-11 w-full min-w-0 max-w-full flex-wrap items-center gap-x-2 py-1">
+      <span className="inline-flex min-w-0 max-w-full items-center gap-2">
+        <span
+          className="nk-bod"
+          style={{ backgroundColor: BARVY[misto.kategorieNarocnosti] }}
+          aria-hidden
+        />
+        <span
+          className={`min-w-0 truncate text-sm ${misto.verejne ? "text-text" : "text-text-jemny"}`}
+        >
+          {misto.nazev}
+          {misto.mistopis ? (
+            <span className="font-light text-text-jemny"> · {misto.mistopis}</span>
+          ) : null}
+          <span className="sr-only">
+            {`, náročnost ${misto.kategorieNarocnosti}, ${NAROCNOST[misto.kategorieNarocnosti]}`}
+          </span>
+        </span>
+        {misto.verejne ? null : (
+          <span className="shrink-0 text-sm text-text-jemny">Skryté</span>
+        )}
       </span>
-      <span className={`nk-akce ${ceka ? "opacity-60" : ""}`}>{children}</span>
+      <span className={`flex shrink-0 flex-wrap items-center gap-2 ${ceka ? "opacity-60" : ""}`}>
+        {children}
+      </span>
     </li>
   );
 }
@@ -62,8 +90,8 @@ export function VyberMist({ mista }: VyberMistProps) {
   }
 
   return (
-    <div className="min-w-0">
-      {hlaska ? <p className="text-sm text-text">{hlaska}</p> : null}
+    <div className="w-full min-w-0 max-w-[600px]">
+      {hlaska ? <p className="mt-1 text-sm text-text">{hlaska}</p> : null}
       <UpozorneniHistorie text={upozorneni} />
       {chyba ? (
         <p ref={chybaRef} className="nk-chyba mt-2" role="alert">
@@ -77,9 +105,9 @@ export function VyberMist({ mista }: VyberMistProps) {
           <span className="ml-2 font-light text-text-jemny">{vyber.length}</span>
         </h2>
         {vyber.length === 0 ? (
-          <p className="mt-2 text-sm text-text-jemny">Ve Výběru zatím není žádné místo.</p>
+          <p className="mt-3 text-sm text-text-jemny">Ve Výběru zatím není žádné místo.</p>
         ) : (
-          <ul className="mt-1 divide-y divide-text-velmiJemny/15">
+          <ul className="mt-2 divide-y divide-text-velmiJemny/15">
             {vyber.map((misto, index) => (
               <RadekMista key={misto.id} misto={misto} ceka={ceka}>
                 <button
@@ -115,18 +143,18 @@ export function VyberMist({ mista }: VyberMistProps) {
         )}
       </section>
 
-      <section className="mt-4" aria-labelledby="na-kole-admin-ostatni">
+      <section className="mt-2" aria-labelledby="na-kole-admin-ostatni">
         <h2 id="na-kole-admin-ostatni" className="brana-nadpis-sekce">
           Ostatní místa
         </h2>
         {ostatni.length === 0 ? (
-          <p className="mt-2 text-sm text-text-jemny">
+          <p className="mt-3 text-sm text-text-jemny">
             {mista.length === 0
               ? "Zatím tu není žádné místo."
               : "Všechna uložená místa jsou ve Výběru."}
           </p>
         ) : (
-          <ul className="mt-1 divide-y divide-text-velmiJemny/15">
+          <ul className="mt-2 divide-y divide-text-velmiJemny/15">
             {ostatni.map((misto) => (
               <RadekMista key={misto.id} misto={misto} ceka={ceka}>
                 <button

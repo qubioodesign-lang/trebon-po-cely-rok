@@ -1151,6 +1151,10 @@ overit(
     readFileSync(join(root, "src/components/na-kole/admin/VyberMist.tsx"), "utf8").includes("Odebrat") &&
     readFileSync(join(root, "src/components/na-kole/admin/VyberMist.tsx"), "utf8").includes("Zařadit") &&
     readFileSync(join(root, "src/components/na-kole/admin/VyberMist.tsx"), "utf8").includes("Skryté") &&
+    readFileSync(join(root, "src/components/na-kole/admin/VyberMist.tsx"), "utf8").includes("nk-bod") &&
+    readFileSync(join(root, "src/components/na-kole/admin/VyberMist.tsx"), "utf8").includes("max-w-[600px]") &&
+    readFileSync(join(root, "src/components/na-kole/admin/VyberMist.tsx"), "utf8").includes("text-text-jemny") &&
+    !readFileSync(join(root, "src/components/na-kole/admin/VyberMist.tsx"), "utf8").includes("flex-1") &&
     readFileSync(join(root, "src/components/na-kole/admin/VyberMist.tsx"), "utf8").includes("nk-tlacitko") &&
     readFileSync(join(root, "src/components/na-kole/admin/VyberMist.tsx"), "utf8").includes("nk-chyba") &&
     readFileSync(join(root, "src/components/na-kole/admin/VyberMist.tsx"), "utf8").includes("scrollIntoView") &&

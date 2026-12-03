@@ -27,7 +27,7 @@ export default async function StrankaVyber() {
   return (
     <NaKoleAdminObal aktivniCast="sprava" aktivniSpravaSekce="vyber">
       {jeChybaNacteni(nacteni) || nacteni.stav !== "platny" ? (
-        <section className="space-y-2" aria-labelledby="na-kole-admin-vyber-chyba">
+        <section className="w-full min-w-0 max-w-[600px] space-y-2" aria-labelledby="na-kole-admin-vyber-chyba">
           <h2 id="na-kole-admin-vyber-chyba" className="brana-nadpis-sekce">
             Výběr
           </h2>
