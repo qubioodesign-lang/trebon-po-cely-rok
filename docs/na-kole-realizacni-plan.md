@@ -6,7 +6,7 @@ Větev `na-kole-etapa-1`. Plán nemění produkci ani `main`.
 
 - 3B.2 sezony a mimořádné výjimky v části Provoz. Dokončeno.
 - 3B.3 platnost běžné doby a kontroly. Dokončeno.
-- 3B.4 Učení. Technicky dokončeno. Praktické provozní ověření se odkládá na zadávání skutečných míst.
+- 3B.4 Učení. Sběr je ověřený. Vyprázdnění čeká na ruční zkoušku. Etapa není uzavřená.
 - 3C veřejné vyhodnocení čtyř časových pohledů. Zatím se nedělá.
 
 ## 3B.2 Sezony a výjimky
@@ -43,11 +43,11 @@ Po potvrzeném uložení nebo odstranění místa se automaticky přidá jeden z
 
 Redaktor kvůli historii nic nevyplňuje. Když se historii nepodaří zapsat, redaktor to uvidí a úspěšné uložení místa se neruší.
 
-Stažení je jeden JSON v záložce Záloha. Na stránce je počet záznamů, období zápisů a velikost. Výpis historie tam není. Vyprázdnění archivu tam není. Napojení na AI API tam není.
+Stažení je jeden JSON v záložce Záloha. Na stránce je počet záznamů, období zápisů a velikost. Výpis historie tam není. Napojení na AI API tam není.
 
-Technicky dokončeno. Automatické testy prošly. Grafika sekce Učení byla schválena na notebooku. Výchozí stav archivu je 0 záznamů a 0 B.
+Online historie slouží pouze ke sběru. Dlouhodobý archiv uchovává autor mimo online úložiště. Stažený soubor se jmenuje `na-kole-uceni-RRRR-MM-DD-HH-MM-SS.json` podle data a času stažení. Stažení historii nemění. Vyprázdnění je samostatné, vyžaduje potvrzení a projde jen pro přesně staženou verzi. Když se historie od stažení změní, vyprázdnění se odmítne a soubor zůstane. Výsledkem je platný prázdný archiv, ne smazaný soubor.
 
-Praktické provozní ověření se na rozhodnutí autora odkládá na zadávání skutečných míst. Testovací místo se nezakládá. Ověření odstranění místa a zachování jeho historie zůstává otevřené.
+Technicky je sběr hotový a automatické testy prošly. Grafika sekce Učení byla schválena na notebooku. Praktická zkouška sběru, stažení a zachování historie po odstranění místa prošla na osmi testovacích záznamech. Vyprázdnění čeká na ruční zkoušku. Etapa není definitivně uzavřená.
 
 ## Zadávání skutečných míst
 

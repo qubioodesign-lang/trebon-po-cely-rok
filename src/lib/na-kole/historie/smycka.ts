@@ -1,7 +1,9 @@
 import {
   prazdnyArchivHistorie,
   rozhodnoutPripojeniHistorie,
+  rozhodnoutVyprazdneniHistorie,
   type CteniNaKoleHistorie,
+  type DuvodOdmitnutiVyprazdneni,
   type NaKoleArchivHistorie,
   type NaKoleZaznamHistorie,
 } from "./archiv";
@@ -69,4 +71,29 @@ export async function pripojitZaznamHistorie(
   }
 
   return "selhalo";
+}
+
+export type VysledekVyprazdneniHistorie =
+  | { stav: "vyprzdneno" }
+  | { stav: "odmitnuto"; duvod: DuvodOdmitnutiVyprazdneni };
+
+/**
+ * Jediný podmíněný zápis prázdného archivu.
+ * Při konfliktu se novější verze nečte a nevyprázdní.
+ */
+export async function provestVyprazdneniHistorie(
+  io: NaKoleHistorieIo,
+  etagStazeni: string | null,
+): Promise<VysledekVyprazdneniHistorie> {
+  const cteni = await bezpecneNacist(io);
+  const rozhodnuti = rozhodnoutVyprazdneniHistorie(cteni, etagStazeni);
+  if (rozhodnuti.typ === "odmitnout") return { stav: "odmitnuto", duvod: rozhodnuti.duvod };
+
+  try {
+    await io.ulozit(prazdnyArchivHistorie(), rozhodnuti.etag);
+    return { stav: "vyprzdneno" };
+  } catch (error) {
+    if (io.jeKonflikt(error)) return { stav: "odmitnuto", duvod: "zmeneno" };
+    return { stav: "odmitnuto", duvod: "nedostupne" };
+  }
 }

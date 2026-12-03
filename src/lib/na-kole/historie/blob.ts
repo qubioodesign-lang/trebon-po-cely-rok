@@ -2,6 +2,7 @@ import "server-only";
 
 import { unstable_noStore as noStore } from "next/cache";
 import { BlobNotFoundError, BlobPreconditionFailedError, get, head, put } from "@/lib/blob-sit";
+import { jeAdminPrihlasen } from "@/lib/autentizace";
 import { jeNaKoleTestovaciBeh } from "@/lib/na-kole/pojistka-blob";
 import {
   NA_KOLE_CESTA_HISTORIE,
@@ -10,7 +11,8 @@ import {
   type NaKoleArchivHistorie,
   type NaKoleZaznamHistorie,
 } from "./archiv";
-import { pripojitZaznamHistorie } from "./smycka";
+import { etagZDukazuStazeni } from "./dukaz";
+import { pripojitZaznamHistorie, provestVyprazdneniHistorie, type VysledekVyprazdneniHistorie } from "./smycka";
 
 /**
  * Soukromý archiv historie v testovacím úložišti.
@@ -122,5 +124,27 @@ export async function zaznamenatNaKoleHistorii(
     );
   } catch {
     return "selhalo";
+  }
+}
+
+/**
+ * Vyprázdní jen staženou verzi souboru na-kole/historie.json.
+ * Mimo testovací běh a bez platného důkazu se nezapisuje.
+ * Konflikt se neopakuje proti novější verzi.
+ */
+export async function vyprazdnitNaKoleHistorii(dukaz: string): Promise<VysledekVyprazdneniHistorie> {
+  if (!(await jeAdminPrihlasen())) return { stav: "odmitnuto", duvod: "neprihlasen" };
+  if (!jeNaKoleTestovaciBeh()) return { stav: "odmitnuto", duvod: "mimoTest" };
+  try {
+    return await provestVyprazdneniHistorie(
+      {
+        nacist: nacistZTestovacihoUloziste,
+        ulozit: ulozitDoTestovacihoUloziste,
+        jeKonflikt: jeKonfliktZapisu,
+      },
+      etagZDukazuStazeni(dukaz),
+    );
+  } catch {
+    return { stav: "odmitnuto", duvod: "nedostupne" };
   }
 }

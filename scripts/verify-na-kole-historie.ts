@@ -9,16 +9,21 @@ import { fileURLToPath } from "node:url";
 import { BlobPreconditionFailedError } from "../src/lib/blob-sit";
 import {
   jsonKeStazeniHistorie,
+  nazevSouboruHistorie,
   parsovatNaKoleHistorii,
+  prazdnyArchivHistorie,
   prehledZCteniHistorie,
+  rozhodnoutVyprazdneniHistorie,
   textObdobiHistorie,
   textVelikostiSouboru,
   type CteniNaKoleHistorie,
   type NaKoleArchivHistorie,
   type NaKoleZaznamHistorie,
 } from "../src/lib/na-kole/historie/archiv";
+import { etagZDukazuStazeni, vydatDukazStazeni } from "../src/lib/na-kole/historie/dukaz";
 import {
   pripojitZaznamHistorie,
+  provestVyprazdneniHistorie,
   type NaKoleHistorieIo,
 } from "../src/lib/na-kole/historie/smycka";
 import {
@@ -553,8 +558,141 @@ async function hlavni(): Promise<void> {
   );
   overit("neplatný archiv se neparsuje", parsovatNaKoleHistorii({ verze: 1, zaznamy: [], navic: true }) === null);
 
+  const mistoHistorie = kanonMisto(sestavitMisto("hraz", "Hráz"));
+  const staryZaznam: NaKoleZaznamHistorie = {
+    cas: "2026-12-03T07:00:00.000Z",
+    typ: "odstraneni",
+    id: mistoHistorie.id,
+    misto: mistoHistorie,
+  };
+  const novyZaznam: NaKoleZaznamHistorie = {
+    ...staryZaznam,
+    cas: "2026-12-03T08:00:00.000Z",
+    typ: "ulozeni",
+  };
+  const archivOsmi = {
+    verze: 1 as const,
+    zaznamy: [staryZaznam],
+  };
+  overit(
+    "název souboru v Praze",
+    nazevSouboruHistorie(new Date("2026-12-03T07:38:12.000Z")) === "na-kole-uceni-2026-12-03-08-38-12.json" &&
+      nazevSouboruHistorie(new Date("2026-07-01T22:30:45.000Z")) === "na-kole-uceni-2026-07-02-00-30-45.json",
+  );
+  const teloStazeni = jsonKeStazeniHistorie({
+    stav: "platny",
+    etag: "1",
+    velikostBajtu: 10,
+    archiv: archivOsmi,
+  });
+  const pametBezeZapisu = pametHistorie(archivOsmi);
+  overit(
+    "stažení bez změny historie",
+    teloStazeni.ok &&
+      parsovatNaKoleHistorii(JSON.parse(teloStazeni.telo))?.zaznamy.length === 1 &&
+      pametBezeZapisu.zapisu() === 0 &&
+      pametBezeZapisu.archiv()?.zaznamy.length === 1,
+  );
+  const dukaz = vydatDukazStazeni("1");
+  overit(
+    "důkaz patří jen staženému etagu",
+    dukaz !== null && etagZDukazuStazeni(dukaz) === "1" && etagZDukazuStazeni("") === null && etagZDukazuStazeni("1") === null,
+  );
+
+  const pametVyprazdneni = pametHistorie(archivOsmi);
+  const vyprazdneni = await provestVyprazdneniHistorie(pametVyprazdneni.io, etagZDukazuStazeni(dukaz ?? ""));
+  const prazdnyPoZapisu = pametVyprazdneni.archiv();
+  overit(
+    "vyprázdnění stažené verze",
+    vyprazdneni.stav === "vyprzdneno" &&
+      prazdnyPoZapisu !== null &&
+      prazdnyPoZapisu.verze === 1 &&
+      prazdnyPoZapisu.zaznamy.length === 0 &&
+      pametVyprazdneni.zapisu() === 1,
+  );
+
+  const pametBezDukazu = pametHistorie(archivOsmi);
+  const bezDukazu = await provestVyprazdneniHistorie(pametBezDukazu.io, null);
+  overit(
+    "odmítnutí bez předchozího stažení",
+    bezDukazu.stav === "odmitnuto" &&
+      bezDukazu.duvod === "bezStazeni" &&
+      pametBezDukazu.zapisu() === 0 &&
+      pametBezDukazu.archiv()?.zaznamy.length === 1,
+  );
+
+  const pametZmeny = pametHistorie(archivOsmi);
+  await pripojitZaznamHistorie(pametZmeny.io, novyZaznam);
+  const poZmene = await provestVyprazdneniHistorie(pametZmeny.io, "1");
+  overit(
+    "odmítnutí po změně historie",
+    poZmene.stav === "odmitnuto" &&
+      poZmene.duvod === "zmeneno" &&
+      pametZmeny.archiv()?.zaznamy.length === 2,
+  );
+
+  let soubezny: { etag: string; archiv: NaKoleArchivHistorie } = {
+    etag: "a",
+    archiv: { verze: 1, zaznamy: [staryZaznam] },
+  };
+  let prvniCteni = true;
+  let zapisuSoubehu = 0;
+  const soubehVyprazdneni = await provestVyprazdneniHistorie(
+    {
+      jeKonflikt: (chyba) => chyba instanceof BlobPreconditionFailedError,
+      async nacist() {
+        const snimek: CteniNaKoleHistorie = {
+          stav: "platny",
+          etag: soubezny.etag,
+          archiv: soubezny.archiv,
+          velikostBajtu: 1,
+        };
+        if (prvniCteni) {
+          prvniCteni = false;
+          soubezny = { etag: "b", archiv: { verze: 1, zaznamy: [staryZaznam, novyZaznam] } };
+        }
+        return snimek;
+      },
+      async ulozit(novy, etag) {
+        zapisuSoubehu += 1;
+        if (etag !== soubezny.etag) throw new BlobPreconditionFailedError();
+        soubezny = { etag: "c", archiv: novy };
+      },
+    },
+    "a",
+  );
+  overit(
+    "ochrana při souběžném zápisu",
+    soubehVyprazdneni.stav === "odmitnuto" &&
+      soubehVyprazdneni.duvod === "zmeneno" &&
+      zapisuSoubehu === 1 &&
+      soubezny.etag === "b" &&
+      soubezny.archiv.zaznamy.length === 2,
+  );
+
+  const pametNeplatna = pametHistorie("neplatny");
+  const neplatneVyprazdneni = await provestVyprazdneniHistorie(pametNeplatna.io, "1");
+  overit(
+    "odmítnutí neplatného archivu",
+    neplatneVyprazdneni.stav === "odmitnuto" &&
+      neplatneVyprazdneni.duvod === "neplatne" &&
+      pametNeplatna.zapisu() === 0 &&
+      rozhodnoutVyprazdneniHistorie({ stav: "nedostupne" }, "1").typ === "odmitnout",
+  );
+
+  const dalsi = await pripojitZaznamHistorie(pametVyprazdneni.io, novyZaznam);
+  overit(
+    "nový sběr historie od nuly",
+    dalsi === "zapsano" &&
+      pametVyprazdneni.archiv()?.zaznamy.length === 1 &&
+      pametVyprazdneni.archiv()?.zaznamy[0]?.cas === novyZaznam.cas &&
+      JSON.stringify(prazdnyArchivHistorie()) === '{"verze":1,"zaznamy":[]}',
+  );
+
   const blob = readFileSync(join(koren, "src/lib/na-kole/historie/blob.ts"), "utf8");
   const route = readFileSync(join(koren, "src/app/api/na-kole/historie/stahnout/route.ts"), "utf8");
+  const akce = readFileSync(join(koren, "src/app/na-kole/admin/sprava/zaloha/actions.ts"), "utf8");
+  const dukazSoubor = readFileSync(join(koren, "src/lib/na-kole/historie/dukaz.ts"), "utf8");
   const zaloha = readFileSync(join(koren, "src/app/na-kole/admin/sprava/zaloha/page.tsx"), "utf8");
   const prehledSoubor = readFileSync(
     join(koren, "src/components/na-kole/admin/NaKoleUceniPrehled.tsx"),
@@ -580,9 +718,28 @@ async function hlavni(): Promise<void> {
     route.includes("jeAdminPrihlasen") &&
       route.includes("jeNaKoleTestovaciBeh") &&
       route.includes("jsonKeStazeniHistorie") &&
+      route.includes("nazevSouboruHistorie") &&
+      route.includes("X-Na-Kole-Historie-Dukaz") &&
       route.includes("no-store") &&
       route.includes("attachment") &&
-      !route.includes("put("),
+      !route.includes("put(") &&
+      !route.includes("del("),
+  );
+  overit(
+    "vyprázdnění jen pro správce a testovací historii",
+    blob.includes("jeAdminPrihlasen") &&
+      blob.includes("jeNaKoleTestovaciBeh") &&
+      blob.includes("vyprazdnitNaKoleHistorii") &&
+      blob.includes("etagZDukazuStazeni") &&
+      blob.includes("provestVyprazdneniHistorie") &&
+      !blob.includes("del(") &&
+      !blob.includes("na-kole/dokument.json") &&
+      !blob.includes("na-kole/zalohy") &&
+      !blob.includes("brana-uceni") &&
+      !akce.includes("na-kole/dokument.json") &&
+      !akce.includes("na-kole/zalohy") &&
+      !akce.includes("brana-uceni") &&
+      !dukazSoubor.includes("brana-uceni"),
   );
   overit(
     "sekce Učení v Záloze",
@@ -592,8 +749,11 @@ async function hlavni(): Promise<void> {
       prehledSoubor.includes("Období") &&
       prehledSoubor.includes("Velikost") &&
       prehledSoubor.includes("Stáhnout JSON") &&
+      prehledSoubor.includes("Vyprázdnit historii") &&
+      prehledSoubor.includes("Před vyprázdněním mějte stažený soubor bezpečně uložený") &&
+      prehledSoubor.includes("Opravdu vyprázdnit") &&
       !prehledSoubor.includes("Smazat") &&
-      !prehledSoubor.includes("Vyprázdnit") &&
+      !prehledSoubor.includes("nk-chyba") &&
       !sekce.includes('id: "uceni"'),
   );
   overit("upozornění není červená chyba", !upozorneni.includes("nk-chyba"));

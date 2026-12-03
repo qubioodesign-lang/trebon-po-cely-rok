@@ -1106,7 +1106,11 @@ overit(
     plan.includes("období zápisů") &&
     plan.includes("velikost") &&
     plan.includes("Výpis historie tam není") &&
-    plan.includes("Vyprázdnění archivu tam není") &&
+    plan.includes("Online historie slouží pouze ke sběru") &&
+    plan.includes("Dlouhodobý archiv uchovává autor mimo online úložiště") &&
+    plan.includes("Stažení historii nemění") &&
+    plan.includes("přesně staženou verzi") &&
+    plan.includes("platný prázdný archiv") &&
     plan.includes("úspěšné uložení místa se neruší") &&
     plan.includes("Napojení na AI API tam není"),
 );

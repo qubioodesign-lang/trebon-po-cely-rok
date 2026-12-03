@@ -16,6 +16,28 @@ export const NA_KOLE_HLASKA_HISTORIE_ODSTRANENI =
   "Historie se nepodařila zapsat. Odstranění místa zůstalo.";
 export const NA_KOLE_HLASKA_HISTORIE_NECTENA =
   "Historii se nepodařilo načíst. Soubor nebyl přepsán.";
+export const NA_KOLE_HLASKA_HISTORIE_BEZ_STAZENI =
+  "Nejdřív stáhněte historii a uložte soubor v počítači. Teprve potom ji lze vyprázdnit.";
+export const NA_KOLE_HLASKA_HISTORIE_ZMENENA =
+  "Po stažení přibyl novější záznam. Historie zůstala. Stáhněte ji znovu a teprve potom ji vyprázdněte.";
+export const NA_KOLE_HLASKA_HISTORIE_PRAZDNA =
+  "Historie je už prázdná. Nic se neměnilo.";
+export const NA_KOLE_HLASKA_HISTORIE_NEPLATNA =
+  "Historie je nečitelná. Soubor nebyl přepsán.";
+export const NA_KOLE_HLASKA_HISTORIE_VYPRADZNENA = "Online historie je prázdná.";
+export const NA_KOLE_HLASKA_HISTORIE_NEPRIHLASEN =
+  "Přihlášení správce je nutné. Historie zůstala.";
+export const NA_KOLE_HLASKA_HISTORIE_MIMO_TEST =
+  "Historie je dostupná jen v testovacím náhledu. Soubor nebyl přepsán.";
+
+export type DuvodOdmitnutiVyprazdneni =
+  | "bezStazeni"
+  | "zmeneno"
+  | "prazdne"
+  | "neplatne"
+  | "nedostupne"
+  | "neprihlasen"
+  | "mimoTest";
 
 export type NaKoleTypOperaceHistorie = "ulozeni" | "odstraneni";
 
@@ -211,6 +233,56 @@ export function textVelikostiSouboru(bajty: number): string {
   const megabajty = bajty / (1024 * 1024);
   const text = megabajty >= 10 ? String(Math.round(megabajty)) : megabajty.toFixed(1);
   return `${text.replace(".", ",")} MB`;
+}
+
+/** Název staženého souboru podle okamžiku v Europe/Prague. */
+export function nazevSouboruHistorie(okamzik: Date): string {
+  const casti = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Prague",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(okamzik);
+  const cislo = (typ: Intl.DateTimeFormatPartTypes) => {
+    const hodnota = Number(casti.find((cast) => cast.type === typ)?.value ?? "0");
+    return String(typ === "hour" ? hodnota % 24 : hodnota).padStart(2, "0");
+  };
+  return `na-kole-uceni-${cislo("year")}-${cislo("month")}-${cislo("day")}-${cislo("hour")}-${cislo("minute")}-${cislo("second")}.json`;
+}
+
+/**
+ * Vyprázdnění jen pro etag vydaný stažením.
+ * Prázdný, neplatný a nedostupný archiv se nezapisuje.
+ * Jiný etag znamená, že po stažení historie přibyla, a zápis se nekoná.
+ */
+export function rozhodnoutVyprazdneniHistorie(
+  cteni: CteniNaKoleHistorie,
+  etagStazeni: string | null,
+): { typ: "zapsat"; etag: string } | { typ: "odmitnout"; duvod: DuvodOdmitnutiVyprazdneni } {
+  if (cteni.stav === "neplatny") return { typ: "odmitnout", duvod: "neplatne" };
+  if (cteni.stav === "nedostupne") return { typ: "odmitnout", duvod: "nedostupne" };
+  if (cteni.stav === "neexistuje" || cteni.archiv.zaznamy.length === 0) {
+    return { typ: "odmitnout", duvod: "prazdne" };
+  }
+  if (etagStazeni === null || etagStazeni.trim() === "") {
+    return { typ: "odmitnout", duvod: "bezStazeni" };
+  }
+  if (cteni.etag !== etagStazeni) return { typ: "odmitnout", duvod: "zmeneno" };
+  return { typ: "zapsat", etag: cteni.etag };
+}
+
+export function textOdmitnutiVyprazdneni(duvod: DuvodOdmitnutiVyprazdneni): string {
+  if (duvod === "bezStazeni") return NA_KOLE_HLASKA_HISTORIE_BEZ_STAZENI;
+  if (duvod === "zmeneno") return NA_KOLE_HLASKA_HISTORIE_ZMENENA;
+  if (duvod === "prazdne") return NA_KOLE_HLASKA_HISTORIE_PRAZDNA;
+  if (duvod === "neprihlasen") return NA_KOLE_HLASKA_HISTORIE_NEPRIHLASEN;
+  if (duvod === "mimoTest") return NA_KOLE_HLASKA_HISTORIE_MIMO_TEST;
+  if (duvod === "neplatne") return NA_KOLE_HLASKA_HISTORIE_NEPLATNA;
+  return NA_KOLE_HLASKA_HISTORIE_NECTENA;
 }
 
 /**
