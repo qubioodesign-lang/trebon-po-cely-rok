@@ -16,6 +16,7 @@ Větev `na-kole-etapa-1`. Plán nemění produkci ani `main`.
 - 4D.2 Společné údaje. Dokončeno.
 - 4E.1 Pata a Aktualizováno. Dokončeno.
 - 4E.2 Vzkaz BRÁNĚ. Dokončeno.
+- Kontrolní milník po etapě 4. Uzavřeno. Připraveno pro zadávání skutečných dat.
 
 ## 3B.2 Sezony a výjimky
 
@@ -250,4 +251,61 @@ Při závěrečné integraci se ještě prakticky ověří křížek, skutečné
 
 Testovací místa Alfa, Beta a Žába zůstávají pro další testy.
 
-Další etapa se nezahajuje.
+## Kontrolní milník po etapě 4
+
+Uzavřeno. Závěrečná inventura byla pouze ke čtení a nic nezapisovala. Verdikt je připraveno pro zadávání skutečných dat. Referenční značka je `na-kole-pripraveno-pro-redakci`.
+
+Redaktor dokončil úklid prostřednictvím administrace. Prakticky potvrzeno:
+
+- Místa 0
+- Záchranné zálohy 0
+- Učení 0 záznamů
+- prázdná historie 24 B
+
+Od tohoto milníku jsou všechna nově zadávaná redakční data skutečná a nepostradatelná. Patří do Preview větve `na-kole-etapa-1` a soukromého úložiště `brana-na-kole-test`.
+
+Před každou další implementační etapou se vytvoří a stáhne aktuální záchranná záloha a uloží se mimo online úložiště.
+
+### Bezpečnost dalšího vývoje
+
+- Zápis míst jde jen stávajícím příkazem nad `na-kole/dokument.json`.
+- Verze dokumentu zůstává 1, dokud čtení bezpečně přijme dosavadní soubor. Nové pole nesmí udělat uložená místa neplatnými.
+- Pozornost smí z míst jen číst. Upozornění a Analytika dostanou vlastní soubory a do dokumentu míst se nezapíší.
+- Obnova starší zálohy se nepoužije jako způsob vývoje. Před obnovou, vyprázdněním nebo změnou úložiště se stáhne čerstvá záchranná záloha mimo online úložiště.
+- Vyprázdnění Učení projde jen pro přesně staženou verzi, která je archivovaná mimo úložiště.
+- Skutečná místa se neodstraňují hromadným přepsáním dokumentu.
+
+### Budoucí přenos do produkce
+
+Přenos je proveditelný a v kódu zatím není. Nasazení této větve do produkce data samo nepřenese. Produkční běh testovací úložiště nečte a dokument NA KOLE nezapíše.
+
+Přenést se mají tři samostatné soukromé celky, beze změny identifikátorů:
+
+- `na-kole/dokument.json` se všemi místy, provozem, zdroji, kontrolami, interními lokalitami, viditelností a Výběrem
+- `na-kole/historie.json`
+- soubory v `na-kole/zalohy/`
+
+Identifikátor místa vznikne z názvu při založení, úprava ho nemění a druhé místo se stejným identifikátorem se nezaloží. Facebookové karty jsou jiný celek a k místům nepatří.
+
+Před prohlášením přenosu za hotový se ověří stejný počet míst, stejné identifikátory, stejný dokument, stejný počet a pořadí záznamů Učení včetně času a identifikátoru místa, stejné identifikátory záloh a u každé zálohy shodný vložený dokument. Veřejné čtyři pohledy v produkci se porovnají s Preview. Do té doby se testovací úložiště nemaže. Přenos se tímto milníkem neprovádí.
+
+### Odložené úkoly dalších etap
+
+- Pozornost
+- Upozornění
+- Analytika
+- praktické ověření zápisu, veřejné dostupnosti obrázku a celého facebookového mechanismu
+- přenos skutečných dat do produkčního úložiště
+
+### Odložené praktické testy závěrečné integrace
+
+- skutečné časové přechody Aktualizováno v 6:00, 15:30 a o půlnoci
+- živý počet srdcí a skutečný text prolnutí
+- praktický test křížku vzkazu na mobilu
+- skutečné odeslání vzkazu
+- doručení do stávající schránky
+- doručení stávající notifikace
+- návrat po úspěšném odeslání
+- otevření Mapy.com a návrat z nainstalované BRÁNY
+
+Etapa 5 se nezahajuje.
