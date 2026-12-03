@@ -24,9 +24,13 @@ Testovací místo bylo odstraněno. Seznam míst je prázdný.
 
 ## Praktické ověření 3B.4
 
-Grafika sekce Učení v záložce Záloha byla schválena na notebooku. Výchozí stav archivu je 0 záznamů a 0 B.
+Učení je dokončené. Grafika sekce v záložce Záloha prošla na notebooku i na Honor 70. Stažení, ochrana novějších záznamů, vyprázdnění a nový sběr od nuly prošly. Závěrečný stav je Místa 0 a Učení 0.
 
-Praktické provozní ověření se odkládá na zadávání skutečných míst. Obsluha na Honor 70 se ověří tam. Odstranění místa a zachování jeho historie zůstává otevřené. Testovací místo se nezakládá.
+## Praktické ověření 3C
+
+Vyhodnocování provozu a veřejné zobrazení skutečných dat prošly na notebooku i na Honor 70, včetně čtyř časových pohledů a zachování pohledu a hledaného výrazu.
+
+Pro pozdější test zůstává zachování pozice v dlouhém seznamu a zobrazení mapového pinu pouze u místa s platným odkazem.
 
 ## Zásady
 
@@ -101,7 +105,7 @@ U nového místa je otevřená část Místo. U existujícího místa jsou čás
 
 Údaje formuláře žijí mimo sbalení. Zavření části je nesmaže. Po opětovném otevření jsou na místě.
 
-Část Provoz obsahuje běžný týden, jeho platnost, sezony a mimořádné výjimky. Platnost stojí pod běžným týdnem a nad sezonami. Veřejné zobrazení zůstává pravdivě označené jako další etapa a neukazuje náhradní náhled.
+Část Provoz obsahuje běžný týden, jeho platnost, sezony a mimořádné výjimky. Platnost stojí pod běžným týdnem a nad sezonami. Veřejné zobrazení ukazuje stejné čtyři časové pohledy jako seznam míst.
 
 ## Zdroje
 

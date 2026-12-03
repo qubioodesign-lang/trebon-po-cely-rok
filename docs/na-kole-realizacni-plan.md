@@ -6,8 +6,8 @@ Větev `na-kole-etapa-1`. Plán nemění produkci ani `main`.
 
 - 3B.2 sezony a mimořádné výjimky v části Provoz. Dokončeno.
 - 3B.3 platnost běžné doby a kontroly. Dokončeno.
-- 3B.4 Učení. Sběr je ověřený. Vyprázdnění čeká na ruční zkoušku. Etapa není uzavřená.
-- 3C veřejné vyhodnocení čtyř časových pohledů. Zatím se nedělá.
+- 3B.4 Učení. Dokončeno.
+- 3C vyhodnocování provozu a veřejné zobrazení skutečných dat. Dokončeno.
 
 ## 3B.2 Sezony a výjimky
 
@@ -47,16 +47,42 @@ Stažení je jeden JSON v záložce Záloha. Na stránce je počet záznamů, ob
 
 Online historie slouží pouze ke sběru. Dlouhodobý archiv uchovává autor mimo online úložiště. Stažený soubor se jmenuje `na-kole-uceni-RRRR-MM-DD-HH-MM-SS.json` podle data a času stažení. Stažení historii nemění. Vyprázdnění je samostatné, vyžaduje potvrzení a projde jen pro přesně staženou verzi. Když se historie od stažení změní, vyprázdnění se odmítne a soubor zůstane. Výsledkem je platný prázdný archiv, ne smazaný soubor.
 
-Technicky je sběr hotový a automatické testy prošly. Grafika sekce Učení byla schválena na notebooku. Praktická zkouška sběru, stažení a zachování historie po odstranění místa prošla na osmi testovacích záznamech. Vyprázdnění čeká na ruční zkoušku. Etapa není definitivně uzavřená.
+Dokončeno. Automatické testy prošly. Autor potvrdil praktickou zkoušku na notebooku a na Honor 70. Ověřilo se:
 
-## Zadávání skutečných míst
+- grafika na notebooku a Honor 70
+- správný název staženého JSON
+- úplnost osmi historických záznamů
+- úplný stav odstraněného místa
+- zachování historie při stažení
+- deaktivace vyprázdnění po obnovení stránky
+- ochrana novějších záznamů
+- odmítnutí zastaralého požadavku
+- bezpečné vyprázdnění historie
+- zachování živého dokumentu míst
+- nový sběr historie od nuly
+- závěrečný úklid
 
-Až se budou zadávat skutečná místa, u Učení se ověří:
+Konečný stav je Místa 0 a Učení 0.
 
-- první historický záznam
-- uložení beze změny
-- záznam skutečné úpravy
-- úplnost staženého JSON
-- obsluha na Honor 70
+Vlastní strukturovaná historie je dlouhodobým podkladem pro budoucí analýzu a případné spojení s AI a veřejně dostupnými informacemi. Napojení na AI API tam není.
 
-Ověření odstranění místa a zachování jeho historie zůstává otevřené i při tom zadávání.
+## 3C Vyhodnocování provozu
+
+Dokončeno. Administrace i veřejné NA KOLE používají jeden vyhodnocovací mechanismus. Pořadí je platná výjimka, platná sezona, platný běžný provoz a jinak Nezjištěno. Veřejná stránka bere skutečná místa z veřejného výřezu. Skrytá místa se nezobrazují. Při chybě načtení se nevracejí ukázková místa.
+
+Praktická zkouška prošla. Ověřilo se:
+
+- čtyři veřejné časové pohledy
+- chronologie a slučování sousedních dnů
+- provoz přes půlnoc
+- přednost výjimky před sezonou
+- přednost sezony před běžným provozem
+- automatický návrat po skončení výjimky a sezony
+- vypršení platnosti na Nezjištěno
+- skrytí a obnovení místa
+- počet Dnes otevřeno
+- odstranění místa
+- ergonomie na Honor 70
+- zachování časového pohledu a hledaného výrazu
+
+Pro pozdější test zůstává otevřené zachování pozice v dlouhém seznamu a zobrazení mapového pinu pouze u místa s platným odkazem. Etapa 3D se nezahajuje.
