@@ -21,6 +21,7 @@ import {
   textOrientacnihoObdobi,
   zobrazeniPlovoucihoPredelu,
 } from "@/lib/na-kole/pohledy";
+import { textPoctuSrdciNaKole, textProlnutiNaKole } from "@/lib/na-kole/spolecne-udaje";
 import {
   NA_KOLE_HLASKA_VEREJNY_NEDOSTUPNY,
   NA_KOLE_HLASKA_VEREJNY_NEPLATNY,
@@ -527,12 +528,89 @@ stejne(
     obrazovka.includes("castiSeznamu.ostatni") &&
     obrazovka.includes("Nakouknout do Třeboně") &&
     obrazovka.includes("Dále A–Z") &&
-    obrazovka.includes("NA_KOLE_UKAZKOVE_PROLNUTI") &&
-    obrazovka.includes("NA_KOLE_UKAZKOVY_VZTAH") &&
+    obrazovka.includes("na-kole-propojeni-znacka") &&
+    obrazovka.includes("na-kole-orientace-srdce") &&
     obrazovka.includes("NA_KOLE_UKAZKOVA_AKTUALIZACE") &&
+    obrazovka.includes("{prolnuti ? <p className=\"na-kole-propojeni-popis\">{prolnuti}</p> : null}") &&
+    !obrazovka.includes("NA_KOLE_UKAZKOVE_PROLNUTI") &&
+    !obrazovka.includes("NA_KOLE_UKAZKOVY_VZTAH") &&
+    !obrazovka.includes("Náměstí se obléklo do bílé") &&
+    !obrazovka.includes("1\u00a0458") &&
+    !obrazovka.includes("pricistVztah") &&
+    !obrazovka.includes("/api/brana/vztah") &&
     !obrazovka.includes("Znáte zajímavou zastávku"),
   true,
 );
+
+const MEZERA = "\u00a0";
+stejne("skutečný počet má kulturní mezeru", textPoctuSrdciNaKole({ stav: "ok", pocet: 2134 }, false), `2${MEZERA}134`);
+stejne(
+  "skutečný základ mimo Preview zůstává",
+  textPoctuSrdciNaKole({ stav: "ok", pocet: 1247 }, false),
+  `1${MEZERA}247`,
+);
+stejne("malý počet mezeru nemá", textPoctuSrdciNaKole({ stav: "ok", pocet: 999 }, false), "999");
+stejne("nedostupný počet se neukáže", textPoctuSrdciNaKole({ stav: "chyba" }, false), null);
+stejne(
+  "izolované Preview neukáže základ",
+  textPoctuSrdciNaKole({ stav: "ok", pocet: 1247 }, true),
+  null,
+);
+stejne(
+  "izolované Preview neukáže ani jiný počet",
+  textPoctuSrdciNaKole({ stav: "ok", pocet: 2134 }, true),
+  null,
+);
+stejne("skutečný text prolnutí zůstane celý", textProlnutiNaKole("Rybník zamrzl a\ncesta vede dál"), "Rybník zamrzl a\ncesta vede dál");
+stejne("nedostupné prolnutí řádek nemá", textProlnutiNaKole(null), null);
+stejne("prázdné prolnutí řádek nemá", textProlnutiNaKole("  "), null);
+
+const stranka = readFileSync(join(root, "src/components/na-kole/NaKoleStranka.tsx"), "utf8");
+const spolecne = readFileSync(join(root, "src/lib/na-kole/spolecne-udaje.ts"), "utf8");
+const kulturniSrdce = readFileSync(join(root, "src/components/brana/BranaKotvaScrollProvider.tsx"), "utf8");
+const ukazky = readFileSync(join(root, "src/lib/na-kole/ukazkova-data.ts"), "utf8");
+const formatPoctu = 'String(pocet).replace(/\\B(?=(\\d{3})+(?!\\d))/g, "\\u00a0")';
+stejne(
+  "stránka čte společné údaje a v Preview počet schová",
+  stranka.includes("nacistVztahPocet()") &&
+    stranka.includes("nacistPozvankuPrvnihoProlnuti()") &&
+    stranka.includes("textPoctuSrdciNaKole(vztah, jeNaKoleTestovaciBeh())") &&
+    stranka.includes("textProlnutiNaKole(pozvanka?.popis)") &&
+    !stranka.includes("pricistVztah") &&
+    !stranka.includes("put(") &&
+    !spolecne.includes("blob-sit") &&
+    !spolecne.includes("1247"),
+  true,
+);
+stejne("formát počtu je stejný jako v kulturní BRÁNĚ", spolecne.includes(formatPoctu) && kulturniSrdce.includes(formatPoctu), true);
+stejne(
+  "ukázkové společné údaje jsou pryč",
+  !ukazky.includes("NA_KOLE_UKAZKOVY_VZTAH") &&
+    !ukazky.includes("NA_KOLE_UKAZKOVE_PROLNUTI") &&
+    !ukazky.includes("Náměstí se obléklo do bílé") &&
+    ukazky.includes("NA_KOLE_UKAZKOVA_AKTUALIZACE"),
+  true,
+);
+stejne(
+  "text prolnutí se přirozeně zalamuje",
+  styl.includes("white-space: pre-wrap") &&
+    styl.includes("overflow-wrap: break-word") &&
+    !styl.includes("line-clamp") &&
+    !styl.includes("text-overflow: ellipsis"),
+  true,
+);
+for (const cesta of [
+  "src/app/na-kole/page.tsx",
+  "src/app/na-kole/zitra/page.tsx",
+  "src/app/na-kole/vikend/page.tsx",
+  "src/app/na-kole/tyden/page.tsx",
+]) {
+  stejne(
+    `${cesta} sdílí stejné údaje`,
+    readFileSync(join(root, cesta), "utf8").includes("<NaKoleStranka"),
+    true,
+  );
+}
 
 if (process.exitCode) {
   console.error("Ověření provozu NA KOLE selhalo.");

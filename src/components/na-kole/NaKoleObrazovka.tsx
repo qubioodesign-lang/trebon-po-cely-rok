@@ -19,8 +19,6 @@ import {
 } from "@/lib/na-kole/pohledy";
 import {
   NA_KOLE_UKAZKOVA_AKTUALIZACE,
-  NA_KOLE_UKAZKOVE_PROLNUTI,
-  NA_KOLE_UKAZKOVY_VZTAH,
   NA_KOLE_UVOD_DODATEK,
   NA_KOLE_UVOD_RADEK,
 } from "@/lib/na-kole/ukazkova-data";
@@ -44,6 +42,8 @@ type NaKoleObrazovkaProps = {
   vetaDnes: NaKoleVetaDnes | null;
   vyber: NaKoleVypisMista[];
   ostatni: NaKoleVypisMista[];
+  pocetSrdci: string | null;
+  prolnuti: string | null;
 };
 
 function RadekMista({ misto }: { misto: NaKoleVypisMista }) {
@@ -89,6 +89,8 @@ export function NaKoleObrazovka({
   vetaDnes,
   vyber,
   ostatni,
+  pocetSrdci,
+  prolnuti,
 }: NaKoleObrazovkaProps) {
   const [nocRezim, setNocRezim] = useState(vychoziNoc);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -201,7 +203,9 @@ export function NaKoleObrazovka({
                   strokeLinecap="round"
                 />
               </svg>
-              <span className="na-kole-orientace-pocet">{NA_KOLE_UKAZKOVY_VZTAH}</span>
+              {pocetSrdci ? (
+                <span className="na-kole-orientace-pocet">{pocetSrdci}</span>
+              ) : null}
             </span>
           </p>
         </div>
@@ -263,7 +267,7 @@ export function NaKoleObrazovka({
                   />
                 </svg>
                 <p className="na-kole-propojeni-text">Nakouknout do Třeboně</p>
-                <p className="na-kole-propojeni-popis">{NA_KOLE_UKAZKOVE_PROLNUTI}</p>
+                {prolnuti ? <p className="na-kole-propojeni-popis">{prolnuti}</p> : null}
               </div>
               <p className="na-kole-predel">Dále A–Z</p>
             </>
