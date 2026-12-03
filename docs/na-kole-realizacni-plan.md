@@ -13,6 +13,7 @@ Větev `na-kole-etapa-1`. Plán nemění produkci ani `main`.
 - 4B Výběr. Dokončeno.
 - 4C Mapy.com. Dokončeno.
 - 4D.1 Plovoucí předěl. Dokončeno.
+- 4D.2 Společné údaje. Dokončeno.
 
 ## 3B.2 Sezony a výjimky
 
@@ -195,4 +196,20 @@ Praktická zkouška ověřila čtyři stavy:
 
 Grafika seznamu Místa je schválená na notebooku a na Honor 70 a je zapsaná v etalonu. Testovací místa Alfa, Beta a Žába zůstávají pro další testy.
 
-Etapa 4D.2 se nezahajuje.
+## 4D.2 Společné údaje
+
+Dokončeno. Počet srdcí a text prolnutí berou stejné čtení jako kulturní BRÁNA. Provizorní počet a ukázková věta jsou pryč. Když údaj není dostupný, počet se neukáže a řádek prolnutí se nevykreslí. Schválená grafika zůstala. Izolace testovacího prostředí zůstala.
+
+Autor potvrdil praktickou zkoušku na notebooku a na Honor 70. Ověřilo se:
+
+- odstranění provizorního počtu srdcí
+- odstranění ukázkového textu prolnutí
+- správné zobrazení bez dostupných údajů
+- zachování schválené grafiky
+- zachování izolace testovacího prostředí
+
+Živý počet srdcí a skutečný text prolnutí se ověří při závěrečné integraci s kulturní BRÁNOU.
+
+Testovací místa Alfa, Beta a Žába zůstávají pro další testy.
+
+Etapa 4E se nezahajuje.

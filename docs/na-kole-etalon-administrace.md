@@ -66,6 +66,12 @@ Seznam Místa prošel na notebooku i na Honor 70. Šířka je nejvýš 600 px, s
 
 Čtyři stavy plovoucího předělu jsou ověřené. Testovací místa Alfa, Beta a Žába zůstávají pro další testy.
 
+## Praktické ověření 4D.2
+
+Společné údaje prošly na notebooku i na Honor 70. Provizorní počet srdcí a ukázkový text prolnutí jsou pryč. Bez dostupného údaje se počet neukáže a řádek prolnutí se nevykreslí. Schválená grafika zůstala. Izolace testovacího prostředí zůstala.
+
+Živý počet srdcí a skutečný text prolnutí se ověří při závěrečné integraci s kulturní BRÁNOU. Testovací místa Alfa, Beta a Žába zůstávají pro další testy.
+
 ## Zásady
 
 Maximální prostorová úspornost. Mobil a notebook jsou rovnocenné. Související prvky patří k sobě. Redaktor má mít minimum kliknutí a posouvání. Složitost nese systém, nikoliv redaktor.
