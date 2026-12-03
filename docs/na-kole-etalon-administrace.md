@@ -46,6 +46,12 @@ Při prvním hledání výrazu stankov se místo nenašlo. Po Ctrl + F5 se stejn
 
 Závěrečný stav je Místa 0, Záchranné zálohy 0 a Učení 0.
 
+## Praktické ověření 4B
+
+Výběr prošel na notebooku i na Honor 70. Grafika byla na obou schválena a obsluha na mobilu byla pohodlná. Zařazování, odebírání, změna redakčního pořadí, okamžité ukládání, shoda zařízení, stejné pořadí ve čtyřech pohledech, nepřítomnost duplicit, zachování viditelnosti a návrat do abecedy prošly. Učení mělo 11 záznamů a po kontrole bylo vyprázdněno.
+
+Závěrečný stav je Místa 0, Záchranné zálohy 0 a Učení 0.
+
 ## Zásady
 
 Maximální prostorová úspornost. Mobil a notebook jsou rovnocenné. Související prvky patří k sobě. Redaktor má mít minimum kliknutí a posouvání. Složitost nese systém, nikoliv redaktor.
@@ -63,6 +69,7 @@ Pozadí administrace je krémové `#FAF8F5`. Text je `#2F2F2F`, jemnější text
 - Popisky polí: 14 px, váha 400, řádkování 1,25.
 - Text ve vstupních polích a poznámkách: 16 px, řádkování 1,25.
 - Tlačítka: 14 px, barva `#6B6B6B`.
+- Kompaktní ovládací prvky Výběru: písmo 12 px, viditelný rámeček 25 px, vnitřní odsazení 4 px, dotyková plocha 44 px, mezera mezi tlačítky 8 px. Na úzkém displeji se přirozeně zalamují. Tento styl platí jen pro ně. Ostatní tlačítka administrace zůstávají u společného tlačítka.
 - Řádky seznamu a názvy zdrojů: 14 px.
 
 ## Společné styly
@@ -76,6 +83,7 @@ Pozadí administrace je krémové `#FAF8F5`. Text je `#2F2F2F`, jemnější text
 | `nk-akce` | řada tlačítek | mezera 8 px, zalamuje se |
 | `nk-nadpis-radek` | nadpis a přilehlé tlačítko | mezera 12 px |
 | `nk-tlacitko` | tlačítko | dotyková výška 44 px, vodorovné odsazení 12 px |
+| `nk-tlacitko-vyber` | kompaktní akce Výběru | písmo 12 px, rámeček 25 px, odsazení 4 px, dotyk 44 px, mezera 8 px |
 | `nk-cast` | řádek sbalovací části | výška 44 px, nadpis a šipka 4 px od sebe |
 | `nk-ikonka` | ikona odkazu a tužka | plocha 44 × 44 px, kresba 16 px |
 | `nk-zdroj-radek` | řádek zdroje | název a ikony vlevo u sebe |

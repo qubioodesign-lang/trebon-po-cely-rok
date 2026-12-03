@@ -10,6 +10,7 @@ Větev `na-kole-etapa-1`. Plán nemění produkci ani `main`.
 - 3C vyhodnocování provozu a veřejné zobrazení skutečných dat. Dokončeno.
 - 3D administrace záchranných záloh. Dokončeno.
 - 4A interní lokalita. Dokončeno.
+- 4B Výběr. Dokončeno.
 
 ## 3B.2 Sezony a výjimky
 
@@ -138,4 +139,24 @@ Při prvním hledání výrazu stankov se místo nenašlo. Po Ctrl + F5 se stejn
 
 Konečný stav je Místa 0, Záchranné zálohy 0 a Učení 0.
 
-Etapa 4B se nezahajuje.
+## 4B Výběr
+
+Dokončeno. Záložka Výběr má část Výběr a část Ostatní místa. Ve Výběru je počet zařazených míst, redakční pořadí, posun nahoru a dolů a odebrání. Ostatní místa jsou seřazená podle názvu a nové místo se zařadí na konec. Každá změna se uloží hned. Zařazení nemění viditelnost místa. Veřejné pohledy Dnes, Zítra, Víkend a Týden mají stejné pořadí. Každé místo je veřejně jednou. Odebrané místo se vrací do abecedy.
+
+Autor potvrdil praktickou zkoušku na notebooku a na Honor 70. Ověřilo se:
+
+- schválená grafika na notebooku a Honor 70
+- pohodlná obsluha na mobilu
+- zařazování a odebírání míst
+- změna redakčního pořadí
+- okamžité ukládání
+- shoda mezi zařízeními
+- stejné pořadí ve všech čtyřech pohledech
+- žádné duplicity
+- zachování viditelnosti míst
+- správný návrat do abecedy
+- kontrola 11 záznamů Učení
+
+Konečný stav je Místa 0, Záchranné zálohy 0 a Učení 0.
+
+Etapa 4C se nezahajuje.
