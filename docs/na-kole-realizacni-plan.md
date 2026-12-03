@@ -5,13 +5,35 @@ Větev `na-kole-etapa-1`. Plán nemění produkci ani `main`.
 ## Pořadí
 
 - 3B.2 sezony a mimořádné výjimky v části Provoz. Dokončeno.
-- 3B.3 platnost běžné doby a kontroly. Zatím se nedělá.
-- 3B.4 Učení. Návrh je schválený, realizace až po 3B.3 a před veřejným vyhodnocením 3C.
+- 3B.3 platnost běžné doby a kontroly. Dokončeno.
+- 3B.4 Učení. Návrh je schválený, realizace až po 3B.3 a před veřejným vyhodnocením 3C. Zatím se nedělá.
 - 3C veřejné vyhodnocení čtyř časových pohledů. Zatím se nedělá.
 
 ## 3B.2 Sezony a výjimky
 
-Dokončeno. V části Provoz je běžný týden, sezony a mimořádné výjimky, včetně číselného zadávání času a data. Praktická zkouška na notebooku a Honor 70 prošla. Testovací místo bylo odstraněno a seznam míst je prázdný. Etapa 3B.3 se nedělá.
+Dokončeno. V části Provoz je běžný týden, sezony a mimořádné výjimky, včetně číselného zadávání času a data. Praktická zkouška na notebooku a Honor 70 prošla. Testovací místo bylo odstraněno a seznam míst je prázdný.
+
+## 3B.3 Platnost a kontroly
+
+Dokončeno. V části Provoz je pod běžným týdnem a nad sezonami platnost běžného týdne. Nové místo začíná jako neomezené. U volby Od–do jsou povinná obě data. Prázdný konec se neukládá jako jeden den. Sezony a výjimky prázdný konec dál berou jako jeden den.
+
+V části Zdroje a kontrola jsou nepovinná data posledního ověření a příštího termínu a pravidelnost 7, 14, 30 nebo 90 dní, nebo individuální termín. Termíny se zadávají ručně. Volba intervalu ani uložení datum neposouvá. Platnost a kontrolní údaje jsou nezávislé. Ostatní údaje místa zůstávají.
+
+Praktická zkouška na notebooku a Honor 70 prošla. Grafika a ergonomie byly na obou schváleny. Ověřilo se:
+
+- uložení omezené platnosti
+- nezávislost platnosti a kontrolních údajů v obou směrech
+- změny termínu a pravidelnosti kontroly
+- návrat na neomezenou platnost
+- odmítnutí prázdného konce platnosti
+- odmítnutí neexistujícího data
+- odmítnutí konce před začátkem
+- zkrácené šestimístné zadávání data
+- odstranění nepovinného data kontroly
+- zachování ostatních údajů
+- červená chybová hlášení
+
+Testovací místo bylo odstraněno a seznam míst je prázdný. Etapa 3B.4 se nedělá.
 
 ## 3B.4 Učení
 

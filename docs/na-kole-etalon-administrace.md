@@ -16,6 +16,12 @@ Sezony a mimořádné výjimky prošly praktickou zkouškou na notebooku i na Ho
 
 Testovací místo bylo odstraněno. Seznam míst je prázdný.
 
+## Praktické ověření 3B.3
+
+Platnost běžného týdne a termíny kontrol prošly praktickou zkouškou na notebooku i na Honor 70. Grafika a ergonomie byly na obou schváleny.
+
+Testovací místo bylo odstraněno. Seznam míst je prázdný.
+
 ## Zásady
 
 Maximální prostorová úspornost. Mobil a notebook jsou rovnocenné. Související prvky patří k sobě. Redaktor má mít minimum kliknutí a posouvání. Složitost nese systém, nikoliv redaktor.
@@ -89,7 +95,7 @@ U nového místa je otevřená část Místo. U existujícího místa jsou čás
 
 Údaje formuláře žijí mimo sbalení. Zavření části je nesmaže. Po opětovném otevření jsou na místě.
 
-Část Provoz obsahuje běžný týden, sezony a mimořádné výjimky. Veřejné zobrazení zůstává pravdivě označené jako další etapa a neukazuje náhradní náhled.
+Část Provoz obsahuje běžný týden, jeho platnost, sezony a mimořádné výjimky. Platnost stojí pod běžným týdnem a nad sezonami. Veřejné zobrazení zůstává pravdivě označené jako další etapa a neukazuje náhradní náhled.
 
 ## Zdroje
 
@@ -97,7 +103,7 @@ Uložený zdroj je jeden řádek: název, hned za ním ikona externího odkazu a
 
 Název i ikona otevřou skutečný https odkaz v nové záložce. Tužka rozbalí editaci toho zdroje, včetně poznámky. Poznámka nezvětšuje zavřený řádek. Přidat zdroj otevře nový formulář. Zdroj lze odebrat. Otevření odkazu v nové záložce nerozbije rozpracovanou editaci.
 
-Náročnost správy a interní poznámka jsou v části Zdroje a kontrola.
+Náročnost správy, poslední ověření, termín příští kontroly, pravidelnost kontroly a interní poznámka jsou v části Zdroje a kontrola. Obě data kontroly jsou nepovinná. Pravidelnost je 7, 14, 30 nebo 90 dní, nebo individuální termín. Termín se zadává ručně a volba intervalu ho neposouvá.
 
 ## Mobil
 
@@ -123,11 +129,11 @@ Tato pravidla platí pro další části administrace.
 
 Při vstupu do vyplněného pole se označí celá původní hodnota. Nový zápis ji nahradí. Samotné klepnutí hodnotu nesmaže. Další klepnutí do už otevřeného pole nechá upravit jednotlivou číslici.
 
-Zápis se sjednotí při opuštění pole i při uložení. Uložený čas má tvar HH:MM a uložené datum tvar RRRR-MM-DD. Sbalený souhrn ukazuje datum s mezerami, například 1. 6. 2026. Prázdný konec období znamená jeden den.
+Zápis se sjednotí při opuštění pole i při uložení. Uložený čas má tvar HH:MM a uložené datum tvar RRRR-MM-DD. Sbalený souhrn ukazuje datum s mezerami, například 1. 6. 2026. Prázdný konec období znamená jeden den u sezon a výjimek. U omezené platnosti běžného týdne jsou začátek i konec povinné a prázdný konec se jako jeden den neuloží.
 
 Neplatný rozepsaný údaj zůstane v poli. Neúspěšné uložení má červené hlášení podle pravidla výše.
 
-Běžný týden, sezony, výjimky i další části administrace používají stejná společná pole času a data. Nové zadávání se nezavádí.
+Běžný týden, jeho platnost, sezony, výjimky, kontroly i další části administrace používají stejná společná pole času a data. Nové zadávání se nezavádí.
 
 ## Hranice etalonu
 
