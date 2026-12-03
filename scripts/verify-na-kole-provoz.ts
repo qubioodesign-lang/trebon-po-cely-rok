@@ -6,7 +6,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { BranaDatum } from "@/lib/brana/cas";
+import { dalsiZmenaAktualizaceVPraze, textAktualizaceVPraze } from "@/lib/brana/aktualizace";
+import { okamzikZPrahy, type BranaDatum } from "@/lib/brana/cas";
 import {
   NA_KOLE_DNY,
   verejnyPohledNaKole,
@@ -530,15 +531,13 @@ stejne(
     obrazovka.includes("Dále A–Z") &&
     obrazovka.includes("na-kole-propojeni-znacka") &&
     obrazovka.includes("na-kole-orientace-srdce") &&
-    obrazovka.includes("NA_KOLE_UKAZKOVA_AKTUALIZACE") &&
     obrazovka.includes("{prolnuti ? <p className=\"na-kole-propojeni-popis\">{prolnuti}</p> : null}") &&
     !obrazovka.includes("NA_KOLE_UKAZKOVE_PROLNUTI") &&
     !obrazovka.includes("NA_KOLE_UKAZKOVY_VZTAH") &&
     !obrazovka.includes("Náměstí se obléklo do bílé") &&
     !obrazovka.includes("1\u00a0458") &&
     !obrazovka.includes("pricistVztah") &&
-    !obrazovka.includes("/api/brana/vztah") &&
-    !obrazovka.includes("Znáte zajímavou zastávku"),
+    !obrazovka.includes("/api/brana/vztah"),
   true,
 );
 
@@ -588,7 +587,8 @@ stejne(
   !ukazky.includes("NA_KOLE_UKAZKOVY_VZTAH") &&
     !ukazky.includes("NA_KOLE_UKAZKOVE_PROLNUTI") &&
     !ukazky.includes("Náměstí se obléklo do bílé") &&
-    ukazky.includes("NA_KOLE_UKAZKOVA_AKTUALIZACE"),
+    !ukazky.includes("NA_KOLE_UKAZKOVA_AKTUALIZACE") &&
+    !ukazky.includes("9:40"),
   true,
 );
 stejne(
@@ -611,6 +611,74 @@ for (const cesta of [
     true,
   );
 }
+
+const pata = obrazovka.indexOf('className="na-kole-pata"');
+const vyzva = obrazovka.slice(pata, obrazovka.indexOf('className="na-kole-pata-aktualizace"'));
+stejne(
+  "pata je ve scrollovaném obsahu i bez seznamu",
+  pata > obrazovka.indexOf("castiSeznamu.ostatni") &&
+    pata < obrazovka.indexOf("</NaKoleSwipe>") &&
+    !vyzva.includes("castiSeznamu") &&
+    vyzva.includes("Znáte zajímavou zastávku?") &&
+    vyzva.includes("Zanechte vzkaz") &&
+    vyzva.includes("<BranaIkonaObalka />") &&
+    vyzva.includes("na-kole-uvod-ikona--pivo") &&
+    vyzva.includes("na-kole-uvod-ikona--jidlo") &&
+    !vyzva.includes("<a") &&
+    !vyzva.includes("<button") &&
+    !vyzva.includes("href"),
+  true,
+);
+stejne(
+  "hlavička a pata čtou jeden stav Aktualizováno",
+  (obrazovka.match(/<BranaAktualizaceProvider>/g) ?? []).length === 1 &&
+    (obrazovka.match(/<BranaTextAktualizace \/>/g) ?? []).length === 2 &&
+    obrazovka.includes('className="na-kole-aktualizace"') &&
+    !obrazovka.includes("9:40") &&
+    !obrazovka.includes("NA_KOLE_UKAZKOVA_AKTUALIZACE"),
+  true,
+);
+stejne(
+  "pata nemá rámeček, kartu ani pevnou pozici",
+  styl.includes(".na-kole-pata {") &&
+    styl.includes(".na-kole-pata-vyzva {") &&
+    styl.includes("background: none") &&
+    styl.includes("border: 0") &&
+    styl.includes(".na-kole-pata-aktualizace {") &&
+    styl.includes("height: 18px") &&
+    styl.includes("height: calc(18px * 1.1)") &&
+    styl.includes("height: calc(18px * 0.86)") &&
+    styl.includes('data-na-kole-vzhled="den"') &&
+    styl.includes('data-na-kole-vzhled="noc"') &&
+    !styl.slice(styl.indexOf(".na-kole-pata {"), styl.indexOf(".na-kole-dnes-veta")).includes("position: fixed") &&
+    !styl.slice(styl.indexOf(".na-kole-pata {"), styl.indexOf(".na-kole-dnes-veta")).includes("position: sticky"),
+  true,
+);
+const predSestou = okamzikZPrahy(2026, 8, 1, 5, 59);
+const sesta = okamzikZPrahy(2026, 8, 1, 6, 0);
+const predOdpolednem = okamzikZPrahy(2026, 8, 1, 15, 29);
+const odpoledne = okamzikZPrahy(2026, 8, 1, 15, 30);
+const pulnocDne = okamzikZPrahy(2026, 8, 1, 0, 0);
+stejne("před 6:00", textAktualizaceVPraze(predSestou), "Aktualizováno včera v 15:30");
+stejne("od 6:00", textAktualizaceVPraze(sesta), "Aktualizováno dnes v 6:00");
+stejne("před 15:30", textAktualizaceVPraze(predOdpolednem), "Aktualizováno dnes v 6:00");
+stejne("od 15:30", textAktualizaceVPraze(odpoledne), "Aktualizováno dnes v 15:30");
+stejne("půlnoc", textAktualizaceVPraze(pulnocDne), "Aktualizováno včera v 15:30");
+stejne(
+  "další změna před 6:00 je 6:00",
+  dalsiZmenaAktualizaceVPraze(predSestou).getTime(),
+  sesta.getTime(),
+);
+stejne(
+  "další změna v 6:00 je 15:30",
+  dalsiZmenaAktualizaceVPraze(sesta).getTime(),
+  odpoledne.getTime(),
+);
+stejne(
+  "další změna v 15:30 je půlnoc",
+  dalsiZmenaAktualizaceVPraze(odpoledne).getTime(),
+  okamzikZPrahy(2026, 8, 2, 0, 0).getTime(),
+);
 
 if (process.exitCode) {
   console.error("Ověření provozu NA KOLE selhalo.");

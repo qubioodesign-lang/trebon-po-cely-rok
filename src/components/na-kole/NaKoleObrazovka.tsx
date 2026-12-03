@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { BranaTextAktualizace, BranaAktualizaceProvider } from "@/components/brana/BranaTextAktualizace";
 import { BranaIkonaObalka, BranaIkonaSdileni } from "@/components/brana/BranaIkony";
 import { BranaAtmosferaVez } from "@/components/brana/BranaAtmosferaVez";
 import {
@@ -17,11 +18,7 @@ import {
   type NaKoleVypisMista,
   type NaKoleVzhled,
 } from "@/lib/na-kole/pohledy";
-import {
-  NA_KOLE_UKAZKOVA_AKTUALIZACE,
-  NA_KOLE_UVOD_DODATEK,
-  NA_KOLE_UVOD_RADEK,
-} from "@/lib/na-kole/ukazkova-data";
+import { NA_KOLE_UVOD_DODATEK, NA_KOLE_UVOD_RADEK } from "@/lib/na-kole/ukazkova-data";
 import {
   NaKoleIkonaJidlo,
   NaKoleIkonaKava,
@@ -127,6 +124,7 @@ export function NaKoleObrazovka({
   const castiSeznamu = zobrazeniPlovoucihoPredelu(vyber.length, ostatni.length);
 
   return (
+    <BranaAktualizaceProvider>
     <div className="na-kole-root" data-na-kole-vzhled={nocRezim ? "noc" : "den"}>
       <NaKolePozadi nocRezim={nocRezim} />
       <div className="na-kole-obrazovka">
@@ -145,7 +143,9 @@ export function NaKoleObrazovka({
           </header>
 
           <div className="na-kole-prepinac">
-            <p className="na-kole-aktualizace">{NA_KOLE_UKAZKOVA_AKTUALIZACE}</p>
+            <p className="na-kole-aktualizace">
+              <BranaTextAktualizace />
+            </p>
             <div className="na-kole-prepinac-strana">
               <span className="na-kole-prepinac-stred">
                 <BranaAtmosferaVez className="na-kole-radnice" />
@@ -281,8 +281,26 @@ export function NaKoleObrazovka({
           ) : null}
             </>
           )}
+          <footer className="na-kole-pata">
+            <div className="na-kole-pata-vyzva">
+              <span className="na-kole-ikona-misto">
+                <BranaIkonaObalka />
+              </span>
+              <span className="na-kole-pata-znacky" aria-hidden>
+                <NaKoleIkonaKava className="na-kole-uvod-ikona" />
+                <NaKoleIkonaPivo className="na-kole-uvod-ikona na-kole-uvod-ikona--pivo" />
+                <NaKoleIkonaJidlo className="na-kole-uvod-ikona na-kole-uvod-ikona--jidlo" />
+              </span>
+              <p className="na-kole-pata-text">Znáte zajímavou zastávku?</p>
+              <p className="na-kole-pata-text">Zanechte vzkaz</p>
+            </div>
+            <p className="na-kole-pata-aktualizace">
+              <BranaTextAktualizace />
+            </p>
+          </footer>
         </NaKoleSwipe>
       </div>
     </div>
+    </BranaAktualizaceProvider>
   );
 }

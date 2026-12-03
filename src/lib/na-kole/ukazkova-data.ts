@@ -85,9 +85,6 @@ function vsedniAVikend(
   return [vsedni, vsedni, vsedni, vsedni, vsedni, sobota, nedele];
 }
 
-/** Ukázkový řádek Aktualizováno. Není napojený na redakci. */
-export const NA_KOLE_UKAZKOVA_AKTUALIZACE = "Aktualizováno dnes v 9:40";
-
 export const NA_KOLE_UVOD_RADEK = "Zastávky na kole v okolí Třeboně";
 export const NA_KOLE_UVOD_DODATEK = "i kousek dál";
 
