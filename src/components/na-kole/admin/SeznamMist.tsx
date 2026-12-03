@@ -104,7 +104,7 @@ export function SeznamMist({
           {mista.length === 0 ? "Zatím tu není žádné místo." : "Nic nevyhovuje hledání."}
         </p>
       ) : (
-        <ul className="mt-2 divide-y divide-text-velmiJemny/15">
+        <ul className="mt-2 w-full min-w-0 max-w-[600px] divide-y divide-text-velmiJemny/15">
           {zobrazena.map((misto) => (
             <li key={misto.id} id={`misto-${misto.id}`} className="scroll-mt-28">
               <Link

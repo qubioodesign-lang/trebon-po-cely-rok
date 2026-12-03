@@ -1167,6 +1167,12 @@ overit(
     readFileSync(join(root, "src/components/na-kole/admin/SeznamMist.tsx"), "utf8").includes(
       'misto.verejne ? "" : "text-text-jemny nk-misto-skryte"',
     ) &&
+    readFileSync(join(root, "src/components/na-kole/admin/SeznamMist.tsx"), "utf8").includes(
+      'className="mt-2 w-full min-w-0 max-w-[600px] divide-y divide-text-velmiJemny/15"',
+    ) &&
+    !readFileSync(join(root, "src/components/na-kole/admin/SeznamMist.tsx"), "utf8").includes(
+      "mx-auto",
+    ) &&
     standard.includes(".nk-misto-skryte") &&
     standard.includes("opacity: 0.45") &&
     !readFileSync(join(root, "src/components/na-kole/admin/VyberMist.tsx"), "utf8").includes(
