@@ -30,7 +30,7 @@ Učení je dokončené. Grafika sekce v záložce Záloha prošla na notebooku i
 
 Vyhodnocování provozu a veřejné zobrazení skutečných dat prošly na notebooku i na Honor 70, včetně čtyř časových pohledů a zachování pohledu a hledaného výrazu.
 
-Pro pozdější test zůstává zachování pozice v dlouhém seznamu a zobrazení mapového pinu pouze u místa s platným odkazem.
+Zachování pozice při návratu z Mapy.com a zobrazení špendlíku pouze u místa s platným odkazem jsou ověřené v etapě 4C.
 
 ## Praktické ověření 3D
 
@@ -49,6 +49,14 @@ Závěrečný stav je Místa 0, Záchranné zálohy 0 a Učení 0.
 ## Praktické ověření 4B
 
 Výběr prošel na notebooku i na Honor 70. Grafika byla na obou schválena a obsluha na mobilu byla pohodlná. Zařazování, odebírání, změna redakčního pořadí, okamžité ukládání, shoda zařízení, stejné pořadí ve čtyřech pohledech, nepřítomnost duplicit, zachování viditelnosti a návrat do abecedy prošly. Učení mělo 11 záznamů a po kontrole bylo vyprázdněno.
+
+Závěrečný stav je Místa 0, Záchranné zálohy 0 a Učení 0.
+
+## Praktické ověření 4C
+
+Špendlík Mapy.com prošel na notebooku i na Honor 70. Zobrazuje se jen u místa s odkazem a schválená grafika zůstala. Otevření konkrétního místa, ručně zvolený geografický bod, všechny čtyři pohledy, gesta, návrat do původního pohledu a přesná pozice scrollu prošly. Vlastní mechanismus ukládání pozice scrollu není potřeba.
+
+Redakčně se preferuje odkaz na ručně zvolený bod vhodný pro příjezd cyklisty, například stojan na kola nebo vstup do občerstvení. Není to technické omezení administrace. Otevření z nainstalované BRÁNY se ověří při závěrečné integraci PWA.
 
 Závěrečný stav je Místa 0, Záchranné zálohy 0 a Učení 0.
 

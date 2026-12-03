@@ -11,6 +11,7 @@ Větev `na-kole-etapa-1`. Plán nemění produkci ani `main`.
 - 3D administrace záchranných záloh. Dokončeno.
 - 4A interní lokalita. Dokončeno.
 - 4B Výběr. Dokončeno.
+- 4C Mapy.com. Dokončeno.
 
 ## 3B.2 Sezony a výjimky
 
@@ -88,7 +89,7 @@ Praktická zkouška prošla. Ověřilo se:
 - ergonomie na Honor 70
 - zachování časového pohledu a hledaného výrazu
 
-Pro pozdější test zůstává otevřené zachování pozice v dlouhém seznamu a zobrazení mapového pinu pouze u místa s platným odkazem.
+Zachování pozice při návratu z Mapy.com a zobrazení špendlíku pouze u místa s platným odkazem jsou ověřené v etapě 4C.
 
 ## 3D Administrace záchranných záloh
 
@@ -159,4 +160,25 @@ Autor potvrdil praktickou zkoušku na notebooku a na Honor 70. Ověřilo se:
 
 Konečný stav je Místa 0, Záchranné zálohy 0 a Učení 0.
 
-Etapa 4C se nezahajuje.
+## 4C Mapy.com
+
+Dokončeno. Veřejný špendlík se zobrazí jen u místa s uloženým odkazem Mapy.com a otevře původní adresu mimo BRÁNU. Místo bez odkazu špendlík nemá. Schválená grafika zůstala. Gesta mezi čtyřmi pohledy zůstala. Vlastní mechanismus ukládání pozice scrollu není potřeba.
+
+Autor potvrdil praktickou zkoušku na notebooku a na Honor 70. Ověřilo se:
+
+- špendlík pouze u míst s odkazem
+- zachování schválené grafiky
+- otevření konkrétního místa v Mapy.com
+- funkčnost ve všech čtyřech pohledech
+- zachování funkčnosti gest
+- návrat do původního pohledu
+- zachování přesné pozice scrollu
+- funkčnost odkazu na ručně zvolený geografický bod
+
+Redakční pravidlo: preferujeme odkaz Mapy.com na ručně zvolený geografický bod vhodný pro příjezd cyklisty, například stojan na kola nebo vstup do občerstvení, namísto katalogového detailu podniku. Využije se místní znalost redaktora. Stejné řešení platí i pro zastávky, které nejsou evidované v Mapy.com. V automaticky otevřeném detailu se neukáže konkurenční otevírací doba. Jde o redakční pravidlo, nikoliv o technické omezení administrace.
+
+Při závěrečné integraci PWA se ještě prakticky ověří otevření Mapy.com a návrat z nainstalované BRÁNY.
+
+Konečný stav je Místa 0, Záchranné zálohy 0 a Učení 0.
+
+Etapa 4D se nezahajuje.
