@@ -6,7 +6,7 @@ Větev `na-kole-etapa-1`. Plán nemění produkci ani `main`.
 
 - 3B.2 sezony a mimořádné výjimky v části Provoz. Dokončeno.
 - 3B.3 platnost běžné doby a kontroly. Dokončeno.
-- 3B.4 Učení. Návrh je schválený, realizace až po 3B.3 a před veřejným vyhodnocením 3C. Zatím se nedělá.
+- 3B.4 Učení. Technicky dokončeno. Praktické provozní ověření se odkládá na zadávání skutečných míst.
 - 3C veřejné vyhodnocení čtyř časových pohledů. Zatím se nedělá.
 
 ## 3B.2 Sezony a výjimky
@@ -33,7 +33,7 @@ Praktická zkouška na notebooku a Honor 70 prošla. Grafika a ergonomie byly na
 - zachování ostatních údajů
 - červená chybová hlášení
 
-Testovací místo bylo odstraněno a seznam míst je prázdný. Etapa 3B.4 se nedělá.
+Testovací místo bylo odstraněno a seznam míst je prázdný.
 
 ## 3B.4 Učení
 
@@ -44,3 +44,19 @@ Po potvrzeném uložení nebo odstranění místa se automaticky přidá jeden z
 Redaktor kvůli historii nic nevyplňuje. Když se historii nepodaří zapsat, redaktor to uvidí a úspěšné uložení místa se neruší.
 
 Stažení je jeden JSON v záložce Záloha. Na stránce je počet záznamů, období zápisů a velikost. Výpis historie tam není. Vyprázdnění archivu tam není. Napojení na AI API tam není.
+
+Technicky dokončeno. Automatické testy prošly. Grafika sekce Učení byla schválena na notebooku. Výchozí stav archivu je 0 záznamů a 0 B.
+
+Praktické provozní ověření se na rozhodnutí autora odkládá na zadávání skutečných míst. Testovací místo se nezakládá. Ověření odstranění místa a zachování jeho historie zůstává otevřené.
+
+## Zadávání skutečných míst
+
+Až se budou zadávat skutečná místa, u Učení se ověří:
+
+- první historický záznam
+- uložení beze změny
+- záznam skutečné úpravy
+- úplnost staženého JSON
+- obsluha na Honor 70
+
+Ověření odstranění místa a zachování jeho historie zůstává otevřené i při tom zadávání.

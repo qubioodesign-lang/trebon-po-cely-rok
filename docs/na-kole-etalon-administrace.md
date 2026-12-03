@@ -22,6 +22,12 @@ Platnost běžného týdne a termíny kontrol prošly praktickou zkouškou na no
 
 Testovací místo bylo odstraněno. Seznam míst je prázdný.
 
+## Praktické ověření 3B.4
+
+Grafika sekce Učení v záložce Záloha byla schválena na notebooku. Výchozí stav archivu je 0 záznamů a 0 B.
+
+Praktické provozní ověření se odkládá na zadávání skutečných míst. Obsluha na Honor 70 se ověří tam. Odstranění místa a zachování jeho historie zůstává otevřené. Testovací místo se nezakládá.
+
 ## Zásady
 
 Maximální prostorová úspornost. Mobil a notebook jsou rovnocenné. Související prvky patří k sobě. Redaktor má mít minimum kliknutí a posouvání. Složitost nese systém, nikoliv redaktor.
