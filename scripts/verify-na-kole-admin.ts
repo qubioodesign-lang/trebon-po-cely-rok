@@ -989,6 +989,11 @@ overit(
   !textAdmin.includes("ukazkova-data") && !textAdmin.includes("na-kole/uloziste"),
 );
 const facebook = readFileSync(join(root, "src/app/na-kole/admin/sprava/facebook/page.tsx"), "utf8");
+const facebookObsluha = readFileSync(
+  join(root, "src/components/na-kole/admin/NaKoleAdminFacebook.tsx"),
+  "utf8",
+);
+const facebookLogika = readFileSync(join(root, "src/lib/na-kole/facebook-nahled.ts"), "utf8");
 const upozorneni = readFileSync(join(root, "src/app/na-kole/admin/sprava/upozorneni/page.tsx"), "utf8");
 const standard = readFileSync(join(root, "src/app/na-kole/admin/na-kole-admin.css"), "utf8");
 const obsluha = readFileSync(join(root, "src/components/na-kole/admin/TydenniProvoz.tsx"), "utf8");
@@ -996,12 +1001,25 @@ const formular = readFileSync(join(root, "src/components/na-kole/admin/FormularM
 const obdobi = readFileSync(join(root, "src/components/na-kole/admin/SezonyAVyjimky.tsx"), "utf8");
 const plan = readFileSync(join(root, "docs/na-kole-realizacni-plan.md"), "utf8");
 overit(
-  "Facebook a upozornění nic neodesílají",
-  facebook.includes("Facebook") &&
-    facebook.includes("pohledu Dnes") &&
+  "Facebook má obsluhu kulturní karty a odkaz na dnešní NA KOLE",
+  facebook.includes("NaKoleAdminFacebook") &&
+    facebookObsluha.includes("Nahrát obrázek") &&
+    facebookObsluha.includes("Nahrávám…") &&
+    facebookObsluha.includes("Odkaz pro Facebook") &&
+    facebookObsluha.includes("Odkaz zkopírován") &&
+    facebookObsluha.includes("nk-tlacitko") &&
+    facebookObsluha.includes("nk-chyba") &&
+    facebookObsluha.includes("scrollIntoView") &&
+    !facebookObsluha.includes("Otevřít pohled") &&
     !facebook.includes("ulozitBranaFacebook") &&
-    upozorneni.includes("Europe/Prague") &&
-    !upozorneni.includes("ulozitBranaPush"),
+    !facebookLogika.includes("ulozitBranaFacebook") &&
+    !facebookLogika.includes("brana-facebook/") &&
+    facebookLogika.includes("na-kole-facebook/") &&
+    facebookLogika.includes("https://www.trebonpocelyrok.cz/na-kole"),
+);
+overit(
+  "upozornění nic neodesílají",
+  upozorneni.includes("Europe/Prague") && !upozorneni.includes("ulozitBranaPush"),
 );
 overit(
   "mustr polí a rozestupů",

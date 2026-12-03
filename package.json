@@ -21,7 +21,8 @@
     "test:na-kole-uloziste": "npx tsx scripts/verify-na-kole-uloziste.ts",
     "test:na-kole-zaloha": "npx tsx scripts/verify-na-kole-zaloha.ts",
     "test:na-kole-admin": "npx tsx scripts/verify-na-kole-admin.ts",
-    "test:na-kole-historie": "npx tsx scripts/verify-na-kole-historie.ts"
+    "test:na-kole-historie": "npx tsx scripts/verify-na-kole-historie.ts",
+    "test:na-kole-facebook": "npx tsx scripts/verify-na-kole-facebook.ts"
   },
   "dependencies": {
     "@vercel/blob": "^2.4.0",

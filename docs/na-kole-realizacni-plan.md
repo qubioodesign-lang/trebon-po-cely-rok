@@ -109,4 +109,8 @@ Autor potvrdil praktickou zkoušku na notebooku a na Honor 70. Ověřilo se:
 
 Konečný stav je Místa 0, Záchranné zálohy 0 a Učení 0.
 
-Etapa 3E se nezahajuje.
+## 3E Facebook
+
+Záložka Facebook používá stejnou obsluhu jako kulturní BRÁNA. Správce vybere PNG nebo JPEG do 8 MB. Systém složí kartu 1200×630 na podkladu #FAF8F5 a odkaz vrátí až po veřejném ověření souboru. Odkaz je https://www.trebonpocelyrok.cz/na-kole?fbk={id} a otevírá NA KOLE – DNES. Parametr fbk obsah stránky nemění a do analytiky se nezapisuje.
+
+Praktické ověření zápisu, veřejné dostupnosti obrázku a celého facebookového mechanismu je povinnou součástí závěrečné integrace před veřejným spuštěním.
