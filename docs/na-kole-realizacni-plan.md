@@ -12,6 +12,7 @@ Větev `na-kole-etapa-1`. Plán nemění produkci ani `main`.
 - 4A interní lokalita. Dokončeno.
 - 4B Výběr. Dokončeno.
 - 4C Mapy.com. Dokončeno.
+- 4D.1 Plovoucí předěl. Dokončeno.
 
 ## 3B.2 Sezony a výjimky
 
@@ -181,4 +182,17 @@ Při závěrečné integraci PWA se ještě prakticky ověří otevření Mapy.c
 
 Konečný stav je Místa 0, Záchranné zálohy 0 a Učení 0.
 
-Etapa 4D se nezahajuje.
+## 4D.1 Plovoucí předěl
+
+Dokončeno. Plovoucí předěl se řídí počtem veřejně viditelných míst a ve všech čtyřech pohledech se chová stejně. Skryté místo se nepočítá.
+
+Praktická zkouška ověřila čtyři stavy:
+
+- část veřejných míst ve Výběru ukáže Výběr, Nakouknout do Třeboně, Dále A–Z a ostatní místa
+- žádné veřejné místo ve Výběru ukáže pouze abecední seznam, bez předělu
+- všechna veřejná místa ve Výběru ukážou pouze Výběr, bez předělu
+- žádné veřejné místo nechá úvodní část bez seznamu a bez předělu
+
+Grafika seznamu Místa je schválená na notebooku a na Honor 70 a je zapsaná v etalonu. Testovací místa Alfa, Beta a Žába zůstávají pro další testy.
+
+Etapa 4D.2 se nezahajuje.

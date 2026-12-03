@@ -60,6 +60,12 @@ Redakčně se preferuje odkaz na ručně zvolený bod vhodný pro příjezd cykl
 
 Závěrečný stav je Místa 0, Záchranné zálohy 0 a Učení 0.
 
+## Praktické ověření 4D.1
+
+Seznam Místa prošel na notebooku i na Honor 70. Šířka je nejvýš 600 px, seznam je vlevo a na mobilu využívá dostupnou šířku. Skrytý řádek má opacitu 45 % a dotyková plocha zůstává.
+
+Čtyři stavy plovoucího předělu jsou ověřené. Testovací místa Alfa, Beta a Žába zůstávají pro další testy.
+
 ## Zásady
 
 Maximální prostorová úspornost. Mobil a notebook jsou rovnocenné. Související prvky patří k sobě. Redaktor má mít minimum kliknutí a posouvání. Složitost nese systém, nikoliv redaktor.
@@ -98,6 +104,7 @@ Pozadí administrace je krémové `#FAF8F5`. Text je `#2F2F2F`, jemnější text
 | `nk-volby` | řada voleb | mezera 8 px, zalamuje se |
 | `nk-volba` | jedna volba včetně textu | výška 44 px, vnitřní mezera 6 px |
 | `nk-bod` | barevný bod náročnosti | 8 × 8 px |
+| `nk-misto-skryte` | skrytý řádek seznamu Místa | opacita 45 %, dotyková plocha zůstává |
 
 Pole mají průhledné pozadí a jemný rámeček. Při zaměření se rámeček zesílí do `#6B6B6B`. Tlačítko má průhledné pozadí, jemný rámeček a zaoblení 2 px. Vypnuté tlačítko je zeslabené.
 
@@ -117,7 +124,9 @@ Hlavička je přilepená, má vodorovné odsazení 16 px a svislé 8 px. Obsah p
 
 Seznam je hustý, ne karty. Tlačítko Přidat místo stojí hned za nadpisem a počtem míst, mezera je 12 px, na notebooku i na mobilu.
 
-Řádek místa je celý klikací a vysoký nejméně 44 px. Vlevo je bod náročnosti 8 px, potom název a případný místopis v jednom řádku. Vpravo je nenápadná šipka. Hvězdička je jen u místa zařazeného do Výběru. Text „mimo Výběr“ se nezobrazuje. Skryté místo je utlumené a má označení „Skryté“. Otevírací doba se nevymýšlí.
+Seznam míst je široký nejvýš 600 px a zarovnaný vlevo. Na mobilu využívá dostupnou šířku.
+
+Řádek místa je celý klikací a vysoký nejméně 44 px. Vlevo je bod náročnosti 8 px, potom název a případný místopis v jednom řádku. Vpravo je nenápadná šipka. Hvězdička je jen u místa zařazeného do Výběru. Text „mimo Výběr“ se nezobrazuje. Skryté místo má označení „Skryté“ a celý obsah řádku má opacitu 45 %. Dotyková plocha zůstává. Viditelný řádek se nezeslabuje. Otevírací doba se nevymýšlí.
 
 Náročnost správy:
 
