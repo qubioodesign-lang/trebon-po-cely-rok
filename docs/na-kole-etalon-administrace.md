@@ -78,6 +78,12 @@ Pata a Aktualizováno prošly na notebooku i na Honor 70, ve dne i v noci a ve v
 
 Automatické testy přechodů v 6:00, 15:30 a o půlnoci prošly. Skutečné časové přechody během dne zatím nebyly prakticky ověřeny. Testovací místa Alfa, Beta a Žába zůstávají pro další testy.
 
+## Praktické ověření 4E.2
+
+Vzkaz BRÁNĚ prošel na Honor 70. Obálka v hlavičce i celá redakční výzva v patě otevírají stávající formulář, a to ve všech čtyřech pohledech. Návrat systémovým Zpět vede do původního pohledu. Původní grafika formuláře je schválená a beze změny. Společná schránka BRÁNY zůstává. Samostatná schránka ani notifikace pro NA KOLE se nezavádějí.
+
+Praktický test křížku na mobilu nebylo možné dokončit kvůli překrývajícímu ovládacímu prvku testovacího prostředí. Křížek, skutečné odeslání, doručení do stávající schránky, stávající notifikace a návrat po úspěšném odeslání se ověří při závěrečné integraci. Testovací místa Alfa, Beta a Žába zůstávají pro další testy.
+
 ## Zásady
 
 Maximální prostorová úspornost. Mobil a notebook jsou rovnocenné. Související prvky patří k sobě. Redaktor má mít minimum kliknutí a posouvání. Složitost nese systém, nikoliv redaktor.

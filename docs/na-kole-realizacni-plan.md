@@ -15,6 +15,7 @@ Větev `na-kole-etapa-1`. Plán nemění produkci ani `main`.
 - 4D.1 Plovoucí předěl. Dokončeno.
 - 4D.2 Společné údaje. Dokončeno.
 - 4E.1 Pata a Aktualizováno. Dokončeno.
+- 4E.2 Vzkaz BRÁNĚ. Dokončeno.
 
 ## 3B.2 Sezony a výjimky
 
@@ -230,4 +231,23 @@ Automatické testy časových přechodů v 6:00, 15:30 a o půlnoci prošly. Sku
 
 Testovací místa Alfa, Beta a Žába zůstávají pro další testy.
 
-Etapa 4E.2 se nezahajuje.
+## 4E.2 Vzkaz BRÁNĚ
+
+Dokončeno. Obálka v hlavičce a celá redakční výzva v patě otevírají stávající Vzkaz BRÁNĚ. Aktualizováno zůstává mimo klikací plochu. Funguje to ve všech čtyřech pohledech. Návrat systémovým Zpět vede do původního pohledu. Původní grafika formuláře je schválená a beze změny. Vzkazy zůstávají ve společné schránce BRÁNY. Samostatná schránka ani notifikace pro NA KOLE se nezavádějí.
+
+Autor potvrdil praktickou zkoušku na Honor 70. Ověřilo se:
+
+- funkční obálka v hlavičce
+- funkční redakční výzva v patě
+- funkčnost ve všech čtyřech pohledech
+- funkční návrat systémovým Zpět
+- schválená původní grafika formuláře
+- zachování společné schránky BRÁNY
+
+Praktický test křížku na mobilu nebylo možné dokončit kvůli překrývajícímu ovládacímu prvku testovacího prostředí.
+
+Při závěrečné integraci se ještě prakticky ověří křížek, skutečné odeslání vzkazu, doručení do stávající schránky, doručení stávající notifikace a návrat po úspěšném odeslání.
+
+Testovací místa Alfa, Beta a Žába zůstávají pro další testy.
+
+Další etapa se nezahajuje.
