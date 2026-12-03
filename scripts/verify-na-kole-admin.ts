@@ -13,6 +13,7 @@ import {
   idZNazvu,
   jeChybaNacteni,
   jePrazdnyDokument,
+  castFormulareZCesty,
   maSeZachovatFormular,
   odkazZdrojeKOtevreni,
   otevritCast,
@@ -110,6 +111,13 @@ if (nove.ok) {
   overit(
     "provoz nového místa je nezjištěný",
     NA_KOLE_DNY.every((den) => nove.misto.bezny.tyden[den].stav === "nezjisteno"),
+  );
+  overit(
+    "nové místo má neomezenou platnost a individuální kontrolu",
+    nove.misto.bezny.platnost.typ === "neomezena" &&
+      nove.misto.kontrola.posledniOvereni === null &&
+      nove.misto.kontrola.nejblizsiKontrola === null &&
+      nove.misto.kontrola.pravidelnost === "individualni",
   );
   const prvni = zapsat(null, prikazZalozitMisto(nove.misto));
   const druhe = prvni === "zastaveno" ? "zastaveno" : zapsat(prvni, prikazZalozitMisto(nove.misto));
@@ -742,6 +750,195 @@ if (seSezonou.ok) {
     nactenaSezona?.od === "01.06.2026" && nactenaSezona.do === "31.08.2026",
   );
 }
+const vychoziFormular = prazdnyNavrhMista();
+overit(
+  "výchozí formulář je neomezený a individuální",
+  vychoziFormular.platnost.typ === "neomezena" &&
+    vychoziFormular.platnost.od === "" &&
+    vychoziFormular.platnost.do === "" &&
+    vychoziFormular.posledniOvereni === "" &&
+    vychoziFormular.nejblizsiKontrola === "" &&
+    vychoziFormular.pravidelnost === "individualni",
+);
+const bezKoncePlatnosti = navrh({ platnost: { typ: "omezena", od: "01.06.2026", do: "" } });
+const predBezKoncePlatnosti = JSON.stringify(bezKoncePlatnosti);
+const odmitnutyKonecPlatnosti = sestavitNoveMisto(bezKoncePlatnosti);
+overit(
+  "prázdný konec platnosti není jeden den",
+  !odmitnutyKonecPlatnosti.ok &&
+    odmitnutyKonecPlatnosti.cast === "provoz" &&
+    odmitnutyKonecPlatnosti.hlaska.includes("datum konce") &&
+    !odmitnutyKonecPlatnosti.hlaska.toLowerCase().includes("null") &&
+    JSON.stringify(bezKoncePlatnosti) === predBezKoncePlatnosti,
+);
+const bezZacatkuPlatnosti = sestavitNoveMisto(
+  navrh({ platnost: { typ: "omezena", od: "", do: "31.08.2026" } }),
+);
+overit(
+  "omezená platnost bez začátku má návod",
+  !bezZacatkuPlatnosti.ok &&
+    bezZacatkuPlatnosti.cast === "provoz" &&
+    bezZacatkuPlatnosti.hlaska.includes("datum začátku"),
+);
+const spatnaPlatnost = navrh({ platnost: { typ: "omezena", od: "31022026", do: "31082026" } });
+const predSpatnouPlatnosti = JSON.stringify(spatnaPlatnost);
+const odmitnutaPlatnost = sestavitNoveMisto(spatnaPlatnost);
+overit(
+  "neplatné datum platnosti zůstane rozepsané",
+  !odmitnutaPlatnost.ok &&
+    odmitnutaPlatnost.cast === "provoz" &&
+    odmitnutaPlatnost.hlaska.includes("platné datum") &&
+    !odmitnutaPlatnost.hlaska.toLowerCase().includes("null") &&
+    JSON.stringify(spatnaPlatnost) === predSpatnouPlatnosti,
+);
+const platnostZpet = sestavitNoveMisto(
+  navrh({ platnost: { typ: "omezena", od: "31.08.2026", do: "01.06.2026" } }),
+);
+overit(
+  "konec platnosti před začátkem má návod",
+  !platnostZpet.ok &&
+    platnostZpet.cast === "provoz" &&
+    platnostZpet.hlaska.includes("Konec platnosti"),
+);
+const jedenDenPlatnosti = sestavitNoveMisto(
+  navrh({ platnost: { typ: "omezena", od: "01062026", do: "01062026" } }),
+);
+const platnostJednohoDne =
+  jedenDenPlatnosti.ok && jedenDenPlatnosti.misto.bezny.platnost.typ === "omezena"
+    ? jedenDenPlatnosti.misto.bezny.platnost
+    : null;
+overit(
+  "stejný začátek a konec platnosti je jeden den",
+  platnostJednohoDne?.od === "2026-06-01" && platnostJednohoDne.do === "2026-06-01",
+);
+const ignorovanaData = sestavitNoveMisto(
+  navrh({ platnost: { typ: "neomezena", od: "01.06.2026", do: "31.08.2026" } }),
+);
+overit(
+  "neomezená platnost rozepsaná data neuloží",
+  ignorovanaData.ok && ignorovanaData.misto.bezny.platnost.typ === "neomezena",
+);
+const bezTerminu = sestavitNoveMisto(navrh({ pravidelnost: 30 }));
+overit(
+  "prázdná data kontroly zůstanou prázdná",
+  bezTerminu.ok &&
+    bezTerminu.misto.kontrola.posledniOvereni === null &&
+    bezTerminu.misto.kontrola.nejblizsiKontrola === null &&
+    bezTerminu.misto.kontrola.pravidelnost === 30 &&
+    bezTerminu.misto.bezny.platnost.typ === "neomezena",
+);
+for (const pravidelnost of [7, 14, 30, 90, "individualni"] as const) {
+  const ulozenyInterval = sestavitNoveMisto(
+    navrh({
+      posledniOvereni: "01.05.2026",
+      nejblizsiKontrola: "25.12.2026",
+      pravidelnost,
+      platnost: { typ: "omezena", od: "01.06.2026", do: "31.08.2026" },
+    }),
+  );
+  const ulozenaPlatnost =
+    ulozenyInterval.ok && ulozenyInterval.misto.bezny.platnost.typ === "omezena"
+      ? ulozenyInterval.misto.bezny.platnost
+      : null;
+  overit(
+    `interval ${pravidelnost} datum neposouvá`,
+    ulozenaPlatnost?.od === "2026-06-01" &&
+      ulozenaPlatnost.do === "2026-08-31" &&
+      ulozenyInterval.ok &&
+      ulozenyInterval.misto.kontrola.pravidelnost === pravidelnost &&
+      ulozenyInterval.misto.kontrola.posledniOvereni === "2026-05-01" &&
+      ulozenyInterval.misto.kontrola.nejblizsiKontrola === "2026-12-25",
+  );
+}
+const spatnaKontrola = navrh({
+  platnost: { typ: "omezena", od: "01.06.2026", do: "31.08.2026" },
+  posledniOvereni: "31.04.2026",
+  nejblizsiKontrola: "08.05.2026",
+  pravidelnost: 7,
+});
+const predSpatnouKontrolou = JSON.stringify(spatnaKontrola);
+const odmitnutaKontrola = sestavitNoveMisto(spatnaKontrola);
+overit(
+  "neplatné ověření patří do zdrojů a rozepsaná platnost zůstane",
+  !odmitnutaKontrola.ok &&
+    odmitnutaKontrola.cast === "zdroje" &&
+    odmitnutaKontrola.hlaska.includes("posledního ověření") &&
+    !odmitnutaKontrola.hlaska.toLowerCase().includes("null") &&
+    JSON.stringify(spatnaKontrola) === predSpatnouKontrolou,
+);
+const ciziPravidelnost = sestavitNoveMisto({
+  ...navrh(),
+  pravidelnost: 10 as NavrhMistaFormulare["pravidelnost"],
+});
+overit(
+  "neznámá pravidelnost má návod",
+  !ciziPravidelnost.ok &&
+    ciziPravidelnost.cast === "zdroje" &&
+    ciziPravidelnost.hlaska.includes("7, 14, 30, 90"),
+);
+overit(
+  "chyba platnosti patří do provozu a chyba kontroly do zdrojů",
+  castFormulareZCesty("mista[0].bezny.platnost.do") === "provoz" &&
+    castFormulareZCesty("mista[0].kontrola.nejblizsiKontrola") === "zdroje",
+);
+if (bohate) {
+  const jenKontrola = sestavitUpravuMista(bohate, {
+    ...navrhZMista(bohate),
+    posledniOvereni: "01012024",
+    nejblizsiKontrola: "25122026",
+    pravidelnost: 14,
+  });
+  overit(
+    "změna kontroly nemění platnost ani provoz",
+    jenKontrola.ok &&
+      JSON.stringify(jenKontrola.misto.bezny) === JSON.stringify(bohate.bezny) &&
+      JSON.stringify(jenKontrola.misto.sezony) === JSON.stringify(bohate.sezony) &&
+      JSON.stringify(jenKontrola.misto.vyjimky) === JSON.stringify(bohate.vyjimky) &&
+      JSON.stringify(jenKontrola.misto.vyber) === JSON.stringify(bohate.vyber) &&
+      jenKontrola.misto.kontrola.posledniOvereni === "2024-01-01" &&
+      jenKontrola.misto.kontrola.nejblizsiKontrola === "2026-12-25" &&
+      jenKontrola.misto.kontrola.pravidelnost === 14,
+  );
+  const jenPlatnost = sestavitUpravuMista(bohate, {
+    ...navrhZMista(bohate),
+    platnost: { typ: "omezena", od: "01062026", do: "31082026" },
+  });
+  const omezenaPlatnost =
+    jenPlatnost.ok && jenPlatnost.misto.bezny.platnost.typ === "omezena"
+      ? jenPlatnost.misto.bezny.platnost
+      : null;
+  overit(
+    "změna platnosti nemění kontrolu, sezony ani výjimky",
+    omezenaPlatnost?.od === "2026-06-01" &&
+      omezenaPlatnost.do === "2026-08-31" &&
+      jenPlatnost.ok &&
+      JSON.stringify(jenPlatnost.misto.bezny.tyden) === JSON.stringify(bohate.bezny.tyden) &&
+      JSON.stringify(jenPlatnost.misto.kontrola) === JSON.stringify(bohate.kontrola) &&
+      JSON.stringify(jenPlatnost.misto.sezony) === JSON.stringify(bohate.sezony) &&
+      JSON.stringify(jenPlatnost.misto.vyjimky) === JSON.stringify(bohate.vyjimky) &&
+      JSON.stringify(jenPlatnost.misto.vyber) === JSON.stringify(bohate.vyber),
+  );
+  if (jenPlatnost.ok) {
+    const nactenaPlatnost = navrhZMista(jenPlatnost.misto);
+    const znovuStejne = sestavitUpravuMista(jenPlatnost.misto, nactenaPlatnost);
+    overit(
+      "uložená platnost se v poli ukáže s tečkami",
+      nactenaPlatnost.platnost.typ === "omezena" &&
+        nactenaPlatnost.platnost.od === "01.06.2026" &&
+        nactenaPlatnost.platnost.do === "31.08.2026" &&
+        nactenaPlatnost.posledniOvereni === "01.05.2026" &&
+        nactenaPlatnost.nejblizsiKontrola === "08.05.2026" &&
+        nactenaPlatnost.pravidelnost === 7,
+    );
+    overit(
+      "uložení beze změny platnost neprodlouží",
+      znovuStejne.ok &&
+        JSON.stringify(znovuStejne.misto.bezny.platnost) === JSON.stringify(jenPlatnost.misto.bezny.platnost) &&
+        JSON.stringify(znovuStejne.misto.kontrola) === JSON.stringify(jenPlatnost.misto.kontrola) &&
+        JSON.stringify(znovuStejne.misto.bezny.tyden) === JSON.stringify(jenPlatnost.misto.bezny.tyden),
+    );
+  }
+}
 overit("přehled jednoho dne", textRozsahu("2026-12-24", "2026-12-24") === "24. 12. 2026");
 overit("přehled období", textRozsahu("2026-06-01", "2026-08-31") === "1. 6. 2026 – 31. 8. 2026");
 overit("přehled jednoho dne z pole", textRozsahu("24.12.2026", "24.12.2026") === "24. 12. 2026");
@@ -843,6 +1040,28 @@ overit(
     standard.includes("#b91c1c") &&
     standard.includes("font-size: 0.875rem") &&
     obsluha.includes("Další interval"),
+);
+overit(
+  "platnost a kontrola jsou v administraci a používají PoleData",
+  formular.includes("Platnost běžného týdne") &&
+    formular.includes("Neomezená") &&
+    formular.includes("Od–do") &&
+    formular.includes("Platí jen pro běžný týden") &&
+    formular.includes("Poslední ověření") &&
+    formular.includes("Termín příští kontroly") &&
+    formular.includes("Individuální termín") &&
+    formular.includes("7 dní") &&
+    formular.includes("14 dní") &&
+    formular.includes("30 dní") &&
+    formular.includes("90 dní") &&
+    formular.includes("Termín se zadává ručně") &&
+    formular.includes("PoleData") &&
+    formular.indexOf("<TydenniProvoz") < formular.indexOf("Platnost běžného týdne") &&
+    formular.indexOf("Platnost běžného týdne") < formular.indexOf("<SezonyAVyjimky") &&
+    !formular.includes("Ověřeno") &&
+    !formular.includes("Termíny kontrol doplníme") &&
+    !formular.includes('type="date"') &&
+    !formular.includes('type="time"'),
 );
 overit(
   "sezony a výjimky jsou v provozu a používají stejný editor",

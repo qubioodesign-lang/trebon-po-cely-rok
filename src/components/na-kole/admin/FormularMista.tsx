@@ -19,15 +19,23 @@ import {
 } from "@/lib/na-kole/admin/mista";
 import { prazdnyDen, type DenFormulare } from "@/lib/na-kole/admin/provoz";
 import { naKoleAdminCesta } from "@/lib/na-kole/admin/sekce";
-import type { NaKoleMisto } from "@/lib/na-kole/model";
+import type { NaKoleMisto, NaKolePravidelnostKontroly } from "@/lib/na-kole/model";
 import { SezonyAVyjimky } from "@/components/na-kole/admin/SezonyAVyjimky";
-import { TydenniProvoz } from "@/components/na-kole/admin/TydenniProvoz";
+import { PoleData, TydenniProvoz } from "@/components/na-kole/admin/TydenniProvoz";
 
 const NAROCNOST = [
   { hodnota: 1, barva: "#3f7d4e", text: "1 spolehlivý zdroj" },
   { hodnota: 2, barva: "#c4922a", text: "2 nepravidelný zdroj" },
   { hodnota: 3, barva: "#cf9168", text: "3 vlastní zjišťování" },
 ] as const;
+
+const PRAVIDELNOST = [
+  { hodnota: 7, text: "7 dní" },
+  { hodnota: 14, text: "14 dní" },
+  { hodnota: 30, text: "30 dní" },
+  { hodnota: 90, text: "90 dní" },
+  { hodnota: "individualni", text: "Individuální termín" },
+] as const satisfies ReadonlyArray<{ hodnota: NaKolePravidelnostKontroly; text: string }>;
 
 type CastDetailu = "misto" | "provoz" | "zdroje" | "nahled";
 
@@ -369,6 +377,54 @@ export function FormularMista({
                       }}
                       onHlaseni={(text) => nastavitHlaseni(text, true)}
                     />
+                    <fieldset className="nk-pole-obal">
+                      <legend>Platnost běžného týdne</legend>
+                      <div className="nk-volby">
+                        <label className="nk-volba">
+                          <input
+                            type="radio"
+                            name="platnost-tydne"
+                            checked={navrh.platnost.typ === "neomezena"}
+                            onChange={() => zmenit({ platnost: { ...navrh.platnost, typ: "neomezena" } })}
+                            className="h-5 w-5"
+                          />
+                          Neomezená
+                        </label>
+                        <label className="nk-volba">
+                          <input
+                            type="radio"
+                            name="platnost-tydne"
+                            checked={navrh.platnost.typ === "omezena"}
+                            onChange={() => zmenit({ platnost: { ...navrh.platnost, typ: "omezena" } })}
+                            className="h-5 w-5"
+                          />
+                          Od–do
+                        </label>
+                      </div>
+                    </fieldset>
+                    <p className="text-sm text-text-jemny">
+                      Platí jen pro běžný týden. Sezony a výjimky mají vlastní data.
+                    </p>
+                    {navrh.platnost.typ === "omezena" ? (
+                      <>
+                        <label className="nk-pole-obal">
+                          Začátek
+                          <PoleData
+                            oznaceni="Začátek platnosti běžného týdne"
+                            hodnota={navrh.platnost.od}
+                            onChange={(od) => zmenit({ platnost: { ...navrh.platnost, od } })}
+                          />
+                        </label>
+                        <label className="nk-pole-obal">
+                          Konec
+                          <PoleData
+                            oznaceni="Konec platnosti běžného týdne"
+                            hodnota={navrh.platnost.do}
+                            onChange={(konec) => zmenit({ platnost: { ...navrh.platnost, do: konec } })}
+                          />
+                        </label>
+                      </>
+                    ) : null}
                     <SezonyAVyjimky
                       sezony={navrh.sezony}
                       vyjimky={navrh.vyjimky}
@@ -501,7 +557,42 @@ export function FormularMista({
                         ))}
                       </div>
                     </fieldset>
-                    <p className="text-sm text-text-jemny">Termíny kontrol doplníme v další etapě.</p>
+                    <label className="nk-pole-obal">
+                      Poslední ověření
+                      <PoleData
+                        oznaceni="Poslední ověření"
+                        hodnota={navrh.posledniOvereni}
+                        onChange={(posledniOvereni) => zmenit({ posledniOvereni })}
+                      />
+                    </label>
+                    <label className="nk-pole-obal">
+                      Termín příští kontroly
+                      <PoleData
+                        oznaceni="Termín příští kontroly"
+                        hodnota={navrh.nejblizsiKontrola}
+                        onChange={(nejblizsiKontrola) => zmenit({ nejblizsiKontrola })}
+                      />
+                    </label>
+                    <fieldset className="nk-pole-obal">
+                      <legend>Pravidelnost kontroly</legend>
+                      <div className="nk-volby">
+                        {PRAVIDELNOST.map((volba) => (
+                          <label key={volba.text} className="nk-volba">
+                            <input
+                              type="radio"
+                              name="pravidelnost-kontroly"
+                              checked={navrh.pravidelnost === volba.hodnota}
+                              onChange={() => zmenit({ pravidelnost: volba.hodnota })}
+                              className="h-5 w-5"
+                            />
+                            {volba.text}
+                          </label>
+                        ))}
+                      </div>
+                    </fieldset>
+                    <p className="text-sm text-text-jemny">
+                      Termín se zadává ručně. Volba intervalu datum neposouvá.
+                    </p>
                     <label className="nk-pole-obal">
                       Interní poznámka
                       <textarea

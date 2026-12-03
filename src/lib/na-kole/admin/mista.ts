@@ -1,9 +1,13 @@
 import {
+  NA_KOLE_INTERVALY_KONTROLY,
   NA_KOLE_MEZE,
   NA_KOLE_VERZE_DOKUMENTU,
   validovatNaKoleDokument,
   type NaKoleDokument,
+  type NaKoleKontrola,
   type NaKoleMisto,
+  type NaKolePlatnostBezneho,
+  type NaKolePravidelnostKontroly,
   type NaKoleSezona,
   type NaKoleVyjimka,
   type NaKoleZdroj,
@@ -29,8 +33,8 @@ type NacteniProSeznam = {
 };
 
 /**
- * Údaje formuláře místa. Výběr, kontrola a platnost běžného provozu
- * se při úpravě berou z uloženého místa. Sezony a výjimky jsou ve formuláři.
+ * Údaje formuláře místa. Výběr se při úpravě bere z uloženého místa.
+ * Platnost běžného týdne, kontrola, sezony a výjimky jsou ve formuláři.
  */
 
 export const NA_KOLE_VYCHOZI_NAROCNOST = 2;
@@ -68,6 +72,13 @@ export type ZapisZdrojeFormulare = {
   poznamka: string;
 };
 
+/** Rozepsaná platnost. U neomezené se data při uložení nepoužijí. */
+export type PlatnostFormulare = {
+  typ: "neomezena" | "omezena";
+  od: string;
+  do: string;
+};
+
 export type NavrhMistaFormulare = {
   nazev: string;
   mistopis: string;
@@ -77,6 +88,10 @@ export type NavrhMistaFormulare = {
   poznamka: string;
   zdroje: readonly ZapisZdrojeFormulare[];
   tyden: TydenFormulare;
+  platnost: PlatnostFormulare;
+  posledniOvereni: string;
+  nejblizsiKontrola: string;
+  pravidelnost: NaKolePravidelnostKontroly;
   sezony: readonly SezonaFormulare[];
   vyjimky: readonly VyjimkaFormulare[];
 };
@@ -91,9 +106,22 @@ export function prazdnyNavrhMista(): NavrhMistaFormulare {
     poznamka: "",
     zdroje: [],
     tyden: tydenFormulareNezjisteno(),
+    platnost: { typ: "neomezena", od: "", do: "" },
+    posledniOvereni: "",
+    nejblizsiKontrola: "",
+    pravidelnost: "individualni",
     sezony: [],
     vyjimky: [],
   };
+}
+
+function platnostDoFormulare(platnost: NaKolePlatnostBezneho): PlatnostFormulare {
+  if (platnost.typ === "neomezena") return { typ: "neomezena", od: "", do: "" };
+  return { typ: "omezena", od: zapisData(platnost.od), do: zapisData(platnost.do) };
+}
+
+function datumDoFormulare(datum: string | null): string {
+  return datum ? zapisData(datum) : "";
 }
 
 export function navrhZMista(misto: NaKoleMisto): NavrhMistaFormulare {
@@ -111,6 +139,10 @@ export function navrhZMista(misto: NaKoleMisto): NavrhMistaFormulare {
       poznamka: zdroj.poznamka ?? "",
     })),
     tyden: tydenFormulareZTydne(misto.bezny.tyden),
+    platnost: platnostDoFormulare(misto.bezny.platnost),
+    posledniOvereni: datumDoFormulare(misto.kontrola.posledniOvereni),
+    nejblizsiKontrola: datumDoFormulare(misto.kontrola.nejblizsiKontrola),
+    pravidelnost: misto.kontrola.pravidelnost,
     sezony: misto.sezony.map((sezona) => ({
       id: sezona.id,
       od: zapisData(sezona.od),
@@ -147,11 +179,13 @@ export function castFormulareZCesty(cesta: string): CastFormulareMista {
     cesta.includes(".bezny") ||
     cesta.includes(".sezony") ||
     cesta.includes(".vyjimky") ||
-    cesta.includes(".tyden")
+    cesta.includes(".tyden") ||
+    cesta.includes(".platnost")
   ) {
     return "provoz";
   }
   if (
+    cesta.includes(".kontrola") ||
     cesta.includes(".zdroje") ||
     cesta.includes("kategorieNarocnosti") ||
     cesta.endsWith(".poznamka")
@@ -354,6 +388,101 @@ function vyjimkyZNavrhu(
   return { ok: true, vyjimky: hotove };
 }
 
+function platnostZNavrhu(
+  platnost: PlatnostFormulare,
+): { ok: true; platnost: NaKolePlatnostBezneho } | ChybaFormulareMista {
+  if (platnost.typ === "neomezena") return { ok: true, platnost: { typ: "neomezena" } };
+  const zacatek = platnost.od.trim();
+  const konec = platnost.do.trim();
+  if (zacatek === "") {
+    return { ok: false, hlaska: "U platnosti běžného týdne doplňte datum začátku.", cast: "provoz" };
+  }
+  if (konec === "") {
+    return { ok: false, hlaska: "U platnosti běžného týdne doplňte datum konce.", cast: "provoz" };
+  }
+  const od = isoDatum(zacatek);
+  const doDatum = isoDatum(konec);
+  if (!od || !doDatum) {
+    return { ok: false, hlaska: "U platnosti běžného týdne zadejte platné datum.", cast: "provoz" };
+  }
+  if (doDatum < od) {
+    return {
+      ok: false,
+      hlaska: "Konec platnosti musí být stejný den jako začátek, nebo později.",
+      cast: "provoz",
+    };
+  }
+  return { ok: true, platnost: { typ: "omezena", od, do: doDatum } };
+}
+
+function jePravidelnost(hodnota: unknown): hodnota is NaKolePravidelnostKontroly {
+  return (
+    hodnota === "individualni" ||
+    (typeof hodnota === "number" &&
+      (NA_KOLE_INTERVALY_KONTROLY as readonly number[]).includes(hodnota))
+  );
+}
+
+function datumKontroly(
+  zapis: string,
+  hlaska: string,
+): { ok: true; datum: string | null } | ChybaFormulareMista {
+  const text = zapis.trim();
+  if (text === "") return { ok: true, datum: null };
+  const datum = isoDatum(text);
+  if (!datum) return { ok: false, hlaska, cast: "zdroje" };
+  return { ok: true, datum };
+}
+
+function kontrolaZNavrhu(
+  navrh: NavrhMistaFormulare,
+): { ok: true; kontrola: NaKoleKontrola } | ChybaFormulareMista {
+  const posledni = datumKontroly(navrh.posledniOvereni, "U posledního ověření zadejte platné datum.");
+  if (!posledni.ok) return posledni;
+  const pristi = datumKontroly(
+    navrh.nejblizsiKontrola,
+    "U termínu příští kontroly zadejte platné datum.",
+  );
+  if (!pristi.ok) return pristi;
+  if (!jePravidelnost(navrh.pravidelnost)) {
+    return {
+      ok: false,
+      hlaska: "Pravidelnost kontroly musí být 7, 14, 30, 90 dní, nebo individuální termín.",
+      cast: "zdroje",
+    };
+  }
+  return {
+    ok: true,
+    kontrola: {
+      posledniOvereni: posledni.datum,
+      nejblizsiKontrola: pristi.datum,
+      pravidelnost: navrh.pravidelnost,
+    },
+  };
+}
+
+function hlaskaFormulare(
+  cesta: string,
+  zprava: string,
+  obdobi: { sezony: readonly { id: string; od: string; do: string }[]; vyjimky: readonly { id: string; od: string; do: string }[] },
+): string {
+  if (cesta.includes(".kontrola")) {
+    if (cesta.includes("posledniOvereni")) return "U posledního ověření zadejte platné datum.";
+    if (cesta.includes("nejblizsiKontrola")) return "U termínu příští kontroly zadejte platné datum.";
+    if (cesta.includes("pravidelnost")) {
+      return "Pravidelnost kontroly musí být 7, 14, 30, 90 dní, nebo individuální termín.";
+    }
+    return "U kontroly zadejte platné datum, nebo pole ponechte prázdné.";
+  }
+  if (cesta.includes(".platnost")) {
+    if (zprava.includes("Konec")) {
+      return "Konec platnosti musí být stejný den jako začátek, nebo později.";
+    }
+    return "U platnosti běžného týdne zadejte platné datum.";
+  }
+  return castFormulareZCesty(cesta) === "provoz" ? prelozitHlaseniProvozu(cesta, zprava, obdobi) : zprava;
+}
+
 function overitMisto(
   misto: unknown,
 ): { ok: true; misto: NaKoleMisto } | ChybaFormulareMista {
@@ -370,7 +499,7 @@ function overitMisto(
     const rozbalit = rozbalitZChyby(cesta, zprava, obdobi);
     return {
       ok: false,
-      hlaska: cast === "provoz" ? prelozitHlaseniProvozu(cesta, zprava, obdobi) : zprava,
+      hlaska: hlaskaFormulare(cesta, zprava, obdobi),
       cast,
       ...rozbalit,
     };
@@ -385,17 +514,8 @@ export function sestavitNoveMisto(
 ): { ok: true; misto: NaKoleMisto } | ChybaFormulareMista {
   const id = idZNazvu(navrh.nazev);
   if (!id) return { ok: false, hlaska: "Název je potřeba doplnit.", cast: "misto" };
-  const zdroje = zdrojeZNavrhu(navrh.zdroje);
-  if (!zdroje.ok) return zdroje;
-  const tyden = sestavitTyden(navrh.tyden);
-  if (!tyden.ok) return { ok: false, hlaska: tyden.hlaska, cast: "provoz" };
-  const sezony = sezonyZNavrhu(navrh.sezony);
-  if (!sezony.ok) return sezony;
-  const vyjimky = vyjimkyZNavrhu(navrh.vyjimky);
-  if (!vyjimky.ok) return vyjimky;
-  if (navrh.kategorieNarocnosti !== 1 && navrh.kategorieNarocnosti !== 2 && navrh.kategorieNarocnosti !== 3) {
-    return { ok: false, hlaska: "Náročnost správy musí být 1, 2, nebo 3.", cast: "zdroje" };
-  }
+  const spolecne = spolecneUdajeMista(navrh);
+  if (!spolecne.ok) return spolecne;
   return overitMisto({
     id,
     nazev: navrh.nazev,
@@ -404,35 +524,22 @@ export function sestavitNoveMisto(
     verejne: navrh.verejne,
     vyber: { zarazeno: false },
     kategorieNarocnosti: navrh.kategorieNarocnosti,
-    zdroje: zdroje.zdroje,
+    zdroje: spolecne.zdroje,
     poznamka: volitelnyText(navrh.poznamka),
-    kontrola: {
-      posledniOvereni: null,
-      nejblizsiKontrola: null,
-      pravidelnost: "individualni",
-    },
-    bezny: { platnost: { typ: "neomezena" }, tyden: tyden.tyden },
-    sezony: sezony.sezony,
-    vyjimky: vyjimky.vyjimky,
+    kontrola: spolecne.kontrola,
+    bezny: { platnost: spolecne.platnost, tyden: spolecne.tyden },
+    sezony: spolecne.sezony,
+    vyjimky: spolecne.vyjimky,
   });
 }
 
-/** Úprava mění formulář včetně týdne, sezon a výjimek. Platnost, kontrola a Výběr zůstávají. */
+/** Úprava mění týden, platnost, kontrolu, sezony i výjimky. Výběr zůstává z uloženého místa. */
 export function sestavitUpravuMista(
   puvodni: NaKoleMisto,
   navrh: NavrhMistaFormulare,
 ): { ok: true; misto: NaKoleMisto } | ChybaFormulareMista {
-  const zdroje = zdrojeZNavrhu(navrh.zdroje);
-  if (!zdroje.ok) return zdroje;
-  const tyden = sestavitTyden(navrh.tyden);
-  if (!tyden.ok) return { ok: false, hlaska: tyden.hlaska, cast: "provoz" };
-  const sezony = sezonyZNavrhu(navrh.sezony);
-  if (!sezony.ok) return sezony;
-  const vyjimky = vyjimkyZNavrhu(navrh.vyjimky);
-  if (!vyjimky.ok) return vyjimky;
-  if (navrh.kategorieNarocnosti !== 1 && navrh.kategorieNarocnosti !== 2 && navrh.kategorieNarocnosti !== 3) {
-    return { ok: false, hlaska: "Náročnost správy musí být 1, 2, nebo 3.", cast: "zdroje" };
-  }
+  const spolecne = spolecneUdajeMista(navrh);
+  if (!spolecne.ok) return spolecne;
   const kopie = JSON.parse(JSON.stringify(puvodni)) as NaKoleMisto;
   return overitMisto({
     ...kopie,
@@ -442,12 +549,50 @@ export function sestavitUpravuMista(
     odkazMapy: volitelnyText(navrh.odkazMapy),
     verejne: navrh.verejne,
     kategorieNarocnosti: navrh.kategorieNarocnosti,
-    zdroje: zdroje.zdroje,
+    zdroje: spolecne.zdroje,
     poznamka: volitelnyText(navrh.poznamka),
-    bezny: { platnost: kopie.bezny.platnost, tyden: tyden.tyden },
+    kontrola: spolecne.kontrola,
+    bezny: { platnost: spolecne.platnost, tyden: spolecne.tyden },
+    sezony: spolecne.sezony,
+    vyjimky: spolecne.vyjimky,
+  });
+}
+
+function spolecneUdajeMista(navrh: NavrhMistaFormulare):
+  | {
+      ok: true;
+      zdroje: NaKoleZdroj[];
+      tyden: NaKoleMisto["bezny"]["tyden"];
+      platnost: NaKolePlatnostBezneho;
+      sezony: NaKoleSezona[];
+      vyjimky: NaKoleVyjimka[];
+      kontrola: NaKoleKontrola;
+    }
+  | ChybaFormulareMista {
+  const zdroje = zdrojeZNavrhu(navrh.zdroje);
+  if (!zdroje.ok) return zdroje;
+  const tyden = sestavitTyden(navrh.tyden);
+  if (!tyden.ok) return { ok: false, hlaska: tyden.hlaska, cast: "provoz" };
+  const platnost = platnostZNavrhu(navrh.platnost);
+  if (!platnost.ok) return platnost;
+  const sezony = sezonyZNavrhu(navrh.sezony);
+  if (!sezony.ok) return sezony;
+  const vyjimky = vyjimkyZNavrhu(navrh.vyjimky);
+  if (!vyjimky.ok) return vyjimky;
+  if (navrh.kategorieNarocnosti !== 1 && navrh.kategorieNarocnosti !== 2 && navrh.kategorieNarocnosti !== 3) {
+    return { ok: false, hlaska: "Náročnost správy musí být 1, 2, nebo 3.", cast: "zdroje" };
+  }
+  const kontrola = kontrolaZNavrhu(navrh);
+  if (!kontrola.ok) return kontrola;
+  return {
+    ok: true,
+    zdroje: zdroje.zdroje,
+    tyden: tyden.tyden,
+    platnost: platnost.platnost,
     sezony: sezony.sezony,
     vyjimky: vyjimky.vyjimky,
-  });
+    kontrola: kontrola.kontrola,
+  };
 }
 
 function srovnat(text: string): string {

@@ -274,7 +274,7 @@ function CiselnePole({
   );
 }
 
-/** Společné datum pro sezony, výjimky a později platnost i kontroly. */
+/** Společné datum pro sezony, výjimky, platnost běžného týdne i kontroly. */
 export function PoleData({
   hodnota,
   oznaceni,

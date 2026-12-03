@@ -158,7 +158,7 @@ export function zapisCasu(hodnota: string): string {
 }
 
 /**
- * Společný převod data pro sezony, výjimky a později platnost i kontroly.
+ * Společný převod data pro sezony, výjimky, platnost běžného týdne i kontroly.
  * Dvojciferný rok znamená 2000–2099. Chybějící rok se nedoplňuje.
  * Neexistující den zůstane beze změny. Model dál dostane jen RRRR-MM-DD.
  */
