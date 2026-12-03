@@ -1,7 +1,12 @@
 import { SeznamMist } from "@/components/na-kole/admin/SeznamMist";
+import { UpozorneniHistorie } from "@/components/na-kole/admin/UpozorneniHistorie";
 import { NaKoleAdminObal } from "@/components/na-kole/admin/NaKoleAdminObal";
 import { jeAdminPrihlasen } from "@/lib/autentizace";
 import { jeChybaNacteni } from "@/lib/na-kole/admin/mista";
+import {
+  NA_KOLE_HLASKA_HISTORIE_ODSTRANENI,
+  NA_KOLE_HLASKA_HISTORIE_ULOZENI,
+} from "@/lib/na-kole/historie/archiv";
 import { nacistMistaProSpravu } from "@/lib/na-kole/admin/mista-sit";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +27,7 @@ function textChyby(nacteni: { stav: string; hlaska?: string }): string {
 export default async function StrankaMist({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; ulozeno?: string; odstraneno?: string }>;
+  searchParams: Promise<{ q?: string; ulozeno?: string; odstraneno?: string; historie?: string }>;
 }) {
   if (!(await jeAdminPrihlasen())) return null;
 
@@ -34,11 +39,18 @@ export default async function StrankaMist({
       : dotaz.ulozeno === "1"
         ? "Uloženo."
         : null;
+  const upozorneni =
+    dotaz.historie === "selhala"
+      ? dotaz.odstraneno === "1"
+        ? NA_KOLE_HLASKA_HISTORIE_ODSTRANENI
+        : NA_KOLE_HLASKA_HISTORIE_ULOZENI
+      : null;
 
   return (
     <NaKoleAdminObal aktivniCast="sprava" aktivniSpravaSekce="mista">
       {jeChybaNacteni(nacteni) || nacteni.stav !== "platny" ? (
         <section className="space-y-2" aria-labelledby="na-kole-admin-mista-chyba">
+          <UpozorneniHistorie text={upozorneni} />
           <h2 id="na-kole-admin-mista-chyba" className="brana-nadpis-sekce">
             Místa
           </h2>
@@ -49,6 +61,7 @@ export default async function StrankaMist({
           mista={nacteni.dokument.mista}
           pocatecniHledani={typeof dotaz.q === "string" ? dotaz.q : ""}
           hlaska={hlaska}
+          upozorneni={upozorneni}
         />
       )}
     </NaKoleAdminObal>

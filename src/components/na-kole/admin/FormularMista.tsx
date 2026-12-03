@@ -17,6 +17,7 @@ import {
   type NavrhMistaFormulare,
   type ZapisZdrojeFormulare,
 } from "@/lib/na-kole/admin/mista";
+import { UpozorneniHistorie } from "@/components/na-kole/admin/UpozorneniHistorie";
 import { prazdnyDen, type DenFormulare } from "@/lib/na-kole/admin/provoz";
 import { naKoleAdminCesta } from "@/lib/na-kole/admin/sekce";
 import type { NaKoleMisto, NaKolePravidelnostKontroly } from "@/lib/na-kole/model";
@@ -52,12 +53,19 @@ type FormularMistaProps = {
   vychozi: NavrhMistaFormulare;
   hledani: string;
   pocatecniHlaska: string | null;
+  pocatecniUpozorneni?: string | null;
 };
 
-function adresaSeznamu(hledani: string, stav: "ulozeno" | "odstraneno", id?: string): string {
+function adresaSeznamu(
+  hledani: string,
+  stav: "ulozeno" | "odstraneno",
+  id?: string,
+  historieSelhala = false,
+): string {
   const parametry = new URLSearchParams();
   if (hledani.trim() !== "") parametry.set("q", hledani.trim());
   parametry.set(stav, "1");
+  if (historieSelhala) parametry.set("historie", "selhala");
   const kotva = id ? `#misto-${id}` : "";
   return `${naKoleAdminCesta("sprava/mista")}?${parametry.toString()}${kotva}`;
 }
@@ -134,10 +142,12 @@ export function FormularMista({
   vychozi,
   hledani,
   pocatecniHlaska,
+  pocatecniUpozorneni = null,
 }: FormularMistaProps) {
   const router = useRouter();
   const [navrh, setNavrh] = useState<NavrhMistaFormulare>(vychozi);
   const [hlaska, setHlaska] = useState<string | null>(pocatecniHlaska);
+  const [upozorneni, setUpozorneni] = useState<string | null>(pocatecniUpozorneni);
   const [jeChyba, setJeChyba] = useState(false);
   const [probiha, setProbiha] = useState(false);
   const [potvrzeni, setPotvrzeni] = useState(false);
@@ -213,6 +223,7 @@ export function FormularMista({
     if (probiha) return;
     setProbiha(true);
     nastavitHlaseni(null, false);
+    setUpozorneni(null);
     try {
       const vysledek =
         rezim === "nove" || !puvodni
@@ -237,11 +248,15 @@ export function FormularMista({
         setRozbaleneSezony(new Set());
         setRozbaleneVyjimky(new Set());
         nastavitHlaseni("Uloženo.", false);
-        router.replace(`${naKoleAdminCesta("sprava/mista/nove")}?ulozeno=1`);
+        setUpozorneni(vysledek.upozorneni);
+        const parametry = new URLSearchParams();
+        parametry.set("ulozeno", "1");
+        if (vysledek.upozorneni) parametry.set("historie", "selhala");
+        router.replace(`${naKoleAdminCesta("sprava/mista/nove")}?${parametry.toString()}`);
         router.refresh();
         return;
       }
-      router.push(adresaSeznamu(hledani, "ulozeno", vysledek.id));
+      router.push(adresaSeznamu(hledani, "ulozeno", vysledek.id, Boolean(vysledek.upozorneni)));
       router.refresh();
     } catch {
       nastavitHlaseni("Údaje se nepodařilo uložit. Rozpracované údaje zůstávají.", true);
@@ -254,13 +269,14 @@ export function FormularMista({
     if (probiha || !puvodni) return;
     setProbiha(true);
     nastavitHlaseni(null, false);
+    setUpozorneni(null);
     try {
       const vysledek = await odstranitMistoAkce(puvodni);
       if (vysledek.stav !== "ulozeno") {
         nastavitHlaseni(vysledek.hlaska, true);
         return;
       }
-      router.push(adresaSeznamu(hledani, "odstraneno"));
+      router.push(adresaSeznamu(hledani, "odstraneno", undefined, Boolean(vysledek.upozorneni)));
       router.refresh();
     } catch {
       nastavitHlaseni("Místo se nepodařilo odstranit. Rozpracované údaje zůstávají.", true);
@@ -303,6 +319,7 @@ export function FormularMista({
             {hlaska}
           </p>
         ) : null}
+        <UpozorneniHistorie text={upozorneni} />
       </header>
 
       {CASTI.map((cast) => {

@@ -10,6 +10,9 @@ export type NacteniNaKoleDokumentu =
   | { stav: "neplatny"; etag: string | null }
   | { stav: "nedostupne" };
 
+/** Historie po potvrzeném zápisu místa. Neúspěch historii nezakládá ani nevrací zápis místa. */
+export type VysledekNaKoleHistorie = "zapsana" | "bezeZmeny" | "selhala";
+
 export const NA_KOLE_HLASKY = {
   ulozeno: "Uloženo.",
   neplatne: "Údaje nejsou platné. Nic nebylo uloženo.",
@@ -30,6 +33,7 @@ export type VysledekNaKoleZapisu =
       dokument: NaKoleDokument;
       etag: string | null;
       hlaska: typeof NA_KOLE_HLASKY.ulozeno;
+      historie: VysledekNaKoleHistorie;
     }
   | {
       stav: "neplatne";

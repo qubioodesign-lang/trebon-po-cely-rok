@@ -3,6 +3,7 @@ import "server-only";
 import { unstable_noStore as noStore } from "next/cache";
 import { BlobNotFoundError, get, head, put } from "@/lib/blob-sit";
 import { validovatNaKoleDokument, type NaKoleDokument } from "@/lib/na-kole/model";
+import { zaznamenatNaKoleHistorii } from "@/lib/na-kole/historie/blob";
 import { jeNaKoleTestovaciBeh } from "@/lib/na-kole/pojistka-blob";
 import { NA_KOLE_CESTA_DOKUMENTU } from "./cesta";
 import { jeKonfliktZapisuNaKole, jeNejasnyZapisNaKole } from "./klasifikace";
@@ -105,8 +106,13 @@ export async function nacistUlozenyNaKoleDokument(): Promise<NacteniNaKoleDokume
 
 /** Zápis, který později použije administrace. Veřejný endpoint to nevolá. */
 export async function ulozitNaKolePrikaz(prikaz: NaKolePrikaz): Promise<VysledekNaKoleZapisu> {
-  return provestNaKolePrikaz(vytvoritBlobUlozisteNaKole(), prikaz, {
-    jeKonfliktZapisu: jeKonfliktZapisuNaKole,
-    jeNejasnyZapis: jeNejasnyZapisNaKole,
-  });
+  return provestNaKolePrikaz(
+    vytvoritBlobUlozisteNaKole(),
+    prikaz,
+    {
+      jeKonfliktZapisu: jeKonfliktZapisuNaKole,
+      jeNejasnyZapis: jeNejasnyZapisNaKole,
+    },
+    { zaznamenat: zaznamenatNaKoleHistorii },
+  );
 }

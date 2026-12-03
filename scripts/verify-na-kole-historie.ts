@@ -1,0 +1,614 @@
+/**
+ * Ověření soukromé historie míst NA KOLE bez zápisu do Blobu.
+ * Spuštění: npm run test:na-kole-historie
+ */
+
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { BlobPreconditionFailedError } from "../src/lib/blob-sit";
+import {
+  jsonKeStazeniHistorie,
+  parsovatNaKoleHistorii,
+  prehledZCteniHistorie,
+  textObdobiHistorie,
+  textVelikostiSouboru,
+  type CteniNaKoleHistorie,
+  type NaKoleArchivHistorie,
+  type NaKoleZaznamHistorie,
+} from "../src/lib/na-kole/historie/archiv";
+import {
+  pripojitZaznamHistorie,
+  type NaKoleHistorieIo,
+} from "../src/lib/na-kole/historie/smycka";
+import {
+  NA_KOLE_DNY,
+  NA_KOLE_VERZE_DOKUMENTU,
+  validovatNaKoleDokument,
+  type NaKoleDokument,
+  type NaKoleMisto,
+  type NaKoleStavDne,
+} from "../src/lib/na-kole/model";
+import { NA_KOLE_CESTA_HISTORIE } from "../src/lib/na-kole/uloziste/cesta";
+import { jeKonfliktZapisuNaKole } from "../src/lib/na-kole/uloziste/klasifikace";
+import {
+  prikazNahraditMisto,
+  prikazOdebratMisto,
+  prikazZalozitMisto,
+} from "../src/lib/na-kole/uloziste/prikazy";
+import {
+  provestNaKolePrikaz,
+  type NaKoleHistorieZapisu,
+  type NaKoleUlozisteIo,
+} from "../src/lib/na-kole/uloziste/smycka";
+
+const klasifikace = {
+  jeKonfliktZapisu: jeKonfliktZapisuNaKole,
+  jeNejasnyZapis: () => false,
+};
+
+const zavreno: NaKoleStavDne = { stav: "zavreno" };
+const koren = fileURLToPath(new URL("..", import.meta.url));
+
+function overit(nazev: string, podminka: boolean, detail = ""): void {
+  if (!podminka) throw new Error(detail ? `${nazev}: ${detail}` : nazev);
+  console.log(`OK  ${nazev}`);
+}
+
+function sestavitMisto(id: string, nazev: string): unknown {
+  const tyden = Object.fromEntries(NA_KOLE_DNY.map((den) => [den, zavreno]));
+  return {
+    id,
+    nazev,
+    mistopis: null,
+    odkazMapy: null,
+    verejne: true,
+    vyber: { zarazeno: false },
+    kategorieNarocnosti: 1,
+    zdroje: [],
+    poznamka: null,
+    kontrola: {
+      posledniOvereni: null,
+      nejblizsiKontrola: null,
+      pravidelnost: "individualni",
+    },
+    bezny: { platnost: { typ: "neomezena" }, tyden },
+    sezony: [],
+    vyjimky: [],
+  };
+}
+
+function kanonMisto(vstup: unknown): NaKoleMisto {
+  const vysledek = validovatNaKoleDokument({
+    verze: NA_KOLE_VERZE_DOKUMENTU,
+    mista: [vstup],
+  });
+  if (!vysledek.ok) {
+    throw new Error(vysledek.chyby.map((chyba) => `${chyba.cesta}: ${chyba.zprava}`).join(" | "));
+  }
+  const misto = vysledek.dokument.mista[0];
+  if (!misto) throw new Error("Validace nevrátila místo.");
+  return misto;
+}
+
+function sNazvem(misto: NaKoleMisto, nazev: string): NaKoleMisto {
+  return kanonMisto({ ...misto, nazev });
+}
+
+function dokumentZ(mista: readonly NaKoleMisto[]): NaKoleDokument {
+  const vysledek = validovatNaKoleDokument({
+    verze: NA_KOLE_VERZE_DOKUMENTU,
+    mista,
+  });
+  if (!vysledek.ok) throw new Error(vysledek.chyby.map((chyba) => chyba.zprava).join(" | "));
+  return vysledek.dokument;
+}
+
+function pametDokumentu() {
+  let dokument: NaKoleDokument | null = null;
+  let etagCislo = 0;
+  const io: NaKoleUlozisteIo = {
+    async nacist() {
+      if (!dokument) return { stav: "neexistuje" };
+      return { stav: "platny", dokument, etag: String(etagCislo) };
+    },
+    async ulozit(novy, etag) {
+      if (etag === null) {
+        if (dokument) throw new Error("The blob already exists");
+      } else if (String(etagCislo) !== etag) {
+        throw new BlobPreconditionFailedError();
+      }
+      dokument = dokumentZ(novy.mista);
+      etagCislo += 1;
+      return { etag: String(etagCislo) };
+    },
+  };
+  return { io, dokument: () => dokument };
+}
+
+function pametHistorie(pocatek: "neplatny" | NaKoleArchivHistorie | null = null) {
+  let archiv = pocatek && pocatek !== "neplatny" ? pocatek : null;
+  let neplatny = pocatek === "neplatny";
+  let etagCislo = archiv || neplatny ? 1 : 0;
+  let zapisu = 0;
+  const io: NaKoleHistorieIo = {
+    jeKonflikt: jeKonfliktZapisuNaKole,
+    async nacist() {
+      if (neplatny) return { stav: "neplatny" };
+      if (!archiv) return { stav: "neexistuje" };
+      return {
+        stav: "platny",
+        archiv,
+        etag: String(etagCislo),
+        velikostBajtu: Buffer.byteLength(JSON.stringify(archiv), "utf8"),
+      };
+    },
+    async ulozit(novy, etag) {
+      zapisu += 1;
+      if (neplatny) throw new Error("Neplatný archiv se nesmí přepsat.");
+      if (etag === null) {
+        if (archiv) throw new Error("The blob already exists");
+      } else if (String(etagCislo) !== etag) {
+        throw new BlobPreconditionFailedError();
+      }
+      archiv = novy;
+      etagCislo += 1;
+    },
+  };
+  return {
+    io,
+    zapisu: () => zapisu,
+    archiv: () => archiv,
+    neplatny: () => neplatny,
+  };
+}
+
+function napojit(
+  historie: ReturnType<typeof pametHistorie>,
+  casy: readonly string[],
+  selhat?: () => boolean,
+): { zapis: NaKoleHistorieZapisu; casVolani: () => number } {
+  let poradi = 0;
+  const zapis: NaKoleHistorieZapisu = {
+    ted: () => {
+      const cas = casy[poradi];
+      poradi += 1;
+      if (!cas) throw new Error("Došly připravené časy.");
+      return cas;
+    },
+    zaznamenat: async (zaznam) => {
+      if (selhat?.()) return "selhalo";
+      return pripojitZaznamHistorie(
+        { ...historie.io, jeKonflikt: jeKonfliktZapisuNaKole },
+        zaznam,
+      );
+    },
+  };
+  return { zapis, casVolani: () => poradi };
+}
+
+function stejnyObsah(a: NaKoleMisto, b: NaKoleMisto): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+async function provest(
+  io: NaKoleUlozisteIo,
+  prikaz: Parameters<typeof provestNaKolePrikaz>[1],
+  historie?: NaKoleHistorieZapisu,
+) {
+  return provestNaKolePrikaz(io, prikaz, klasifikace, historie);
+}
+
+async function hlavni(): Promise<void> {
+  const mistoA = kanonMisto(sestavitMisto("zkouska-3b4", "Zkouška 3B.4"));
+  const mistoB = sNazvem(mistoA, "Zkouška 3B.4 upravená");
+  const casy = [
+    "2026-12-03T06:00:01.000Z",
+    "2026-12-03T06:00:02.000Z",
+    "2026-12-03T06:00:03.000Z",
+    "2026-12-03T06:00:04.000Z",
+  ];
+
+  const dokument = pametDokumentu();
+  const historie = pametHistorie();
+  const napojeni = napojit(historie, casy);
+
+  const zalozeni = await provest(dokument.io, prikazZalozitMisto(mistoA), napojeni.zapis);
+  const poZalozeni = historie.archiv();
+  overit(
+    "založení místa",
+    zalozeni.stav === "ulozeno" &&
+      zalozeni.historie === "zapsana" &&
+      poZalozeni?.zaznamy.length === 1 &&
+      poZalozeni.zaznamy[0]?.typ === "ulozeni" &&
+      poZalozeni.zaznamy[0].id === mistoA.id &&
+      stejnyObsah(poZalozeni.zaznamy[0].misto, mistoA) &&
+      poZalozeni.zaznamy[0].cas === casy[0],
+  );
+
+  const bezeZmeny = await provest(dokument.io, prikazZalozitMisto(mistoA), napojeni.zapis);
+  overit(
+    "uložení beze změny",
+    bezeZmeny.stav === "ulozeno" &&
+      bezeZmeny.historie === "bezeZmeny" &&
+      historie.archiv()?.zaznamy.length === 1 &&
+      napojeni.casVolani() === 1,
+  );
+
+  const zmena = await provest(
+    dokument.io,
+    prikazNahraditMisto(mistoA.id, mistoA, mistoB),
+    napojeni.zapis,
+  );
+  overit(
+    "změna místa",
+    zmena.stav === "ulozeno" &&
+      historie.archiv()?.zaznamy.length === 2 &&
+      historie.archiv()?.zaznamy[0]?.typ === "ulozeni" &&
+      stejnyObsah(historie.archiv()?.zaznamy[0].misto ?? mistoB, mistoA) &&
+      historie.archiv()?.zaznamy[1]?.typ === "ulozeni" &&
+      stejnyObsah(historie.archiv()?.zaznamy[1].misto ?? mistoA, mistoB),
+  );
+
+  const navrat = await provest(
+    dokument.io,
+    prikazNahraditMisto(mistoA.id, mistoB, mistoA),
+    napojeni.zapis,
+  );
+  const poNavratu = historie.archiv();
+  overit(
+    "posloupnost A–B–A",
+    navrat.stav === "ulozeno" &&
+      poNavratu?.zaznamy.length === 3 &&
+      poNavratu.zaznamy[0]?.cas === casy[0] &&
+      poNavratu.zaznamy[1]?.cas === casy[1] &&
+      poNavratu.zaznamy[2]?.cas === casy[2] &&
+      stejnyObsah(poNavratu.zaznamy[0].misto, mistoA) &&
+      stejnyObsah(poNavratu.zaznamy[1].misto, mistoB) &&
+      stejnyObsah(poNavratu.zaznamy[2].misto, mistoA) &&
+      poNavratu.zaznamy[0].cas !== poNavratu.zaznamy[2].cas,
+  );
+
+  const starsi = JSON.stringify(poNavratu?.zaznamy[0]);
+  const odstraneni = await provest(
+    dokument.io,
+    prikazOdebratMisto(mistoA.id, mistoA),
+    napojeni.zapis,
+  );
+  const poOdstraneni = historie.archiv();
+  overit(
+    "odstranění s posledním stavem",
+    odstraneni.stav === "ulozeno" &&
+      !dokument.dokument()?.mista.some((misto) => misto.id === mistoA.id) &&
+      poOdstraneni?.zaznamy.length === 4 &&
+      JSON.stringify(poOdstraneni.zaznamy[0]) === starsi &&
+      poOdstraneni.zaznamy[3]?.typ === "odstraneni" &&
+      poOdstraneni.zaznamy[3].id === mistoA.id &&
+      stejnyObsah(poOdstraneni.zaznamy[3].misto, mistoA),
+  );
+
+  const znovuOdstraneni = await provest(
+    dokument.io,
+    prikazOdebratMisto(mistoA.id, mistoA),
+    napojeni.zapis,
+  );
+  overit(
+    "opakované odstranění",
+    znovuOdstraneni.stav === "ulozeno" &&
+      znovuOdstraneni.historie === "bezeZmeny" &&
+      historie.archiv()?.zaznamy.length === 4 &&
+      napojeni.casVolani() === 4,
+  );
+
+  const selhaniDokument = pametDokumentu();
+  const selhaniHistorie = pametHistorie();
+  let selhat = true;
+  const selhaniNapojeni = napojit(selhaniHistorie, ["2026-12-03T07:00:01.000Z"], () => selhat);
+  const prvniSelhani = await provest(
+    selhaniDokument.io,
+    prikazZalozitMisto(mistoA),
+    selhaniNapojeni.zapis,
+  );
+  selhat = false;
+  const opakovani = await provest(
+    selhaniDokument.io,
+    prikazZalozitMisto(mistoA),
+    selhaniNapojeni.zapis,
+  );
+  overit(
+    "selhání zápisu historie",
+    prvniSelhani.stav === "ulozeno" &&
+      prvniSelhani.historie === "selhala" &&
+      selhaniDokument.dokument()?.mista.length === 1 &&
+      selhaniHistorie.archiv() === null &&
+      selhaniHistorie.zapisu() === 0,
+  );
+  overit(
+    "opakování po selhání historie",
+    opakovani.stav === "ulozeno" &&
+      opakovani.historie === "bezeZmeny" &&
+      selhaniHistorie.archiv() === null &&
+      selhaniNapojeni.casVolani() === 1,
+    "opakovaný požadavek nesmí starší stav označit novějším časem",
+  );
+
+  const neplatna = pametHistorie("neplatny");
+  const neplatnyDokument = pametDokumentu();
+  const neplatneNapojeni = napojit(neplatna, ["2026-12-03T08:00:01.000Z"]);
+  const presNeplatny = await provest(
+    neplatnyDokument.io,
+    prikazZalozitMisto(mistoA),
+    neplatneNapojeni.zapis,
+  );
+  overit(
+    "neplatný archiv",
+    presNeplatny.stav === "ulozeno" &&
+      presNeplatny.historie === "selhala" &&
+      neplatnyDokument.dokument()?.mista.length === 1 &&
+      neplatna.neplatny() &&
+      neplatna.zapisu() === 0 &&
+      neplatna.archiv() === null,
+  );
+
+  const rucni = pametHistorie();
+  const zaznamPozdeji: NaKoleZaznamHistorie = {
+    cas: "2026-12-03T09:00:02.000Z",
+    typ: "ulozeni",
+    id: mistoB.id,
+    misto: mistoB,
+  };
+  const zaznamDriv: NaKoleZaznamHistorie = {
+    cas: "2026-12-03T09:00:01.000Z",
+    typ: "ulozeni",
+    id: mistoA.id,
+    misto: mistoA,
+  };
+  overit(
+    "opožděný zápis se zařadí podle času",
+    (await pripojitZaznamHistorie({ ...rucni.io, jeKonflikt: jeKonfliktZapisuNaKole }, zaznamPozdeji)) ===
+      "zapsano" &&
+      (await pripojitZaznamHistorie({ ...rucni.io, jeKonflikt: jeKonfliktZapisuNaKole }, zaznamDriv)) ===
+        "zapsano" &&
+      rucni.archiv()?.zaznamy[0]?.cas === zaznamDriv.cas &&
+      rucni.archiv()?.zaznamy[1]?.cas === zaznamPozdeji.cas,
+  );
+
+  const opakovanyZaznam = rucni.archiv()?.zaznamy[0];
+  if (!opakovanyZaznam) throw new Error("Chybí záznam pro opakování.");
+  overit(
+    "stejný záznam se nezapíše podruhé",
+    (await pripojitZaznamHistorie(
+      { ...rucni.io, jeKonflikt: jeKonfliktZapisuNaKole },
+      opakovanyZaznam,
+    )) === "zapsano" && rucni.archiv()?.zaznamy.length === 2,
+  );
+
+  const mistoC = sNazvem(kanonMisto(sestavitMisto("zkouska-opakovani", "Zkouška opakování")), "Zkouška opakování");
+  const casOpakovani = "2026-12-03T09:30:01.000Z";
+  let konfliktu = 0;
+  const sKonfliktem: NaKoleHistorieIo = {
+    nacist: rucni.io.nacist,
+    jeKonflikt: jeKonfliktZapisuNaKole,
+    ulozit: async (novy, etag) => {
+      konfliktu += 1;
+      if (konfliktu === 1) throw new BlobPreconditionFailedError();
+      await rucni.io.ulozit(novy, etag);
+    },
+  };
+  const poKonfliktu = await pripojitZaznamHistorie(sKonfliktem, {
+    cas: casOpakovani,
+    typ: "ulozeni",
+    id: mistoC.id,
+    misto: mistoC,
+  });
+  overit(
+    "opakování zápisu drží původní čas",
+    poKonfliktu === "zapsano" &&
+      konfliktu === 2 &&
+      rucni.archiv()?.zaznamy.filter((zaznam) => zaznam.id === mistoC.id).length === 1 &&
+      rucni.archiv()?.zaznamy.find((zaznam) => zaznam.id === mistoC.id)?.cas === casOpakovani,
+  );
+
+  const soubeh = pametHistorie();
+  let nacteni = 0;
+  let uvolnit = () => {};
+  const brana = new Promise<void>((resolve) => {
+    uvolnit = resolve;
+  });
+  const soubezneCteni: NaKoleHistorieIo = {
+    jeKonflikt: jeKonfliktZapisuNaKole,
+    ulozit: soubeh.io.ulozit,
+    nacist: async () => {
+      const poradi = ++nacteni;
+      const stav = await soubeh.io.nacist();
+      if (poradi === 1) await brana;
+      if (poradi === 2) uvolnit();
+      return stav;
+    },
+  };
+  const prvniSoubeh: NaKoleZaznamHistorie = {
+    cas: "2026-12-03T10:00:01.000Z",
+    typ: "ulozeni",
+    id: mistoA.id,
+    misto: mistoA,
+  };
+  const druhySoubeh: NaKoleZaznamHistorie = {
+    cas: "2026-12-03T10:00:02.000Z",
+    typ: "ulozeni",
+    id: mistoB.id,
+    misto: mistoB,
+  };
+  const soubehVysledek = await Promise.race([
+    Promise.all([
+      pripojitZaznamHistorie(soubezneCteni, prvniSoubeh),
+      pripojitZaznamHistorie(soubezneCteni, druhySoubeh),
+    ]),
+    new Promise<never>((_, reject) => {
+      setTimeout(() => reject(new Error("Souběh historie se nezastavil.")), 2000);
+    }),
+  ]);
+  overit(
+    "souběžné zápisy",
+    soubehVysledek[0] === "zapsano" &&
+      soubehVysledek[1] === "zapsano" &&
+      soubeh.archiv()?.zaznamy.length === 2 &&
+      soubeh.archiv()?.zaznamy[0]?.cas === prvniSoubeh.cas &&
+      soubeh.archiv()?.zaznamy[1]?.cas === druhySoubeh.cas,
+  );
+
+  const vyber = kanonMisto({
+    ...mistoA,
+    id: "zkouska-vyber",
+    nazev: "Zkouška výběru",
+    vyber: { zarazeno: true, poradi: 1 },
+    kontrola: { ...mistoA.kontrola, posledniOvereni: "2026-06-01" },
+  });
+  const vyberDokument = pametDokumentu();
+  const vyberHistorie = pametHistorie();
+  const vyberNapojeni = napojit(vyberHistorie, ["2026-12-03T11:00:01.000Z", "2026-12-03T11:00:02.000Z"]);
+  const zalozenyVyber = kanonMisto({ ...vyber, vyber: { zarazeno: false } });
+  await provest(vyberDokument.io, prikazZalozitMisto(zalozenyVyber), vyberNapojeni.zapis);
+  const zmenaVyberu = await provest(
+    vyberDokument.io,
+    prikazNahraditMisto(vyber.id, zalozenyVyber, vyber),
+    vyberNapojeni.zapis,
+  );
+  const zaznamVyberu = vyberHistorie.archiv()?.zaznamy[1];
+  overit(
+    "změna výběru a kontroly stejnou cestou",
+    zmenaVyberu.stav === "ulozeno" &&
+      zmenaVyberu.historie === "zapsana" &&
+      zaznamVyberu?.typ === "ulozeni" &&
+      zaznamVyberu.misto.vyber.zarazeno === true &&
+      zaznamVyberu.misto.kontrola.posledniOvereni === "2026-06-01",
+  );
+
+  const sPlatnosti = kanonMisto({
+    ...mistoA,
+    bezny: {
+      ...mistoA.bezny,
+      platnost: { typ: "omezena", od: "2026-01-01", do: "2026-01-31" },
+    },
+  });
+  const cteniPlatne: CteniNaKoleHistorie = {
+    stav: "platny",
+    etag: "h1",
+    velikostBajtu: 345,
+    archiv: {
+      verze: 1,
+      zaznamy: [
+        {
+          cas: "2026-12-03T06:00:00.000Z",
+          typ: "ulozeni",
+          id: sPlatnosti.id,
+          misto: sPlatnosti,
+        },
+      ],
+    },
+  };
+  const prehled = prehledZCteniHistorie(cteniPlatne);
+  const obdobi =
+    prehled.stav === "zaznamy" ? textObdobiHistorie(prehled.obdobi.od, prehled.obdobi.do) : "";
+  overit(
+    "období z času záznamu",
+    prehled.stav === "zaznamy" &&
+      prehled.pocet === 1 &&
+      prehled.velikostBajtu === 345 &&
+      prehled.obdobi.od === "2026-12-03T06:00:00.000Z" &&
+      obdobi.includes("7:00") &&
+      obdobi.includes("12.") &&
+      !obdobi.includes("1. 1. 2026"),
+    obdobi,
+  );
+  overit(
+    "prázdný archiv",
+    prehledZCteniHistorie({ stav: "neexistuje" }).stav === "prazdny" &&
+      prehledZCteniHistorie({
+        stav: "platny",
+        etag: "h0",
+        velikostBajtu: 24,
+        archiv: { verze: 1, zaznamy: [] },
+      }).stav === "prazdny",
+  );
+  overit(
+    "chyba načtení není prázdný archiv",
+    prehledZCteniHistorie({ stav: "neplatny" }).stav === "chyba" &&
+      prehledZCteniHistorie({ stav: "nedostupne" }).stav === "chyba",
+  );
+  overit("velikost souboru", textVelikostiSouboru(0) === "0 B" && textVelikostiSouboru(1536) === "1,5 KB");
+
+  const prazdneStazeni = jsonKeStazeniHistorie({ stav: "neexistuje" });
+  const platneStazeni = jsonKeStazeniHistorie(cteniPlatne);
+  const neplatneStazeni = jsonKeStazeniHistorie({ stav: "neplatny" });
+  const nedostupneStazeni = jsonKeStazeniHistorie({ stav: "nedostupne" });
+  overit(
+    "bezpečné stažení JSON",
+    prazdneStazeni.ok &&
+      parsovatNaKoleHistorii(JSON.parse(prazdneStazeni.telo))?.zaznamy.length === 0 &&
+      platneStazeni.ok &&
+      parsovatNaKoleHistorii(JSON.parse(platneStazeni.telo))?.zaznamy.length === 1 &&
+      !neplatneStazeni.ok &&
+      !nedostupneStazeni.ok &&
+      JSON.stringify(neplatneStazeni).includes('{"verze":1,"zaznamy":[]}') === false,
+  );
+  overit("neplatný archiv se neparsuje", parsovatNaKoleHistorii({ verze: 1, zaznamy: [], navic: true }) === null);
+
+  const blob = readFileSync(join(koren, "src/lib/na-kole/historie/blob.ts"), "utf8");
+  const route = readFileSync(join(koren, "src/app/api/na-kole/historie/stahnout/route.ts"), "utf8");
+  const zaloha = readFileSync(join(koren, "src/app/na-kole/admin/sprava/zaloha/page.tsx"), "utf8");
+  const prehledSoubor = readFileSync(
+    join(koren, "src/components/na-kole/admin/NaKoleUceniPrehled.tsx"),
+    "utf8",
+  );
+  const upozorneni = readFileSync(
+    join(koren, "src/components/na-kole/admin/UpozorneniHistorie.tsx"),
+    "utf8",
+  );
+  const sekce = readFileSync(join(koren, "src/lib/na-kole/admin/sekce.ts"), "utf8");
+  const zapis = readFileSync(join(koren, "src/lib/na-kole/uloziste/blob.ts"), "utf8");
+  overit("cesta archivu", NA_KOLE_CESTA_HISTORIE === "na-kole/historie.json" && blob.includes("NA_KOLE_CESTA_HISTORIE"));
+  overit(
+    "podmíněný soukromý zápis",
+    blob.includes('access: "private"') &&
+      blob.includes("allowOverwrite: etag !== null") &&
+      blob.includes("ifMatch: etag") &&
+      blob.includes("jeNaKoleTestovaciBeh") &&
+      blob.includes("BlobNotFoundError"),
+  );
+  overit(
+    "stažení jen pro správce",
+    route.includes("jeAdminPrihlasen") &&
+      route.includes("jeNaKoleTestovaciBeh") &&
+      route.includes("jsonKeStazeniHistorie") &&
+      route.includes("no-store") &&
+      route.includes("attachment") &&
+      !route.includes("put("),
+  );
+  overit(
+    "sekce Učení v Záloze",
+    zaloha.includes("NaKoleUceniPrehled") &&
+      zaloha.includes("Obsluha záchranných záloh tu zatím není.") &&
+      prehledSoubor.includes("Počet záznamů") &&
+      prehledSoubor.includes("Období") &&
+      prehledSoubor.includes("Velikost") &&
+      prehledSoubor.includes("Stáhnout JSON") &&
+      !prehledSoubor.includes("Smazat") &&
+      !prehledSoubor.includes("Vyprázdnit") &&
+      !sekce.includes('id: "uceni"'),
+  );
+  overit("upozornění není červená chyba", !upozorneni.includes("nk-chyba"));
+  overit(
+    "historie není kulturní učení",
+    !blob.includes("brana-uceni") && !blob.includes("vyprazdnitUceniArchiv") && zapis.includes("zaznamenatNaKoleHistorii"),
+  );
+
+  const verejne = ["page.tsx", "tyden/page.tsx", "vikend/page.tsx", "zitra/page.tsx"]
+    .map((cesta) => readFileSync(join(koren, "src/app/na-kole", cesta), "utf8"))
+    .join("\n");
+  overit("veřejné stránky historii nečtou", !verejne.includes("historie"));
+}
+
+hlavni().catch((chyba: unknown) => {
+  console.error(chyba instanceof Error ? chyba.message : chyba);
+  process.exit(1);
+});

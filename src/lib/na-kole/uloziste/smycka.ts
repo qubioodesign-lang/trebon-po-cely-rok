@@ -1,3 +1,4 @@
+import { type NaKoleZaznamHistorie } from "@/lib/na-kole/historie/archiv";
 import { validovatNaKoleDokument, type NaKoleDokument } from "@/lib/na-kole/model";
 import {
   rozhodnoutNaKolePrikaz,
@@ -7,6 +8,7 @@ import {
 import {
   NA_KOLE_HLASKY,
   type NacteniNaKoleDokumentu,
+  type VysledekNaKoleHistorie,
   type VysledekNaKoleZapisu,
 } from "./vysledky";
 
@@ -27,6 +29,17 @@ export type NaKoleKlasifikaceChyb = {
   jeNejasnyZapis: (error: unknown) => boolean;
 };
 
+/**
+ * Historie se volá jen po potvrzeném zápisu místa.
+ * `ted` se použije jednou pro daný zápis. Opakování téhož požadavku po selhání
+ * historie už zápis místa nemění, takže se starší stav neoznačí novějším časem.
+ * Takový záznam se později nedoplňuje.
+ */
+export type NaKoleHistorieZapisu = {
+  zaznamenat: (zaznam: NaKoleZaznamHistorie) => Promise<"zapsano" | "selhalo">;
+  ted?: () => string;
+};
+
 type PotvrzeniZapisu =
   | { typ: "shoda"; dokument: NaKoleDokument; etag: string }
   | { typ: "jiny" }
@@ -34,8 +47,61 @@ type PotvrzeniZapisu =
   | { typ: "neplatny" }
   | { typ: "nelzePrect" };
 
-function ulozeno(dokument: NaKoleDokument, etag: string | null): VysledekNaKoleZapisu {
-  return { stav: "ulozeno", dokument, etag, hlaska: NA_KOLE_HLASKY.ulozeno };
+function idZalozeni(misto: unknown): string | null {
+  if (typeof misto !== "object" || misto === null || Array.isArray(misto)) return null;
+  if (!("id" in misto) || typeof misto.id !== "string" || misto.id.trim() === "") return null;
+  return misto.id;
+}
+
+/** Snímek z ověřeného dokumentu. U odstranění je to poslední stav před smazáním. */
+function snimekZmenyMista(
+  prikaz: NaKolePrikaz,
+  pred: NaKoleDokument | null,
+  po: NaKoleDokument,
+): Omit<NaKoleZaznamHistorie, "cas"> | null {
+  if (prikaz.typ === "zalozitMisto") {
+    const id = idZalozeni(prikaz.misto);
+    const misto = id ? po.mista.find((polozka) => polozka.id === id) : undefined;
+    if (!misto) return null;
+    return { typ: "ulozeni", id: misto.id, misto };
+  }
+  if (prikaz.typ === "nahraditMisto") {
+    const misto = po.mista.find((polozka) => polozka.id === prikaz.id);
+    if (!misto) return null;
+    return { typ: "ulozeni", id: misto.id, misto };
+  }
+  if (prikaz.typ === "odebratMisto") {
+    const misto = pred?.mista.find((polozka) => polozka.id === prikaz.id);
+    if (!misto) return null;
+    return { typ: "odstraneni", id: misto.id, misto };
+  }
+  return null;
+}
+
+function ulozeno(
+  dokument: NaKoleDokument,
+  etag: string | null,
+  historie: VysledekNaKoleHistorie,
+): VysledekNaKoleZapisu {
+  return { stav: "ulozeno", dokument, etag, hlaska: NA_KOLE_HLASKY.ulozeno, historie };
+}
+
+async function zaznamenatZmenu(
+  historie: NaKoleHistorieZapisu | undefined,
+  prikaz: NaKolePrikaz,
+  pred: NaKoleDokument | null,
+  po: NaKoleDokument,
+): Promise<VysledekNaKoleHistorie> {
+  if (!historie) return "bezeZmeny";
+  const snimek = snimekZmenyMista(prikaz, pred, po);
+  if (!snimek) return prikaz.typ === "zalozitDokument" ? "bezeZmeny" : "selhala";
+  const cas = historie.ted?.() ?? new Date().toISOString();
+  try {
+    const vysledek = await historie.zaznamenat({ cas, ...snimek });
+    return vysledek === "zapsano" ? "zapsana" : "selhala";
+  } catch {
+    return "selhala";
+  }
 }
 
 async function bezpecneNacist(io: NaKoleUlozisteIo): Promise<NacteniNaKoleDokumentu> {
@@ -72,6 +138,7 @@ export async function provestNaKolePrikaz(
   io: NaKoleUlozisteIo,
   prikaz: NaKolePrikaz,
   klasifikace: NaKoleKlasifikaceChyb,
+  historie?: NaKoleHistorieZapisu,
 ): Promise<VysledekNaKoleZapisu> {
   let posledniBylKonflikt = false;
 
@@ -88,7 +155,12 @@ export async function provestNaKolePrikaz(
     const etag = cteni.stav === "platny" ? cteni.etag : null;
     const rozhodnuti = rozhodnoutNaKolePrikaz(zaklad, prikaz);
 
-    if (rozhodnuti.typ === "hotovo") return ulozeno(rozhodnuti.dokument, etag);
+    if (rozhodnuti.typ === "hotovo") return ulozeno(rozhodnuti.dokument, etag, "bezeZmeny");
+
+    const dokoncit = async (dokument: NaKoleDokument, hotovyEtag: string | null) => {
+      const vysledekHistorie = await zaznamenatZmenu(historie, prikaz, zaklad, dokument);
+      return ulozeno(dokument, hotovyEtag, vysledekHistorie);
+    };
     if (rozhodnuti.typ === "konflikt") {
       return {
         stav: "konflikt",
@@ -108,14 +180,14 @@ export async function provestNaKolePrikaz(
     try {
       const zapsano = await io.ulozit(znovu.dokument, etag);
       if (typeof zapsano.etag === "string" && zapsano.etag.trim() !== "") {
-        return ulozeno(znovu.dokument, zapsano.etag);
+        return dokoncit(znovu.dokument, zapsano.etag);
       }
       const potvrzeni = await potvrditZapis(io, znovu.dokument);
-      if (potvrzeni.typ === "shoda") return ulozeno(potvrzeni.dokument, potvrzeni.etag);
+      if (potvrzeni.typ === "shoda") return dokoncit(potvrzeni.dokument, potvrzeni.etag);
       return { stav: "nepotvrzeno", hlaska: NA_KOLE_HLASKY.nepotvrzeno };
     } catch (error) {
       const potvrzeni = await potvrditZapis(io, znovu.dokument);
-      if (potvrzeni.typ === "shoda") return ulozeno(potvrzeni.dokument, potvrzeni.etag);
+      if (potvrzeni.typ === "shoda") return dokoncit(potvrzeni.dokument, potvrzeni.etag);
       if (potvrzeni.typ === "neplatny") {
         return { stav: "neplatnyDokument", hlaska: NA_KOLE_HLASKY.neplatnyDokument };
       }

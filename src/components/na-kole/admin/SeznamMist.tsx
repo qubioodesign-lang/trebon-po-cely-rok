@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { UpozorneniHistorie } from "@/components/na-kole/admin/UpozorneniHistorie";
 import { filtrovatMista, seraditMistaAbecedne } from "@/lib/na-kole/admin/mista";
 import { naKoleAdminCesta } from "@/lib/na-kole/admin/sekce";
 import type { NaKoleMisto } from "@/lib/na-kole/model";
@@ -22,6 +23,7 @@ type SeznamMistProps = {
   mista: readonly NaKoleMisto[];
   pocatecniHledani: string;
   hlaska: string | null;
+  upozorneni?: string | null;
 };
 
 function adresaMista(id: string, hledani: string): string {
@@ -30,7 +32,7 @@ function adresaMista(id: string, hledani: string): string {
   return dotaz === "" ? zaklad : `${zaklad}?q=${encodeURIComponent(dotaz)}`;
 }
 
-export function SeznamMist({ mista, pocatecniHledani, hlaska }: SeznamMistProps) {
+export function SeznamMist({ mista, pocatecniHledani, hlaska, upozorneni = null }: SeznamMistProps) {
   const [hledani, setHledani] = useState(pocatecniHledani);
   const serazena = useMemo(() => seraditMistaAbecedne(mista), [mista]);
   const zobrazena = useMemo(
@@ -56,6 +58,7 @@ export function SeznamMist({ mista, pocatecniHledani, hlaska }: SeznamMistProps)
       </div>
 
       {hlaska ? <p className="mt-1 text-sm text-text">{hlaska}</p> : null}
+      <UpozorneniHistorie text={upozorneni} />
 
       <input
         type="search"

@@ -11,10 +11,14 @@ import {
   ulozitNoveMisto,
   ulozitUpravuMista,
 } from "@/lib/na-kole/admin/mista-sit";
+import {
+  NA_KOLE_HLASKA_HISTORIE_ODSTRANENI,
+  NA_KOLE_HLASKA_HISTORIE_ULOZENI,
+} from "@/lib/na-kole/historie/archiv";
 import { NA_KOLE_VERZE_DOKUMENTU, validovatNaKoleDokument, type NaKoleMisto } from "@/lib/na-kole/model";
 
 export type VysledekAkceMista =
-  | { stav: "ulozeno"; id: string; hlaska: string }
+  | { stav: "ulozeno"; id: string; hlaska: string; upozorneni: string | null }
   | { stav: "odmitnuto"; hlaska: string }
   | {
       stav: "neulozeno";
@@ -25,15 +29,21 @@ export type VysledekAkceMista =
     };
 
 function prevest(
-  vysledek: { stav: string; hlaska?: string },
+  vysledek: { stav: string; hlaska?: string; historie?: string },
   id: string,
   uspech: string,
+  vetaHistorie: string,
 ): VysledekAkceMista {
   if (vysledek.stav === "odmitnuto") {
     return { stav: "odmitnuto", hlaska: vysledek.hlaska ?? "Přihlášení správce je nutné. Nic nebylo uloženo." };
   }
   if (vysledek.stav === "ulozeno") {
-    return { stav: "ulozeno", id, hlaska: uspech };
+    return {
+      stav: "ulozeno",
+      id,
+      hlaska: uspech,
+      upozorneni: vysledek.historie === "selhala" ? vetaHistorie : null,
+    };
   }
   return {
     stav: "neulozeno",
@@ -70,7 +80,7 @@ export async function ulozitNoveMistoAkce(
   const sestavene = sestavitNoveMisto(navrh);
   if (!sestavene.ok) return neulozeno(sestavene);
   const vysledek = await ulozitNoveMisto(sestavene.misto);
-  return prevest(vysledek, sestavene.misto.id, "Uloženo.");
+  return prevest(vysledek, sestavene.misto.id, "Uloženo.", NA_KOLE_HLASKA_HISTORIE_ULOZENI);
 }
 
 export async function ulozitMistoAkce(
@@ -83,7 +93,7 @@ export async function ulozitMistoAkce(
   const sestavene = sestavitUpravuMista(puvodni, navrh);
   if (!sestavene.ok) return neulozeno(sestavene);
   const vysledek = await ulozitUpravuMista(puvodni, sestavene.misto);
-  return prevest(vysledek, puvodni.id, "Uloženo.");
+  return prevest(vysledek, puvodni.id, "Uloženo.", NA_KOLE_HLASKA_HISTORIE_ULOZENI);
 }
 
 export async function odstranitMistoAkce(puvodni: NaKoleMisto): Promise<VysledekAkceMista> {
@@ -91,5 +101,5 @@ export async function odstranitMistoAkce(puvodni: NaKoleMisto): Promise<Vysledek
     return { stav: "neulozeno", hlaska: "Původní místo není platné. Nic nebylo odstraněno." };
   }
   const vysledek = await odstranitMisto(puvodni);
-  return prevest(vysledek, puvodni.id, "Místo je odstraněné.");
+  return prevest(vysledek, puvodni.id, "Místo je odstraněné.", NA_KOLE_HLASKA_HISTORIE_ODSTRANENI);
 }
