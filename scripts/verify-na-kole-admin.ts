@@ -7,6 +7,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { jenProSpravce } from "../src/lib/na-kole/admin/pristup";
+import { aplikovatVyber, seraditOstatni, seraditVyber } from "../src/lib/na-kole/vyber";
 import {
   NA_KOLE_VYCHOZI_NAROCNOST,
   filtrovatMista,
@@ -249,17 +250,78 @@ if (sLokalitou.ok) {
     poUprave.ok ? poUprave.misto : puvodniVyber,
     { ...navrhZMista(sLokalitou.misto), interniLokalita: "   " },
   );
+overit(
+  "úprava zachová interní lokalitu a Výběr",
+  poUprave.ok &&
+    poUprave.misto.interniLokalita === "Lutová" &&
+    poUprave.misto.nazev === "Kovárna u lesa" &&
+    poUprave.misto.vyber.zarazeno === true &&
+    poUprave.misto.vyber.poradi === 1 &&
+    bezLokality.ok &&
+    bezLokality.misto.interniLokalita === null &&
+    bezLokality.misto.vyber.zarazeno === true,
+);
+}
+
+const alfa = sestavitNoveMisto(navrh({ nazev: "Alfa" }));
+const beta = sestavitNoveMisto(navrh({ nazev: "Beta" }));
+const skryta = sestavitNoveMisto(navrh({ nazev: "Skrytá hájenka", verejne: false, mistopis: "u lesa" }));
+if (alfa.ok && beta.ok && skryta.ok) {
+  const poAlfe = aplikovatVyber([beta.misto, skryta.misto, alfa.misto], alfa.misto.id, "zaradit");
+  const poSkryte =
+    poAlfe.ok && !poAlfe.bezeZmeny
+      ? aplikovatVyber(poAlfe.mista, skryta.misto.id, "zaradit")
+      : null;
+  const poBetě =
+    poSkryte?.ok && !poSkryte.bezeZmeny
+      ? aplikovatVyber(poSkryte.mista, beta.misto.id, "zaradit")
+      : null;
+  const poradi = (seznam: readonly NaKoleMisto[]) =>
+    seraditVyber(seznam).map((misto) => `${misto.id}:${misto.vyber.zarazeno ? misto.vyber.poradi : 0}`);
   overit(
-    "úprava zachová interní lokalitu a Výběr",
-    poUprave.ok &&
-      poUprave.misto.interniLokalita === "Lutová" &&
-      poUprave.misto.nazev === "Kovárna u lesa" &&
-      poUprave.misto.vyber.zarazeno === true &&
-      poUprave.misto.vyber.poradi === 1 &&
-      bezLokality.ok &&
-      bezLokality.misto.interniLokalita === null &&
-      bezLokality.misto.vyber.zarazeno === true,
+    "nové místo jde na konec Výběru a skrytí zůstává",
+    poBetě?.ok === true &&
+      !poBetě.bezeZmeny &&
+      poradi(poBetě.mista).join(",") === "alfa:1,skryta-hajenka:2,beta:3" &&
+      poBetě.mista.find((misto) => misto.id === "skryta-hajenka")?.verejne === false &&
+      poBetě.zmenena.length === 1 &&
+      poBetě.zmenena[0]?.id === "beta",
   );
+  const nahoru =
+    poBetě?.ok && !poBetě.bezeZmeny ? aplikovatVyber(poBetě.mista, "beta", "nahoru") : null;
+  const predPosunem = poBetě?.ok && !poBetě.bezeZmeny ? poBetě.mista : null;
+  overit(
+    "posun nahoru vymění jen sousedy",
+    nahoru?.ok === true &&
+      !nahoru.bezeZmeny &&
+      predPosunem !== null &&
+      poradi(nahoru.mista).join(",") === "alfa:1,beta:2,skryta-hajenka:3" &&
+      nahoru.zmenena
+        .map((misto) => misto.id)
+        .sort()
+        .join(",") === "beta,skryta-hajenka" &&
+      nahoru.mista.every((misto) => {
+        const puvodni = predPosunem.find((puvod) => puvod.id === misto.id);
+        if (!puvodni) return false;
+        const srovnat = (hodnota: NaKoleMisto) => {
+          const kopie = JSON.parse(JSON.stringify(hodnota)) as { vyber?: unknown };
+          delete kopie.vyber;
+          return JSON.stringify(kopie);
+        };
+        return srovnat(misto) === srovnat(puvodni);
+      }),
+  );
+  const odebrani = nahoru?.ok && !nahoru.bezeZmeny ? aplikovatVyber(nahoru.mista, "alfa", "odebrat") : null;
+  overit(
+    "odebrání vrátí místo do abecedy a pořadí zůstane souvislé",
+    odebrani?.ok === true &&
+      !odebrani.bezeZmeny &&
+      poradi(odebrani.mista).join(",") === "beta:1,skryta-hajenka:2" &&
+      seraditOstatni(odebrani.mista).map((misto) => misto.id).join(",") === "alfa" &&
+      odebrani.mista.find((misto) => misto.id === "alfa")?.vyber.zarazeno === false,
+  );
+  const strop = odebrani?.ok && !odebrani.bezeZmeny ? aplikovatVyber(odebrani.mista, "beta", "nahoru") : null;
+  overit("první místo se výš neposouvá", strop?.ok === true && strop.bezeZmeny);
 }
 
 overit(
@@ -1079,6 +1141,22 @@ overit(
     obsluha.includes('inputMode="numeric"') &&
     obsluha.includes("PoleCasu") &&
     !obsluha.includes('type="time"'),
+);
+overit(
+  "výběr má dvě části a ukládá se hned",
+  readFileSync(join(root, "src/components/na-kole/admin/VyberMist.tsx"), "utf8").includes("Výběr") &&
+    readFileSync(join(root, "src/components/na-kole/admin/VyberMist.tsx"), "utf8").includes("Ostatní místa") &&
+    readFileSync(join(root, "src/components/na-kole/admin/VyberMist.tsx"), "utf8").includes("Nahoru") &&
+    readFileSync(join(root, "src/components/na-kole/admin/VyberMist.tsx"), "utf8").includes("Dolů") &&
+    readFileSync(join(root, "src/components/na-kole/admin/VyberMist.tsx"), "utf8").includes("Odebrat") &&
+    readFileSync(join(root, "src/components/na-kole/admin/VyberMist.tsx"), "utf8").includes("Zařadit") &&
+    readFileSync(join(root, "src/components/na-kole/admin/VyberMist.tsx"), "utf8").includes("Skryté") &&
+    readFileSync(join(root, "src/components/na-kole/admin/VyberMist.tsx"), "utf8").includes("nk-tlacitko") &&
+    readFileSync(join(root, "src/components/na-kole/admin/VyberMist.tsx"), "utf8").includes("nk-chyba") &&
+    readFileSync(join(root, "src/components/na-kole/admin/VyberMist.tsx"), "utf8").includes("scrollIntoView") &&
+    !readFileSync(join(root, "src/components/na-kole/admin/VyberMist.tsx"), "utf8").includes("draggable") &&
+    !readFileSync(join(root, "src/app/na-kole/admin/sprava/vyber/page.tsx"), "utf8").includes("tu zatím není") &&
+    !readFileSync(join(root, "src/components/na-kole/NaKoleObrazovka.tsx"), "utf8").includes("zmenitVyberAkce"),
 );
 overit(
   "interní lokalita stojí pod názvem a nad místopisem",

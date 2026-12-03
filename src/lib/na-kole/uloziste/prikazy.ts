@@ -5,19 +5,26 @@ import {
   type NaKoleMisto,
   type NaKoleValidacniChyba,
 } from "@/lib/na-kole/model";
+import { aplikovatVyber, type NaKoleAkceVyberu } from "@/lib/na-kole/vyber";
 
 /**
  * Operace nad dokumentem, nezávislé na formuláři.
  * Založení, úprava provozu, sezony, výjimky, zdrojů, kontroly,
- * viditelnosti i Výběru jsou náhrada místa. Odstranění je samostatný příkaz.
- * Jednotkou souběhu je celé místo: úprava jiného místa se zachová,
+ * viditelnosti jsou náhrada místa. Odstranění je samostatný příkaz.
+ * Výběr mění pořadí v jednom zápisu, protože se týká víc míst najednou.
+ * Jednotkou souběhu u náhrady je celé místo: úprava jiného místa se zachová,
  * odlišná úprava téhož místa se nepřeplácne.
  */
 export type NaKolePrikaz =
   | { typ: "zalozitDokument" }
   | { typ: "zalozitMisto"; misto: unknown }
   | { typ: "nahraditMisto"; id: string; puvodni: unknown; nove: unknown }
-  | { typ: "odebratMisto"; id: string; puvodni: unknown };
+  | { typ: "odebratMisto"; id: string; puvodni: unknown }
+  | { typ: "zmenitVyber"; id: string; akce: NaKoleAkceVyberu };
+
+export function prikazZmenitVyber(id: string, akce: NaKoleAkceVyberu): NaKolePrikaz {
+  return { typ: "zmenitVyber", id, akce };
+}
 
 export type RozhodnutiNaKolePrikazu =
   | { typ: "hotovo"; dokument: NaKoleDokument }
@@ -140,6 +147,16 @@ export function rozhodnoutNaKolePrikaz(
     const soucasne = najitMisto(zaklad, prikaz.id);
     if (!soucasne || !stejneMisto(soucasne, puvodni.misto)) return { typ: "konflikt" };
     const vysledek = dokumentZMist(zaklad.mista.filter((misto) => misto.id !== prikaz.id));
+    if (!vysledek.ok) return { typ: "neplatne", chyby: vysledek.chyby };
+    return { typ: "zapsat", dokument: vysledek.dokument };
+  }
+
+  if (prikaz.typ === "zmenitVyber") {
+    if (!zaklad) return { typ: "konflikt" };
+    const vyber = aplikovatVyber(zaklad.mista, prikaz.id, prikaz.akce);
+    if (!vyber.ok) return { typ: "neplatne", chyby: [{ cesta: "vyber", zprava: vyber.hlaska }] };
+    if (vyber.bezeZmeny) return { typ: "hotovo", dokument: zaklad };
+    const vysledek = dokumentZMist(vyber.mista);
     if (!vysledek.ok) return { typ: "neplatne", chyby: vysledek.chyby };
     return { typ: "zapsat", dokument: vysledek.dokument };
   }

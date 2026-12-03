@@ -26,6 +26,7 @@ import {
   prikazOdebratMisto,
   prikazZalozitDokument,
   prikazZalozitMisto,
+  prikazZmenitVyber,
   type NaKolePrikaz,
 } from "../src/lib/na-kole/uloziste/prikazy";
 import {
@@ -609,6 +610,95 @@ async function hlavni(): Promise<void> {
       zapisuPoSelhani === 1 &&
       poSelhani.dokument()?.mista.length === 1 &&
       nedokoncena.skutecnyStav.includes("fiktivni-hajenka"),
+  );
+
+  const zaznamy: string[] = [];
+  const vyberUloziste = pamet(dokumentZ([hajenka, rybnik]));
+  const zarazeni = await provestNaKolePrikaz(
+    vyberUloziste.io,
+    prikazZmenitVyber(hajenka.id, "zaradit"),
+    klasifikace,
+    {
+      ted: () => "2026-12-03T12:00:00.000Z",
+      async zaznamenat(zaznam) {
+        zaznamy.push(zaznam.id);
+        return "zapsano";
+      },
+    },
+  );
+  const poZarazeni = vyberUloziste.dokument()?.mista.find((misto) => misto.id === hajenka.id);
+  const rybnikBezeZmeny = vyberUloziste.dokument()?.mista.find((misto) => misto.id === rybnik.id);
+  overit(
+    "zařazení uloží jen Výběr a zapíše snímek",
+    zarazeni.stav === "ulozeno" &&
+      zarazeni.historie === "zapsana" &&
+      zaznamy.join(",") === hajenka.id &&
+      poZarazeni?.vyber.zarazeno === true &&
+      poZarazeni.vyber.poradi === 1 &&
+      poZarazeni.verejne === true &&
+      poZarazeni.nazev === hajenka.nazev &&
+      JSON.stringify(rybnikBezeZmeny) === JSON.stringify(rybnik) &&
+      vyberUloziste.etagy()[0] === "1",
+  );
+  const druheZarazeni = await provestNaKolePrikaz(
+    vyberUloziste.io,
+    prikazZmenitVyber(rybnik.id, "zaradit"),
+    klasifikace,
+    {
+      ted: () => "2026-12-03T12:00:01.000Z",
+      async zaznamenat(zaznam) {
+        zaznamy.push(`${zaznam.id}:${zaznam.misto.vyber.zarazeno ? zaznam.misto.vyber.poradi : 0}`);
+        return "zapsano";
+      },
+    },
+  );
+  overit(
+    "druhé místo jde na konec a historie má jen něj",
+    druheZarazeni.stav === "ulozeno" &&
+      druheZarazeni.historie === "zapsana" &&
+      zaznamy.at(-1) === `${rybnik.id}:2`,
+  );
+  const posun = await provestNaKolePrikaz(
+    vyberUloziste.io,
+    prikazZmenitVyber(rybnik.id, "nahoru"),
+    klasifikace,
+    {
+      ted: () => "2026-12-03T12:00:02.000Z",
+      async zaznamenat() {
+        return "selhalo";
+      },
+    },
+  );
+  const poPosunu = vyberUloziste.dokument()?.mista ?? [];
+  const poradiMista = (id: string) => {
+    const nalezene = poPosunu.find((misto) => misto.id === id);
+    return nalezene?.vyber.zarazeno ? nalezene.vyber.poradi : 0;
+  };
+  overit(
+    "neúspěšné Učení neruší uložené pořadí",
+    posun.stav === "ulozeno" &&
+      posun.historie === "selhala" &&
+      poradiMista(rybnik.id) === 1 &&
+      poradiMista(hajenka.id) === 2,
+  );
+  const oba: string[] = [];
+  const zpet = await provestNaKolePrikaz(
+    vyberUloziste.io,
+    prikazZmenitVyber(hajenka.id, "nahoru"),
+    klasifikace,
+    {
+      ted: () => "2026-12-03T12:00:03.000Z",
+      async zaznamenat(zaznam) {
+        oba.push(zaznam.id);
+        return "zapsano";
+      },
+    },
+  );
+  overit(
+    "posun zapíše snímek obou změněných míst",
+    zpet.stav === "ulozeno" &&
+      zpet.historie === "zapsana" &&
+      oba.slice().sort().join(",") === [hajenka.id, rybnik.id].slice().sort().join(","),
   );
 
   const root = fileURLToPath(new URL("..", import.meta.url));

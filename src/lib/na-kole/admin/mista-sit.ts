@@ -11,7 +11,9 @@ import {
   prikazOdebratMisto,
   prikazNahraditMisto,
   prikazZalozitMisto,
+  prikazZmenitVyber,
 } from "@/lib/na-kole/uloziste/prikazy";
+import type { NaKoleAkceVyberu } from "@/lib/na-kole/vyber";
 import type {
   NacteniNaKoleDokumentu,
   VysledekNaKoleZapisu,
@@ -49,6 +51,13 @@ export async function ulozitUpravuMista(
   nove: NaKoleMisto,
 ): Promise<VysledekNaKoleZapisu | OdmitnutyPristupAdmin | { stav: "nedostupne"; hlaska: string }> {
   return vTestu(() => ulozitNaKolePrikaz(prikazNahraditMisto(puvodni.id, puvodni, nove)));
+}
+
+export async function ulozitZmenuVyberu(
+  id: string,
+  akce: NaKoleAkceVyberu,
+): Promise<VysledekNaKoleZapisu | OdmitnutyPristupAdmin | { stav: "nedostupne"; hlaska: string }> {
+  return vTestu(() => ulozitNaKolePrikaz(prikazZmenitVyber(id, akce)));
 }
 
 export async function odstranitMisto(

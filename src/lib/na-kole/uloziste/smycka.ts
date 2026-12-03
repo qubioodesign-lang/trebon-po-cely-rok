@@ -53,6 +53,23 @@ function idZalozeni(misto: unknown): string | null {
   return misto.id;
 }
 
+/** Snímky z ověřeného dokumentu. U Výběru je to každé místo, které se skutečně změnilo. */
+function snimkyZmenyMista(
+  prikaz: NaKolePrikaz,
+  pred: NaKoleDokument | null,
+  po: NaKoleDokument,
+): Array<Omit<NaKoleZaznamHistorie, "cas">> {
+  if (prikaz.typ === "zmenitVyber") {
+    const puvodni = new Map((pred?.mista ?? []).map((misto) => [misto.id, JSON.stringify(misto)]));
+    return po.mista.flatMap((misto) => {
+      if (puvodni.get(misto.id) === JSON.stringify(misto)) return [];
+      return [{ typ: "ulozeni" as const, id: misto.id, misto }];
+    });
+  }
+  const snimek = snimekZmenyMista(prikaz, pred, po);
+  return snimek ? [snimek] : [];
+}
+
 /** Snímek z ověřeného dokumentu. U odstranění je to poslední stav před smazáním. */
 function snimekZmenyMista(
   prikaz: NaKolePrikaz,
@@ -93,15 +110,19 @@ async function zaznamenatZmenu(
   po: NaKoleDokument,
 ): Promise<VysledekNaKoleHistorie> {
   if (!historie) return "bezeZmeny";
-  const snimek = snimekZmenyMista(prikaz, pred, po);
-  if (!snimek) return prikaz.typ === "zalozitDokument" ? "bezeZmeny" : "selhala";
+  const snimky = snimkyZmenyMista(prikaz, pred, po);
+  if (snimky.length === 0) return prikaz.typ === "zalozitDokument" ? "bezeZmeny" : "selhala";
   const cas = historie.ted?.() ?? new Date().toISOString();
-  try {
-    const vysledek = await historie.zaznamenat({ cas, ...snimek });
-    return vysledek === "zapsano" ? "zapsana" : "selhala";
-  } catch {
-    return "selhala";
+  let selhani = false;
+  for (const snimek of snimky) {
+    try {
+      const vysledek = await historie.zaznamenat({ cas, ...snimek });
+      if (vysledek !== "zapsano") selhani = true;
+    } catch {
+      selhani = true;
+    }
   }
+  return selhani ? "selhala" : "zapsana";
 }
 
 async function bezpecneNacist(io: NaKoleUlozisteIo): Promise<NacteniNaKoleDokumentu> {

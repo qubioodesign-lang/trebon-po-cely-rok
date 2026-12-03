@@ -266,6 +266,17 @@ stejne(
   ["alfa", "zaba"],
 );
 stejne("skryté místo není ve veřejném výřezu", verejna.some((polozka) => polozka.id === "skryte"), false);
+const pohledy = ["dnes", "zitra", "vikend", "tyden"] as const;
+const poradiPohledu = pohledy.map((pohledId) => {
+  const sestava = sestavitNaKolePohled(verejna, pohledId, ctvrtek);
+  return [...sestava.vyber, ...sestava.ostatni].map((polozka) => polozka.id).join(",");
+});
+stejne(
+  "čtyři pohledy mají stejné pořadí a místo jen jednou",
+  poradiPohledu.every((radek) => radek === poradiPohledu[0]) &&
+    new Set(poradiPohledu[0]?.split(",")).size === poradiPohledu[0]?.split(",").length,
+  true,
+);
 stejne("veřejný počet vynechává skryté a zavřené", pohled.vetaDnes?.pocet, 2);
 stejne(
   "administrace a veřejný výřez mají stejný týden",
