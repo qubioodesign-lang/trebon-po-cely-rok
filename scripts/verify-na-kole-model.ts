@@ -15,6 +15,7 @@ import {
   type NaKoleDen,
   type NaKoleDokument,
 } from "../src/lib/na-kole/model";
+import { serializovatZalohu, validovatSouborZalohy } from "../src/lib/na-kole/zaloha/obalka";
 
 let chyby = 0;
 
@@ -897,6 +898,7 @@ const tajny = projde(
   "oddělení interních údajů",
   dokument([
     misto("fiktivni-verejne", {
+      interniLokalita: "TAJNA-LUTOVA",
       poznamka: "TAJNA-FIKTIVNI-POZNAMKA",
       kategorieNarocnosti: 3,
       zdroje: [
@@ -941,12 +943,14 @@ if (tajny) {
     "kontrola",
     "kategorieNarocnosti",
     "verejne",
+    "interniLokalita",
     "posledniOvereni",
     "pravidelnost",
   ]) {
     stejne(`veřejný pohled nemá ${klic}`, nalezene.has(klic), false);
   }
   stejne("poznámka se do veřejného JSON nedostane", json.includes("TAJNA-FIKTIVNI-POZNAMKA"), false);
+  stejne("interní lokalita se do veřejného JSON nedostane", json.includes("TAJNA-LUTOVA"), false);
   stejne("zdroj se do veřejného JSON nedostane", json.includes("tajny-fiktivni-zdroj"), false);
   stejne("odkaz na mapu veřejně zůstává", pohled.mista[0].odkazMapy, "https://www.mapy.com/s/fiktivni");
   const kopie = pohled.mista[0].bezny.tyden.pondeli;
@@ -974,6 +978,47 @@ spadne(
   "kategorieNarocnosti",
   "1, 2, nebo 3",
 );
+
+const sLokalitou = projde(
+  "interní lokalita se ořeže",
+  dokument([misto("fiktivni-lokalita", { nazev: "Kovárna", interniLokalita: "  Lutová  ", mistopis: null })]),
+);
+stejne("interní lokalita je Lutová", sLokalitou?.mista[0].interniLokalita, "Lutová");
+
+const stareMisto = misto("fiktivni-stara-lokalita");
+const staryDokument = projde("starý dokument bez interní lokality", dokument([stareMisto]));
+stejne("chybějící interní lokalita je prázdná", staryDokument?.mista[0].interniLokalita, null);
+
+const staraZaloha = validovatSouborZalohy(
+  JSON.stringify({
+    verzeZalohy: 1,
+    vytvoreno: "2026-12-01T08:00:00.000Z",
+    dokument: dokument([stareMisto]),
+  }),
+);
+stejne(
+  "stará záloha bez interní lokality projde",
+  staraZaloha.ok ? staraZaloha.zaloha.dokument.mista[0].interniLokalita : "neplatna",
+  null,
+);
+
+if (sLokalitou) {
+  const vracena = validovatSouborZalohy(
+    serializovatZalohu({
+      verzeZalohy: 1,
+      vytvoreno: "2026-12-01T08:00:00.000Z",
+      dokument: sLokalitou,
+    }),
+  );
+  stejne(
+    "záloha interní lokalitu vrátí",
+    vracena.ok ? vracena.zaloha.dokument.mista[0].interniLokalita : "neplatna",
+    "Lutová",
+  );
+} else {
+  chyby += 1;
+  console.error("CHYBA záloha lokality se neověřila");
+}
 
 const slozkaModelu = fileURLToPath(new URL("../src/lib/na-kole/model/", import.meta.url));
 const textModelu = readdirSync(slozkaModelu)

@@ -101,6 +101,16 @@ function cistText(
   return text;
 }
 
+/** Starší dokument, záloha i Učení klíč nemají. Chybějící údaj je prázdná lokalita. */
+function cistInterniLokalitu(
+  hodnota: unknown,
+  cesta: string,
+  sber: Sber,
+): string | null | undefined {
+  if (hodnota === undefined || hodnota === null) return null;
+  return cistVolitelnyText(hodnota, cesta, NA_KOLE_MEZE.interniLokalita, sber);
+}
+
 function cistVolitelnyText(
   hodnota: unknown,
   cesta: string,
@@ -664,6 +674,7 @@ function cistMisto(hodnota: unknown, cesta: string, sber: Sber): NaKoleMisto | n
     [
       "id",
       "nazev",
+      "interniLokalita",
       "mistopis",
       "odkazMapy",
       "verejne",
@@ -682,6 +693,11 @@ function cistMisto(hodnota: unknown, cesta: string, sber: Sber): NaKoleMisto | n
 
   const id = cistId(hodnota.id, `${cesta}.id`, sber);
   const nazev = cistText(hodnota.nazev, `${cesta}.nazev`, NA_KOLE_MEZE.nazev, sber);
+  const interniLokalita = cistInterniLokalitu(
+    hodnota.interniLokalita,
+    `${cesta}.interniLokalita`,
+    sber,
+  );
   const mistopis = cistVolitelnyText(hodnota.mistopis, `${cesta}.mistopis`, NA_KOLE_MEZE.mistopis, sber);
   const odkazMapy = cistOdkazMapy(hodnota.odkazMapy, `${cesta}.odkazMapy`, sber);
   const verejne = hodnota.verejne;
@@ -736,6 +752,7 @@ function cistMisto(hodnota: unknown, cesta: string, sber: Sber): NaKoleMisto | n
   if (
     !id ||
     !nazev ||
+    interniLokalita === undefined ||
     mistopis === undefined ||
     odkazMapy === undefined ||
     typeof verejne !== "boolean" ||
@@ -755,6 +772,7 @@ function cistMisto(hodnota: unknown, cesta: string, sber: Sber): NaKoleMisto | n
   return {
     id,
     nazev,
+    interniLokalita,
     mistopis,
     odkazMapy,
     verejne,

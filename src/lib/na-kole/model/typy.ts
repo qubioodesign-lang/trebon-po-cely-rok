@@ -47,6 +47,7 @@ export const NA_KOLE_MEZE = {
   mist: 500,
   nazev: 160,
   mistopis: 200,
+  interniLokalita: 200,
   poznamka: 4000,
   zdroju: 20,
   nazevZdroje: 160,
@@ -116,6 +117,8 @@ export type NaKoleVyber =
 export type NaKoleMisto = {
   id: string;
   nazev: string;
+  /** Ruční oblast pro redakci. Veřejný místopis ani řazení ji nepoužívají. */
+  interniLokalita: string | null;
   mistopis: string | null;
   odkazMapy: string | null;
   verejne: boolean;

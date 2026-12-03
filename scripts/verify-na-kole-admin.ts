@@ -229,6 +229,38 @@ overit(
     filtrovatMista([zaklad.misto], "rybnik").length === 1 &&
     filtrovatMista([zaklad.misto], "neni-tu").length === 0,
 );
+const sLokalitou = sestavitNoveMisto(
+  navrh({ nazev: "Kovárna", interniLokalita: "  Lutová  ", mistopis: "" }),
+);
+overit(
+  "hledání podle interní lokality",
+  sLokalitou.ok &&
+    sLokalitou.misto.interniLokalita === "Lutová" &&
+    filtrovatMista([sLokalitou.misto], "lutova").length === 1 &&
+    filtrovatMista([sLokalitou.misto], "neni-tu").length === 0,
+);
+if (sLokalitou.ok) {
+  const puvodniVyber = { ...sLokalitou.misto, vyber: { zarazeno: true as const, poradi: 1 } };
+  const poUprave = sestavitUpravuMista(puvodniVyber, {
+    ...navrhZMista(sLokalitou.misto),
+    nazev: "Kovárna u lesa",
+  });
+  const bezLokality = sestavitUpravuMista(
+    poUprave.ok ? poUprave.misto : puvodniVyber,
+    { ...navrhZMista(sLokalitou.misto), interniLokalita: "   " },
+  );
+  overit(
+    "úprava zachová interní lokalitu a Výběr",
+    poUprave.ok &&
+      poUprave.misto.interniLokalita === "Lutová" &&
+      poUprave.misto.nazev === "Kovárna u lesa" &&
+      poUprave.misto.vyber.zarazeno === true &&
+      poUprave.misto.vyber.poradi === 1 &&
+      bezLokality.ok &&
+      bezLokality.misto.interniLokalita === null &&
+      bezLokality.misto.vyber.zarazeno === true,
+  );
+}
 
 overit(
   "při chybě se formulář zachová",
@@ -1047,6 +1079,15 @@ overit(
     obsluha.includes('inputMode="numeric"') &&
     obsluha.includes("PoleCasu") &&
     !obsluha.includes('type="time"'),
+);
+overit(
+  "interní lokalita stojí pod názvem a nad místopisem",
+  formular.indexOf("Interní lokalita") > formular.indexOf("Název") &&
+    formular.indexOf("Interní lokalita") < formular.indexOf("Místopis") &&
+    formular.includes("nk-pole") &&
+    !readFileSync(join(root, "src/components/na-kole/admin/SeznamMist.tsx"), "utf8").includes(
+      "interniLokalita",
+    ),
 );
 overit(
   "neúspěšné uložení je červené a posune se k hlášení",

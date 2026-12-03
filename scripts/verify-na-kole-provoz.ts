@@ -66,6 +66,7 @@ function misto(id: string, nazev: string, uprava: Partial<NaKoleMisto> = {}): Na
     sezony: [],
     vyjimky: [],
     ...uprava,
+    interniLokalita: uprava.interniLokalita ?? null,
   };
 }
 

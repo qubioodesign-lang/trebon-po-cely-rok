@@ -767,6 +767,43 @@ async function hlavni(): Promise<void> {
     .map((cesta) => readFileSync(join(koren, "src/app/na-kole", cesta), "utf8"))
     .join("\n");
   overit("veřejné stránky historii nečtou", !verejne.includes("historie"));
+
+  const stare = sestavitMisto("stare-misto", "Staré místo");
+  const staryArchiv = parsovatNaKoleHistorii({
+    verze: 1,
+    zaznamy: [
+      {
+        cas: "2026-12-01T10:00:00.000Z",
+        typ: "ulozeni",
+        id: "stare-misto",
+        misto: stare,
+      },
+    ],
+  });
+  overit(
+    "starý záznam Učení bez interní lokality zůstane platný",
+    staryArchiv?.zaznamy[0]?.misto.interniLokalita === null,
+  );
+  const surovaKovarna = sestavitMisto("nova-kovarna", "Kovárna");
+  if (typeof surovaKovarna !== "object" || surovaKovarna === null) {
+    throw new Error("Zkušební místo pro lokalitu nevzniklo.");
+  }
+  const zaznamLokality = kanonMisto({ ...surovaKovarna, interniLokalita: "Lutová" });
+  const archivLokality = parsovatNaKoleHistorii({
+    verze: 1,
+    zaznamy: [
+      {
+        cas: "2026-12-03T10:00:00.000Z",
+        typ: "ulozeni",
+        id: "nova-kovarna",
+        misto: zaznamLokality,
+      },
+    ],
+  });
+  overit(
+    "nový záznam Učení interní lokalitu udrží",
+    archivLokality?.zaznamy[0]?.misto.interniLokalita === "Lutová",
+  );
 }
 
 hlavni().catch((chyba: unknown) => {

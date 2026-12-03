@@ -81,6 +81,7 @@ export type PlatnostFormulare = {
 
 export type NavrhMistaFormulare = {
   nazev: string;
+  interniLokalita: string;
   mistopis: string;
   odkazMapy: string;
   verejne: boolean;
@@ -99,6 +100,7 @@ export type NavrhMistaFormulare = {
 export function prazdnyNavrhMista(): NavrhMistaFormulare {
   return {
     nazev: "",
+    interniLokalita: "",
     mistopis: "",
     odkazMapy: "",
     verejne: true,
@@ -127,6 +129,7 @@ function datumDoFormulare(datum: string | null): string {
 export function navrhZMista(misto: NaKoleMisto): NavrhMistaFormulare {
   return {
     nazev: misto.nazev,
+    interniLokalita: misto.interniLokalita ?? "",
     mistopis: misto.mistopis ?? "",
     odkazMapy: misto.odkazMapy ?? "",
     verejne: misto.verejne,
@@ -519,6 +522,7 @@ export function sestavitNoveMisto(
   return overitMisto({
     id,
     nazev: navrh.nazev,
+    interniLokalita: volitelnyText(navrh.interniLokalita),
     mistopis: volitelnyText(navrh.mistopis),
     odkazMapy: volitelnyText(navrh.odkazMapy),
     verejne: navrh.verejne,
@@ -545,6 +549,7 @@ export function sestavitUpravuMista(
     ...kopie,
     id: puvodni.id,
     nazev: navrh.nazev,
+    interniLokalita: volitelnyText(navrh.interniLokalita),
     mistopis: volitelnyText(navrh.mistopis),
     odkazMapy: volitelnyText(navrh.odkazMapy),
     verejne: navrh.verejne,
@@ -611,8 +616,9 @@ export function filtrovatMista(
   if (hledane === "") return [...mista];
   return mista.filter((misto) => {
     const nazev = srovnat(misto.nazev);
+    const lokalita = srovnat(misto.interniLokalita ?? "");
     const mistopis = srovnat(misto.mistopis ?? "");
-    return nazev.includes(hledane) || mistopis.includes(hledane);
+    return nazev.includes(hledane) || lokalita.includes(hledane) || mistopis.includes(hledane);
   });
 }
 

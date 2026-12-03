@@ -473,6 +473,7 @@ function mistoProOvereni(tyden: NaKoleTyden): NaKoleMisto {
   return {
     id: "overeni-dne",
     nazev: "Ověření dne",
+    interniLokalita: null,
     mistopis: null,
     odkazMapy: null,
     verejne: true,
