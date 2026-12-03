@@ -8,6 +8,7 @@ Větev `na-kole-etapa-1`. Plán nemění produkci ani `main`.
 - 3B.3 platnost běžné doby a kontroly. Dokončeno.
 - 3B.4 Učení. Dokončeno.
 - 3C vyhodnocování provozu a veřejné zobrazení skutečných dat. Dokončeno.
+- 3D administrace záchranných záloh. Dokončeno.
 
 ## 3B.2 Sezony a výjimky
 
@@ -85,4 +86,27 @@ Praktická zkouška prošla. Ověřilo se:
 - ergonomie na Honor 70
 - zachování časového pohledu a hledaného výrazu
 
-Pro pozdější test zůstává otevřené zachování pozice v dlouhém seznamu a zobrazení mapového pinu pouze u místa s platným odkazem. Etapa 3D se nezahajuje.
+Pro pozdější test zůstává otevřené zachování pozice v dlouhém seznamu a zobrazení mapového pinu pouze u místa s platným odkazem.
+
+## 3D Administrace záchranných záloh
+
+Dokončeno. V záložce Záloha, nad Učením, je sekce Záchranné zálohy. Záloha vzniká ručně. Seznam jde od nejnovější. U platné zálohy je datum a čas v Europe/Prague, počet míst, velikost a akce Stáhnout, Obnovit a Odstranit. Obnova z online zálohy i z místního souboru používá stejný postup, vyžaduje potvrzení a před přepisem uloží bezpečnostní zálohu současného stavu. Místní soubor se mezi online zálohy neukládá. Obnova historii Učení nemění. Automatické zálohování a automatické mazání záloh tam není.
+
+Autor potvrdil praktickou zkoušku na notebooku a na Honor 70. Ověřilo se:
+
+- vytvoření prázdné i naplněné zálohy
+- správné řazení záloh
+- stažení a kontrola obsahu JSON
+- potvrzovací dialogy obnovy
+- obnova z online zálohy
+- obnova z místního souboru
+- automatické bezpečnostní zálohy před oběma obnovami
+- zachování historie Učení
+- shoda dat notebooku a Honor 70
+- schválená grafika a ergonomie
+- odstranění všech čtyř záloh prostřednictvím Honor 70
+- závěrečný úklid
+
+Konečný stav je Místa 0, Záchranné zálohy 0 a Učení 0.
+
+Etapa 3E se nezahajuje.

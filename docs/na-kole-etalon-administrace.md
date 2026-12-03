@@ -32,6 +32,12 @@ Vyhodnocování provozu a veřejné zobrazení skutečných dat prošly na noteb
 
 Pro pozdější test zůstává zachování pozice v dlouhém seznamu a zobrazení mapového pinu pouze u místa s platným odkazem.
 
+## Praktické ověření 3D
+
+Záchranné zálohy v záložce Záloha prošly na notebooku i na Honor 70. Grafika a ergonomie byly na obou schváleny. Vytvoření prázdné i naplněné zálohy, řazení, stažení, obnova z online zálohy i ze souboru, bezpečnostní zálohy a zachování Učení prošly. Všechny čtyři zálohy byly odstraněny na Honor 70.
+
+Závěrečný stav je Místa 0, Záchranné zálohy 0 a Učení 0.
+
 ## Zásady
 
 Maximální prostorová úspornost. Mobil a notebook jsou rovnocenné. Související prvky patří k sobě. Redaktor má mít minimum kliknutí a posouvání. Složitost nese systém, nikoliv redaktor.
