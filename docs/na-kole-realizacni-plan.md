@@ -14,6 +14,7 @@ Větev `na-kole-etapa-1`. Plán nemění produkci ani `main`.
 - 4C Mapy.com. Dokončeno.
 - 4D.1 Plovoucí předěl. Dokončeno.
 - 4D.2 Společné údaje. Dokončeno.
+- 4E.1 Pata a Aktualizováno. Dokončeno.
 
 ## 3B.2 Sezony a výjimky
 
@@ -212,4 +213,21 @@ Autor potvrdil praktickou zkoušku na notebooku a na Honor 70. Ověřilo se:
 
 Testovací místa Alfa, Beta a Žába zůstávají pro další testy.
 
-Etapa 4E se nezahajuje.
+## 4E.1 Pata a Aktualizováno
+
+Dokončeno. Pata je na konci scrollovaného obsahu ve všech čtyřech pohledech, ve dne i v noci. Grafika paty je schválená. Velikost a výraznost obálky zůstávají. Provizorní čas 9:40 je pryč. Hlavička i pata ukazují stejné Aktualizováno.
+
+Autor potvrdil praktickou zkoušku na notebooku a na Honor 70. Ověřilo se:
+
+- schválená grafika paty
+- denní a noční vzhled
+- funkčnost ve všech čtyřech pohledech
+- pata jako součást scrollovaného obsahu
+- shodné Aktualizováno v hlavičce a patě
+- odstranění provizorního času 9:40
+
+Automatické testy časových přechodů v 6:00, 15:30 a o půlnoci prošly. Skutečné časové přechody během dne zatím nebyly prakticky ověřeny.
+
+Testovací místa Alfa, Beta a Žába zůstávají pro další testy.
+
+Etapa 4E.2 se nezahajuje.

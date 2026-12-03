@@ -72,6 +72,12 @@ Společné údaje prošly na notebooku i na Honor 70. Provizorní počet srdcí 
 
 Živý počet srdcí a skutečný text prolnutí se ověří při závěrečné integraci s kulturní BRÁNOU. Testovací místa Alfa, Beta a Žába zůstávají pro další testy.
 
+## Praktické ověření 4E.1
+
+Pata a Aktualizováno prošly na notebooku i na Honor 70, ve dne i v noci a ve všech čtyřech pohledech. Grafika paty je schválená a velikost i výraznost obálky zůstávají. Pata je součástí scrollovaného obsahu. Hlavička i pata mají stejné Aktualizováno. Provizorní čas 9:40 je pryč.
+
+Automatické testy přechodů v 6:00, 15:30 a o půlnoci prošly. Skutečné časové přechody během dne zatím nebyly prakticky ověřeny. Testovací místa Alfa, Beta a Žába zůstávají pro další testy.
+
 ## Zásady
 
 Maximální prostorová úspornost. Mobil a notebook jsou rovnocenné. Související prvky patří k sobě. Redaktor má mít minimum kliknutí a posouvání. Složitost nese systém, nikoliv redaktor.
