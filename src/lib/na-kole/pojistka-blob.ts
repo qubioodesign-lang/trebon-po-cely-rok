@@ -8,6 +8,12 @@ export const NA_KOLE_TESTOVACI_VETEV = "na-kole-etapa-1";
 /** Úložiště brana-na-kole-test bez předpony store_. */
 export const NA_KOLE_TESTOVACI_ULOZISTE = "aNXcTSnOsEWevAfz";
 
+/** Veřejné úložiště brana-na-kole-facebook-test bez předpony store_. */
+export const NA_KOLE_FACEBOOK_TESTOVACI_ULOZISTE = "rCL560uhXrerQtte";
+
+const VZOR_FACEBOOKOVE_KARTY =
+  /^na-kole-facebook\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$/;
+
 const PRODUKCNI_ULOZISTE = new Set([
   "8l4cdejsxuet11aj",
   "qtihsbhmoXkq9okw".toLowerCase(),
@@ -136,6 +142,118 @@ export function vykonatAzPoPojistce<T>(
   }
   const pripravene = uplatnitPojistkuVolby(volby ?? {});
   return operace(pripravene);
+}
+
+type FacebookovaOperace = "put" | "get" | "head" | "del" | "list";
+
+type VolbyFacebooku = {
+  token?: string;
+  oidcToken?: string;
+  storeId?: string;
+  presignedUrlPayload?: unknown;
+  access?: string;
+  contentType?: string;
+  allowOverwrite?: boolean;
+  prefix?: string;
+};
+
+function stejneUloziste(id: string, ocekavane: string): boolean {
+  const orez = id.trim();
+  const hole = /^store_/i.test(orez) ? orez.slice("store_".length) : orez;
+  return hole.toLowerCase() === ocekavane.toLowerCase();
+}
+
+/** Cesta jedné JPEG karty, nebo null. Cizí host ani jiná přípona neprojde. */
+export function cestaFacebookoveKarty(vstup: string | undefined): string | null {
+  if (typeof vstup !== "string") return null;
+  const orez = vstup.trim();
+  if (VZOR_FACEBOOKOVE_KARTY.test(orez)) return orez;
+  try {
+    const url = new URL(orez);
+    const host = `${NA_KOLE_FACEBOOK_TESTOVACI_ULOZISTE.toLowerCase()}.public.blob.vercel-storage.com`;
+    if (url.hostname.toLowerCase() !== host) return null;
+    const cesta = decodeURIComponent(url.pathname.replace(/^\/+/, ""));
+    return VZOR_FACEBOOKOVE_KARTY.test(cesta) ? cesta : null;
+  } catch {
+    return null;
+  }
+}
+
+function zminujeFacebook(text: string | undefined): boolean {
+  return typeof text === "string" && text.includes("na-kole-facebook/");
+}
+
+/**
+ * Volání se týká facebookové karty, když jmenuje její úložiště nebo předponu.
+ * Takové volání nesmí spadnout do soukromého úložiště.
+ */
+export function tykaSeFacebookoveKarty(vstup: {
+  pathname?: string;
+  prefix?: string;
+  storeId?: string;
+}): boolean {
+  return (
+    (typeof vstup.storeId === "string" &&
+      stejneUloziste(vstup.storeId, NA_KOLE_FACEBOOK_TESTOVACI_ULOZISTE)) ||
+    zminujeFacebook(vstup.pathname) ||
+    zminujeFacebook(vstup.prefix)
+  );
+}
+
+/**
+ * Jediná výjimka pojistky. Pustí jen veřejnou JPEG kartu
+ * na-kole-facebook/{uuid}.jpg do brana-na-kole-facebook-test.
+ * Nesprávné volání se zastaví a nikam jinam se nezapíše.
+ */
+export function vykonatFacebookovouKartu<T>(
+  operaceSit: FacebookovaOperace,
+  cesta: string | undefined,
+  volby: unknown,
+  operace: (volby: unknown) => T,
+): T {
+  if (!jeNaKoleTestovaciBeh()) throw new PojistkaBlobChyba();
+
+  const zdroj = (volby ?? {}) as VolbyFacebooku;
+  if (zdroj.presignedUrlPayload) throw new PojistkaBlobChyba();
+
+  const oidc = ziskatPlatformniOidc();
+  const zEnv = cistEnv("NA_KOLE_FACEBOOK_TEST_STORE_ID");
+  if (!oidc || !zEnv || !stejneUloziste(zEnv, NA_KOLE_FACEBOOK_TESTOVACI_ULOZISTE)) {
+    throw new PojistkaBlobChyba();
+  }
+  if (zdroj.access !== "public") throw new PojistkaBlobChyba();
+  if (typeof zdroj.storeId !== "string" || !stejneUloziste(zdroj.storeId, NA_KOLE_FACEBOOK_TESTOVACI_ULOZISTE)) {
+    throw new PojistkaBlobChyba();
+  }
+
+  if (operaceSit === "list") {
+    if (typeof zdroj.prefix !== "string" || !VZOR_FACEBOOKOVE_KARTY.test(zdroj.prefix)) {
+      throw new PojistkaBlobChyba();
+    }
+  } else if (!cestaFacebookoveKarty(cesta)) {
+    throw new PojistkaBlobChyba();
+  }
+
+  if (operaceSit === "put") {
+    if (zdroj.contentType !== "image/jpeg" || zdroj.allowOverwrite !== false) {
+      throw new PojistkaBlobChyba();
+    }
+  }
+
+  const {
+    token: _token,
+    oidcToken: _oidc,
+    storeId: _store,
+    presignedUrlPayload: _podpis,
+    ...zbytek
+  } = zdroj;
+
+  return operace({
+    ...zbytek,
+    access: "public",
+    oidcToken: oidc,
+    storeId: NA_KOLE_FACEBOOK_TESTOVACI_ULOZISTE,
+  });
 }
 
 export type RozhodnutiKontrolyUloziste = {

@@ -10,7 +10,9 @@ import {
   BlobStoreSuspendedError,
   BlobUnknownError,
 } from "@vercel/blob";
+import { put as ulozitSit } from "../src/lib/blob-sit";
 import {
+  NA_KOLE_FACEBOOK_TESTOVACI_ULOZISTE,
   NA_KOLE_TESTOVACI_ULOZISTE,
   NA_KOLE_TESTOVACI_VETEV,
   PojistkaBlobChyba,
@@ -19,12 +21,14 @@ import {
   jeNaKoleTestovaciBeh,
   rozhodnoutKontroluUloziste,
   vykonatAzPoPojistce,
+  vykonatFacebookovouKartu,
   vysledekCteniSeznamu,
 } from "../src/lib/na-kole/pojistka-blob";
 
 const VYCHOZI_ENV = process.env.VERCEL_ENV;
 const VYCHOZI_VETEV = process.env.VERCEL_GIT_COMMIT_REF;
 const VYCHOZI_OIDC = process.env.VERCEL_OIDC_TOKEN;
+const VYCHOZI_FACEBOOK = process.env.NA_KOLE_FACEBOOK_TEST_STORE_ID;
 const KLIC_POZADAVKU = Symbol.for("@vercel/request-context");
 const svet = globalThis as typeof globalThis & {
   [KLIC_POZADAVKU]?: { get?: () => unknown };
@@ -56,6 +60,8 @@ function nastavitKontext(token: string | undefined) {
 function obnovitBeh() {
   nastavitBeh(VYCHOZI_ENV, VYCHOZI_VETEV);
   nastavitOidc(VYCHOZI_OIDC);
+  if (VYCHOZI_FACEBOOK === undefined) delete process.env.NA_KOLE_FACEBOOK_TEST_STORE_ID;
+  else process.env.NA_KOLE_FACEBOOK_TEST_STORE_ID = VYCHOZI_FACEBOOK;
   if (VYCHOZI_KONTEXT === undefined) delete svet[KLIC_POZADAVKU];
   else svet[KLIC_POZADAVKU] = VYCHOZI_KONTEXT;
 }
@@ -337,6 +343,164 @@ try {
   });
   if (jinaPredani !== puvodni) chyba("jiná preview větev změnila volby");
   hotovo("jiná preview větev pojistku nespouští");
+
+  const karta = "na-kole-facebook/01234567-89ab-cdef-0123-456789abcdef.jpg";
+  const volbyKarty = {
+    access: "public" as const,
+    contentType: "image/jpeg",
+    allowOverwrite: false as const,
+    storeId: NA_KOLE_FACEBOOK_TESTOVACI_ULOZISTE,
+    token: token("8l4CDeJsxUEt11AJ"),
+    oidcToken: "cizi-oidc",
+  };
+  nastavitBeh("preview", NA_KOLE_TESTOVACI_VETEV);
+  nastavitOidc("oidc-pro-test");
+  nastavitKontext(undefined);
+  process.env.NA_KOLE_FACEBOOK_TEST_STORE_ID = `store_${NA_KOLE_FACEBOOK_TESTOVACI_ULOZISTE}`;
+  let kartaPredana:
+    | { token?: string; oidcToken?: string; storeId?: string; access?: string; allowOverwrite?: boolean }
+    | undefined;
+  vykonatFacebookovouKartu("put", karta, volbyKarty, (volby) => {
+    kartaPredana = volby as typeof kartaPredana;
+  });
+  const kartaJson = JSON.stringify(kartaPredana);
+  if (
+    kartaPredana?.token !== undefined ||
+    kartaPredana?.oidcToken !== "oidc-pro-test" ||
+    kartaPredana?.storeId !== NA_KOLE_FACEBOOK_TESTOVACI_ULOZISTE ||
+    kartaPredana?.access !== "public" ||
+    kartaPredana?.allowOverwrite !== false ||
+    kartaJson.includes("cizi-oidc") ||
+    kartaJson.includes("8l4CDeJsxUEt11AJ")
+  ) {
+    chyba("povolený zápis facebookové karty neprošel čistě");
+  }
+  hotovo("povolený zápis facebookové karty");
+
+  function odmitnoutKartu(
+    nazev: string,
+    cesta: string | undefined,
+    volby: unknown,
+    operace: "put" | "get" | "head" | "del" | "list" = "put",
+  ) {
+    let sit = false;
+    let padlo = false;
+    try {
+      vykonatFacebookovouKartu(operace, cesta, volby, () => {
+        sit = true;
+      });
+    } catch (error) {
+      padlo = error instanceof PojistkaBlobChyba;
+    }
+    if (!padlo || sit) chyba(nazev);
+  }
+
+  odmitnoutKartu("odmítnutí nesprávného úložiště", karta, {
+    ...volbyKarty,
+    storeId: NA_KOLE_TESTOVACI_ULOZISTE,
+  });
+  odmitnoutKartu("odmítnutí kulturního úložiště", karta, {
+    ...volbyKarty,
+    storeId: "8l4CDeJsxUEt11AJ",
+  });
+  hotovo("odmítnutí nesprávného úložiště");
+
+  for (const cesta of [
+    "na-kole/dokument.json",
+    "na-kole/historie.json",
+    "na-kole/zalohy/01234567-89ab-cdef-0123-456789abcdef.json",
+    "na-kole-facebook/nema-uuid.jpg",
+    "brana-facebook/01234567-89ab-cdef-0123-456789abcdef.jpg",
+  ]) {
+    odmitnoutKartu(`odmítnutí nesprávné cesty ${cesta}`, cesta, volbyKarty);
+  }
+  hotovo("odmítnutí nesprávné cesty");
+
+  odmitnoutKartu("odmítnutí nesprávného typu", karta, {
+    ...volbyKarty,
+    contentType: "image/png",
+  });
+  hotovo("odmítnutí nesprávného typu");
+
+  odmitnoutKartu("odmítnutí přepsání souboru", karta, {
+    ...volbyKarty,
+    allowOverwrite: true,
+  });
+  odmitnoutKartu("odmítnutí chybějícího zákazu přepsání", karta, {
+    access: "public",
+    contentType: "image/jpeg",
+    storeId: NA_KOLE_FACEBOOK_TESTOVACI_ULOZISTE,
+  });
+  hotovo("odmítnutí přepsání souboru");
+
+  nastavitOidc(undefined);
+  nastavitKontext(undefined);
+  odmitnoutKartu("odmítnutí chybějícího OIDC", karta, volbyKarty);
+  hotovo("odmítnutí chybějícího OIDC");
+  nastavitOidc("oidc-pro-test");
+
+  for (const cesta of ["na-kole/dokument.json", "na-kole/historie.json", "na-kole/zalohy/a.json"]) {
+    odmitnoutKartu(`soukromý dokument ${cesta}`, cesta, {
+      ...volbyKarty,
+      access: "private",
+      contentType: "application/json",
+    });
+  }
+  hotovo("nemožnost zápisu soukromých dokumentů do veřejného úložiště");
+
+  delete process.env.NA_KOLE_FACEBOOK_TEST_STORE_ID;
+  odmitnoutKartu("odmítnutí chybějícího identifikátoru", karta, volbyKarty);
+  process.env.NA_KOLE_FACEBOOK_TEST_STORE_ID = "8l4CDeJsxUEt11AJ";
+  odmitnoutKartu("odmítnutí vyměněného identifikátoru", karta, volbyKarty);
+  process.env.NA_KOLE_FACEBOOK_TEST_STORE_ID = NA_KOLE_FACEBOOK_TESTOVACI_ULOZISTE;
+
+  odmitnoutKartu(
+    "odmítnutí výpisu celé složky",
+    "na-kole-facebook/",
+    { ...volbyKarty, prefix: "na-kole-facebook/" },
+    "list",
+  );
+  let smazani = false;
+  vykonatFacebookovouKartu(
+    "del",
+    `https://${NA_KOLE_FACEBOOK_TESTOVACI_ULOZISTE.toLowerCase()}.public.blob.vercel-storage.com/${karta}`,
+    { access: "public", storeId: `store_${NA_KOLE_FACEBOOK_TESTOVACI_ULOZISTE}` },
+    () => {
+      smazani = true;
+    },
+  );
+  if (!smazani) chyba("smazání přesné karty neprošlo");
+
+  nastavitBeh("production", "main");
+  odmitnoutKartu("mimo větev se karta nezapíše", karta, volbyKarty);
+  nastavitBeh("preview", NA_KOLE_TESTOVACI_VETEV);
+
+  let bezna:
+    | { token?: string; storeId?: string }
+    | undefined;
+  vykonatAzPoPojistce(
+    { token: token(NA_KOLE_TESTOVACI_ULOZISTE), access: "private", storeId: NA_KOLE_FACEBOOK_TESTOVACI_ULOZISTE },
+    (volby) => {
+      bezna = volby as typeof bezna;
+    },
+  );
+  if (bezna?.token !== undefined || bezna?.storeId !== NA_KOLE_TESTOVACI_ULOZISTE) {
+    chyba("běžné volání opustilo soukromé úložiště");
+  }
+  let sitKarty = false;
+  try {
+    ulozitSit("na-kole/dokument.json", "soukromy", {
+      access: "private",
+      contentType: "application/json",
+      storeId: NA_KOLE_FACEBOOK_TESTOVACI_ULOZISTE,
+      token: token("8l4CDeJsxUEt11AJ"),
+    });
+    sitKarty = true;
+  } catch (error) {
+    if (!(error instanceof PojistkaBlobChyba)) sitKarty = true;
+  }
+  if (sitKarty) chyba("síť propustila soukromý dokument do veřejného úložiště");
+  hotovo("zachování původní izolace");
 
   const koren = path.join(process.cwd(), "src");
   const soubory: string[] = [];
