@@ -110,7 +110,7 @@ export function SeznamMist({
               <Link
                 href={adresaMista(misto.id, hledani, pohled)}
                 className={`flex min-h-11 min-w-0 items-center gap-2 py-1 ${
-                  misto.verejne ? "" : "text-text-jemny"
+                  misto.verejne ? "" : "text-text-jemny nk-misto-skryte"
                 }`}
               >
                 <span

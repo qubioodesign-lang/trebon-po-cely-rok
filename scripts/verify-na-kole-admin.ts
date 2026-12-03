@@ -1164,6 +1164,14 @@ overit(
     !readFileSync(join(root, "src/components/na-kole/admin/SeznamMist.tsx"), "utf8").includes(
       "nk-tlacitko-vyber",
     ) &&
+    readFileSync(join(root, "src/components/na-kole/admin/SeznamMist.tsx"), "utf8").includes(
+      'misto.verejne ? "" : "text-text-jemny nk-misto-skryte"',
+    ) &&
+    standard.includes(".nk-misto-skryte") &&
+    standard.includes("opacity: 0.45") &&
+    !readFileSync(join(root, "src/components/na-kole/admin/VyberMist.tsx"), "utf8").includes(
+      "nk-misto-skryte",
+    ) &&
     readFileSync(join(root, "src/components/na-kole/admin/VyberMist.tsx"), "utf8").includes("nk-chyba") &&
     readFileSync(join(root, "src/components/na-kole/admin/VyberMist.tsx"), "utf8").includes("scrollIntoView") &&
     !readFileSync(join(root, "src/components/na-kole/admin/VyberMist.tsx"), "utf8").includes("draggable") &&
