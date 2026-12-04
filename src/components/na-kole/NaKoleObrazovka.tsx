@@ -22,7 +22,6 @@ import {
 import {
   hlavickaNaKoleRazeni,
   scrollTopKZacatku,
-  tokovaVzdalenostOdScrolleru,
   type NaKoleRazeni,
 } from "@/lib/na-kole/razeni";
 import { NA_KOLE_UVOD_DODATEK, NA_KOLE_UVOD_RADEK } from "@/lib/na-kole/ukazkova-data";
@@ -75,9 +74,10 @@ function IkonaAbecedy() {
 function zarovnatSeznamNaRazeni() {
   const scroller = document.querySelector(".na-kole-obsah");
   const radek = document.getElementById("na-kole-razeni");
-  if (!(scroller instanceof HTMLElement) || !(radek instanceof HTMLElement)) return;
-  const vrch = tokovaVzdalenostOdScrolleru(radek, scroller);
-  scroller.scrollTop = scrollTopKZacatku(0, vrch, 0);
+  if (!(scroller instanceof HTMLElement) || !radek) return;
+  const radekBox = radek.getBoundingClientRect();
+  const scrollerBox = scroller.getBoundingClientRect();
+  scroller.scrollTop = scrollTopKZacatku(scroller.scrollTop, radekBox.top, scrollerBox.top);
 }
 
 let kotvaRazeni: NaKoleRazeni | null = null;

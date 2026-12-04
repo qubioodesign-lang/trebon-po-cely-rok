@@ -34,25 +34,3 @@ export function hlavickaNaKoleRazeni(razeni: NaKoleRazeni, secure: boolean): str
 export function scrollTopKZacatku(scrollTop: number, radekTop: number, scrollerTop: number): number {
   return scrollTop + (radekTop - scrollerTop);
 }
-
-/**
- * Toková vzdálenost prvku od horního okraje scrollovací plochy.
- * Viditelná poloha přichyceného řádku se do ní nepočítá.
- */
-export function tokovaVzdalenostOdScrolleru(prvek: HTMLElement, scroller: HTMLElement): number {
-  let y = 0;
-  let node: HTMLElement | null = prvek;
-  const videni = new Set<HTMLElement>();
-  while (node && node !== scroller) {
-    if (videni.has(node)) return y;
-    videni.add(node);
-    y += node.offsetTop;
-    const parent: Element | null = node.offsetParent;
-    if (!(parent instanceof HTMLElement)) return y;
-    if (parent !== scroller && !scroller.contains(parent)) {
-      return y - scroller.offsetTop;
-    }
-    node = parent;
-  }
-  return y;
-}
