@@ -701,17 +701,25 @@ const razeniZdroj = readFileSync(join(root, "src/lib/na-kole/razeni.ts"), "utf8"
 stejne(
   "jeden řádek řazení se přichytí pod hlavičku",
   razeniStyl.includes("position: sticky;") &&
-    razeniStyl.includes("top: -1rem;") &&
-    razeniStyl.includes("margin: 1rem -1.5rem 0;") &&
-    razeniStyl.includes("padding: 0 1.5rem;") &&
-    razeniStyl.includes("background-color: rgb(var(--na-kole-zavoj-barva));") &&
-    styl.includes('.na-kole-root[data-na-kole-vzhled="noc"] .na-kole-razeni') &&
+    razeniStyl.includes("top: 0;") &&
+    razeniStyl.includes("margin: 0;") &&
+    razeniStyl.includes("background-color: transparent;") &&
+    styl.includes(".na-kole-razeni-mezera") &&
+    styl.includes("height: 1rem;") &&
+    styl.includes(".na-kole-razeni--prichyceny") &&
+    styl.includes("background-color: rgb(var(--na-kole-zavoj-barva));") &&
+    styl.includes('.na-kole-root[data-na-kole-vzhled="noc"] .na-kole-razeni--prichyceny') &&
     styl.includes("background-color: rgb(var(--na-kole-zavoj-noc-barva));") &&
+    !styl.includes("top: -1rem;") &&
+    !styl.includes("-1.5rem") &&
     styl.includes("padding: 0 1.5rem 2rem;") &&
     styl.includes(".na-kole-uvod:first-child") &&
     !razeniStyl.includes("box-shadow") &&
     !razeniStyl.includes("border") &&
     obrazovka.split('id="na-kole-razeni"').length === 2 &&
+    obrazovka.includes("na-kole-razeni-mezera") &&
+    obrazovka.includes("IntersectionObserver") &&
+    obrazovka.includes("na-kole-razeni--prichyceny") &&
     obrazovka.includes("tokovaVzdalenostOdScrolleru") &&
     obrazovka.includes("scrollTopKZacatku(0, vrch, 0)") &&
     razeniZdroj.includes("node.offsetTop") &&

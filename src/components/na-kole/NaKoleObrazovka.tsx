@@ -82,14 +82,39 @@ function zarovnatSeznamNaRazeni() {
 
 let kotvaRazeni: NaKoleRazeni | null = null;
 
+function radekJePrichyceny(zaznam: IntersectionObserverEntry): boolean {
+  const koren = zaznam.rootBounds;
+  if (!koren) return false;
+  return !zaznam.isIntersecting && zaznam.boundingClientRect.bottom <= koren.top + 0.5;
+}
+
 function RadekRazeni({ razeni }: { razeni: NaKoleRazeni }) {
   const router = useRouter();
+  const radekRef = useRef<HTMLDivElement>(null);
+  const [prichyceny, setPrichyceny] = useState(false);
 
   useLayoutEffect(() => {
     if (kotvaRazeni !== razeni) return;
     kotvaRazeni = null;
     zarovnatSeznamNaRazeni();
   }, [razeni]);
+
+  useEffect(() => {
+    const radek = radekRef.current;
+    const mezera = radek?.previousElementSibling;
+    const scroller = radek?.closest(".na-kole-obsah");
+    if (!(mezera instanceof HTMLElement) || !(scroller instanceof HTMLElement)) return;
+
+    const pozorovatel = new IntersectionObserver(
+      (zaznamy) => {
+        const zaznam = zaznamy[0];
+        if (zaznam) setPrichyceny(radekJePrichyceny(zaznam));
+      },
+      { root: scroller, threshold: 0 },
+    );
+    pozorovatel.observe(mezera);
+    return () => pozorovatel.disconnect();
+  }, []);
 
   const zvolit = (dalsi: NaKoleRazeni) => {
     if (dalsi === razeni) return;
@@ -100,26 +125,35 @@ function RadekRazeni({ razeni }: { razeni: NaKoleRazeni }) {
   };
 
   return (
-    <div id="na-kole-razeni" className="na-kole-razeni" role="group" aria-label="Řazení zbývajících míst">
-      <button
-        type="button"
-        className="na-kole-razeni-volba"
-        aria-pressed={razeni === "nazev"}
-        onClick={() => zvolit("nazev")}
+    <>
+      <div className="na-kole-razeni-mezera" aria-hidden="true" />
+      <div
+        ref={radekRef}
+        id="na-kole-razeni"
+        className={prichyceny ? "na-kole-razeni na-kole-razeni--prichyceny" : "na-kole-razeni"}
+        role="group"
+        aria-label="Řazení zbývajících míst"
       >
-        Podle názvu
-        <IkonaAbecedy />
-      </button>
-      <button
-        type="button"
-        className="na-kole-razeni-volba"
-        aria-pressed={razeni === "misto"}
-        onClick={() => zvolit("misto")}
-      >
-        Podle místa
-        <IkonaAbecedy />
-      </button>
-    </div>
+        <button
+          type="button"
+          className="na-kole-razeni-volba"
+          aria-pressed={razeni === "nazev"}
+          onClick={() => zvolit("nazev")}
+        >
+          Podle názvu
+          <IkonaAbecedy />
+        </button>
+        <button
+          type="button"
+          className="na-kole-razeni-volba"
+          aria-pressed={razeni === "misto"}
+          onClick={() => zvolit("misto")}
+        >
+          Podle místa
+          <IkonaAbecedy />
+        </button>
+      </div>
+    </>
   );
 }
 
