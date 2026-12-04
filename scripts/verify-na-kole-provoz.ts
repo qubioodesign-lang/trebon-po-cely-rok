@@ -696,6 +696,30 @@ stejne(
     styl.includes("border: 0;"),
   true,
 );
+const razeniStyl = styl.slice(styl.indexOf(".na-kole-razeni {"), styl.indexOf(".na-kole-razeni-volba {"));
+const razeniZdroj = readFileSync(join(root, "src/lib/na-kole/razeni.ts"), "utf8");
+stejne(
+  "jeden řádek řazení se přichytí pod hlavičku",
+  razeniStyl.includes("position: sticky;") &&
+    razeniStyl.includes("top: -1rem;") &&
+    razeniStyl.includes("margin: 1rem -1.5rem 0;") &&
+    razeniStyl.includes("padding: 0 1.5rem;") &&
+    razeniStyl.includes("background-color: rgb(var(--na-kole-zavoj-barva));") &&
+    styl.includes('.na-kole-root[data-na-kole-vzhled="noc"] .na-kole-razeni') &&
+    styl.includes("background-color: rgb(var(--na-kole-zavoj-noc-barva));") &&
+    styl.includes("padding: 0 1.5rem 2rem;") &&
+    styl.includes(".na-kole-uvod:first-child") &&
+    !razeniStyl.includes("box-shadow") &&
+    !razeniStyl.includes("border") &&
+    obrazovka.split('id="na-kole-razeni"').length === 2 &&
+    obrazovka.includes("tokovaVzdalenostOdScrolleru") &&
+    obrazovka.includes("scrollTopKZacatku(0, vrch, 0)") &&
+    razeniZdroj.includes("node.offsetTop") &&
+    razeniZdroj.includes("scroller.offsetTop") &&
+    !obrazovka.includes("getBoundingClientRect") &&
+    !obrazovka.includes("addEventListener"),
+  true,
+);
 stejne(
   "místo je těsně pod názvem a provoz má dva pixely",
   styl.includes(".na-kole-misto-misto") &&
