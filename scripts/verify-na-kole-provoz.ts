@@ -346,9 +346,19 @@ for (const pohledId of ["dnes", "zitra", "vikend", "tyden"] as const) {
   );
   const json = JSON.stringify(podleMista);
   stejne(
-    `klient ${pohledId} nemá lokalitu`,
-    json.includes("Holice") || json.includes("Chlum") || json.includes("Majdalena") || json.includes("AAA-SKRYTA") || json.includes("Žďár"),
+    `klient ${pohledId} ukáže stejné místo jako řazení`,
+    podleMista.ostatni.find((polozka) => polozka.id === "hospoda")?.lokalita,
+    "Holice",
+  );
+  stejne(
+    `klient ${pohledId} nemá místopis ani skrytou lokalitu`,
+    json.includes("Fiktivní hráz") || json.includes("interniLokalita") || json.includes("AAA-SKRYTA"),
     false,
+  );
+  stejne(
+    `prázdné místo ${pohledId} nemá druhý řádek`,
+    podleMista.ostatni.find((polozka) => polozka.id === "alfa-bez")?.lokalita,
+    null,
   );
   stejne(`klient ${pohledId} nemá skryté`, json.includes("skryta-lokalita"), false);
 }
@@ -684,6 +694,18 @@ stejne(
     styl.includes("color: var(--na-kole-znacna);") &&
     styl.includes("background: none;") &&
     styl.includes("border: 0;"),
+  true,
+);
+stejne(
+  "místo je těsně pod názvem a provoz má dva pixely",
+  styl.includes(".na-kole-misto-misto") &&
+    styl.includes("font-size: 0.75rem;") &&
+    styl.includes("font-weight: 300;") &&
+    styl.includes("line-height: 1.2;") &&
+    styl.includes("margin: 2px 0 0;") &&
+    styl.includes("margin-top: 8px;") &&
+    obrazovka.includes("na-kole-misto-misto") &&
+    !obrazovka.includes("na-kole-misto-lokalita"),
   true,
 );
 

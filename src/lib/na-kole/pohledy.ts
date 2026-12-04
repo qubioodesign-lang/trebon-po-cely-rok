@@ -1,5 +1,5 @@
 import { formatDenDatum, type BranaDatum } from "@/lib/brana/cas";
-import type { NaKoleRazeni } from "@/lib/na-kole/razeni";
+import { textVerejnehoMista, type NaKoleRazeni } from "@/lib/na-kole/razeni";
 import type { NaKoleVerejneMisto } from "@/lib/na-kole/model/verejny-pohled";
 import {
   dataPohledu,
@@ -80,11 +80,16 @@ export function vetaOtevrenychZastavek(pocet: number): NaKoleVetaDnes {
   };
 }
 
-function radekMista(misto: NaKoleVerejneMisto, pohled: NaKoleCasovyPohled, dnes: BranaDatum): NaKoleVypisMista {
+function radekMista(
+  misto: NaKoleVerejneMisto,
+  pohled: NaKoleCasovyPohled,
+  dnes: BranaDatum,
+  lokality?: ReadonlyMap<string, string | null>,
+): NaKoleVypisMista {
   return {
     id: misto.id,
     nazev: misto.nazev,
-    lokalita: misto.mistopis,
+    lokalita: textVerejnehoMista(lokality?.get(misto.id)),
     odkazMapy: misto.odkazMapy,
     radky: radkyPohledu(misto, pohled, dnes),
   };
@@ -126,8 +131,8 @@ export function sestavitNaKolePohled(
 } {
   const serazena = seraditVerejnaMista(mista, razeni, lokality);
   return {
-    vyber: serazena.vyber.map((misto) => radekMista(misto, pohled, dnes)),
-    ostatni: serazena.ostatni.map((misto) => radekMista(misto, pohled, dnes)),
+    vyber: serazena.vyber.map((misto) => radekMista(misto, pohled, dnes, lokality)),
+    ostatni: serazena.ostatni.map((misto) => radekMista(misto, pohled, dnes, lokality)),
     vetaDnes: pohled === "dnes" ? vetaOtevrenychZastavek(pocetDnesOtevreno(mista, dnes)) : null,
   };
 }

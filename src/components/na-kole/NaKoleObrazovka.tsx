@@ -129,9 +129,6 @@ function RadekMista({ misto }: { misto: NaKoleVypisMista }) {
       <div className="na-kole-misto-nazev-radek">
         <p className="na-kole-misto-nazev">
           <span className="na-kole-misto-jmeno">{misto.nazev}</span>
-          {misto.lokalita ? (
-            <span className="na-kole-misto-lokalita"> · {misto.lokalita}</span>
-          ) : null}
         </p>
         {misto.odkazMapy ? (
           <a
@@ -145,6 +142,7 @@ function RadekMista({ misto }: { misto: NaKoleVypisMista }) {
           </a>
         ) : null}
       </div>
+      {misto.lokalita ? <p className="na-kole-misto-misto">{misto.lokalita}</p> : null}
       <p className="na-kole-misto-provoz">
         {misto.radky.map((radek) => (
           <span key={radek} className="na-kole-misto-provoz-radek">

@@ -512,11 +512,20 @@ function overitMisto(
   return { ok: true, misto: ulozene };
 }
 
+function vyzadovatMisto(navrh: NavrhMistaFormulare): ChybaFormulareMista | null {
+  if (volitelnyText(navrh.interniLokalita) === null) {
+    return { ok: false, hlaska: "Doplňte místo.", cast: "misto" };
+  }
+  return null;
+}
+
 export function sestavitNoveMisto(
   navrh: NavrhMistaFormulare,
 ): { ok: true; misto: NaKoleMisto } | ChybaFormulareMista {
   const id = idZNazvu(navrh.nazev);
   if (!id) return { ok: false, hlaska: "Název je potřeba doplnit.", cast: "misto" };
+  const bezMista = vyzadovatMisto(navrh);
+  if (bezMista) return bezMista;
   const spolecne = spolecneUdajeMista(navrh);
   if (!spolecne.ok) return spolecne;
   return overitMisto({
@@ -542,6 +551,8 @@ export function sestavitUpravuMista(
   puvodni: NaKoleMisto,
   navrh: NavrhMistaFormulare,
 ): { ok: true; misto: NaKoleMisto } | ChybaFormulareMista {
+  const bezMista = vyzadovatMisto(navrh);
+  if (bezMista) return bezMista;
   const spolecne = spolecneUdajeMista(navrh);
   if (!spolecne.ok) return spolecne;
   const kopie = JSON.parse(JSON.stringify(puvodni)) as NaKoleMisto;
@@ -550,7 +561,7 @@ export function sestavitUpravuMista(
     id: puvodni.id,
     nazev: navrh.nazev,
     interniLokalita: volitelnyText(navrh.interniLokalita),
-    mistopis: volitelnyText(navrh.mistopis),
+    mistopis: puvodni.mistopis,
     odkazMapy: volitelnyText(navrh.odkazMapy),
     verejne: navrh.verejne,
     kategorieNarocnosti: navrh.kategorieNarocnosti,

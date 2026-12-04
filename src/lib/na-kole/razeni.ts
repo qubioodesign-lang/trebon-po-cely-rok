@@ -4,6 +4,13 @@ export type NaKoleRazeni = "nazev" | "misto";
 /** Cookie jen pro cesty /na-kole. Kulturní BRÁNA ji nedostane. */
 export const NA_KOLE_COOKIE_RAZENI = "na-kole-razeni";
 
+/** Stejný text pro veřejný řádek místa i pro řazení podle místa. */
+export function textVerejnehoMista(hodnota: string | null | undefined): string | null {
+  if (typeof hodnota !== "string") return null;
+  const text = hodnota.trim();
+  return text === "" ? null : text;
+}
+
 export function parseNaKoleRazeni(hodnota: string | undefined | null): NaKoleRazeni {
   return hodnota === "misto" ? "misto" : "nazev";
 }

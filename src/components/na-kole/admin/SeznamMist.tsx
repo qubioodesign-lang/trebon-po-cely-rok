@@ -126,8 +126,8 @@ export function SeznamMist({
                       </span>
                     ) : null}
                     {misto.nazev}
-                    {misto.mistopis ? (
-                      <span className="font-light text-text-jemny"> · {misto.mistopis}</span>
+                    {misto.interniLokalita ? (
+                      <span className="font-light text-text-jemny"> · {misto.interniLokalita}</span>
                     ) : null}
                     <span className="sr-only">
                       {`, náročnost ${misto.kategorieNarocnosti}, ${NAROCNOST[misto.kategorieNarocnosti]}`}

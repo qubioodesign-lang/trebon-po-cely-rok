@@ -63,7 +63,13 @@ function overit(nazev: string, podminka: boolean): void {
 }
 
 function navrh(zmena: Partial<NavrhMistaFormulare> = {}): NavrhMistaFormulare {
-  return { ...prazdnyNavrhMista(), nazev: "Hájenka", mistopis: "u rybníka", ...zmena };
+  return {
+    ...prazdnyNavrhMista(),
+    nazev: "Hájenka",
+    interniLokalita: "Třeboň",
+    mistopis: "u rybníka",
+    ...zmena,
+  };
 }
 
 function denOtevreno(od: string, konec: string, dalsi?: { od: string; do: string }): DenFormulare {
@@ -256,11 +262,35 @@ overit(
     poUprave.misto.interniLokalita === "Lutová" &&
     poUprave.misto.nazev === "Kovárna u lesa" &&
     poUprave.misto.vyber.zarazeno === true &&
-    poUprave.misto.vyber.poradi === 1 &&
-    bezLokality.ok &&
-    bezLokality.misto.interniLokalita === null &&
-    bezLokality.misto.vyber.zarazeno === true,
+    poUprave.misto.vyber.poradi === 1,
 );
+overit(
+  "prázdné místo se neuloží a Výběr zůstane",
+  !bezLokality.ok &&
+    bezLokality.hlaska === "Doplňte místo." &&
+    bezLokality.cast === "misto" &&
+    (poUprave.ok ? poUprave.misto.vyber.zarazeno : false),
+);
+}
+
+const sTextem = sestavitNoveMisto(
+  navrh({ nazev: "Hospoda", interniLokalita: "Vlkov", mistopis: "u hráze" }),
+);
+if (sTextem.ok) {
+  const bezPole = sestavitUpravuMista(sTextem.misto, {
+    ...navrhZMista(sTextem.misto),
+    mistopis: "",
+    nazev: "Hospoda II",
+    interniLokalita: "Cep",
+  });
+  overit(
+    "úprava zachová původní místopis",
+    bezPole.ok &&
+      bezPole.misto.mistopis === "u hráze" &&
+      bezPole.misto.interniLokalita === "Cep" &&
+      bezPole.misto.nazev === "Hospoda II" &&
+      sTextem.misto.mistopis === "u hráze",
+  );
 }
 
 const alfa = sestavitNoveMisto(navrh({ nazev: "Alfa" }));
@@ -1184,14 +1214,17 @@ overit(
     !readFileSync(join(root, "src/app/na-kole/admin/sprava/vyber/page.tsx"), "utf8").includes("tu zatím není") &&
     !readFileSync(join(root, "src/components/na-kole/NaKoleObrazovka.tsx"), "utf8").includes("zmenitVyberAkce"),
 );
+const seznamMist = readFileSync(join(root, "src/components/na-kole/admin/SeznamMist.tsx"), "utf8");
 overit(
-  "interní lokalita stojí pod názvem a nad místopisem",
-  formular.indexOf("Interní lokalita") > formular.indexOf("Název") &&
-    formular.indexOf("Interní lokalita") < formular.indexOf("Místopis") &&
+  "místo stojí pod názvem a místopis se ve formuláři nezadává",
+  formular.indexOf("interniLokalita") > formular.indexOf("Název") &&
+    formular.includes("Místo") &&
     formular.includes("nk-pole") &&
-    !readFileSync(join(root, "src/components/na-kole/admin/SeznamMist.tsx"), "utf8").includes(
-      "interniLokalita",
-    ),
+    !formular.includes("Interní lokalita") &&
+    !formular.includes("Místopis") &&
+    !formular.includes("mistopis") &&
+    seznamMist.includes("interniLokalita") &&
+    !seznamMist.includes("mistopis"),
 );
 overit(
   "neúspěšné uložení je červené a posune se k hlášení",

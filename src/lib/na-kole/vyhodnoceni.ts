@@ -10,7 +10,7 @@ import {
   type NaKoleVyjimka,
 } from "@/lib/na-kole/model";
 import type { NaKoleVerejneMisto } from "@/lib/na-kole/model/verejny-pohled";
-import type { NaKoleRazeni } from "@/lib/na-kole/razeni";
+import { textVerejnehoMista, type NaKoleRazeni } from "@/lib/na-kole/razeni";
 
 /**
  * Jedno vyhodnocení provozu pro administraci i veřejné NA KOLE.
@@ -167,10 +167,7 @@ function klicLokality(
   lokality: ReadonlyMap<string, string | null> | undefined,
   id: string,
 ): string | null {
-  const hodnota = lokality?.get(id);
-  if (typeof hodnota !== "string") return null;
-  const text = hodnota.trim();
-  return text === "" ? null : text;
+  return textVerejnehoMista(lokality?.get(id));
 }
 
 function srovnatOstatni(

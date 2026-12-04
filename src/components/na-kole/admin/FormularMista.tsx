@@ -365,18 +365,10 @@ export function FormularMista({
                       />
                     </label>
                     <label className="nk-pole-obal">
-                      Interní lokalita
+                      Místo
                       <input
                         value={navrh.interniLokalita}
                         onChange={(udalost) => zmenit({ interniLokalita: udalost.target.value })}
-                        className="nk-pole"
-                      />
-                    </label>
-                    <label className="nk-pole-obal">
-                      Místopis
-                      <input
-                        value={navrh.mistopis}
-                        onChange={(udalost) => zmenit({ mistopis: udalost.target.value })}
                         className="nk-pole"
                       />
                     </label>
