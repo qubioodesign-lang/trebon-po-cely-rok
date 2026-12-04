@@ -33,6 +33,7 @@
 
 .na-kole-root[data-na-kole-vzhled="den"] {
   background-color: #24302a;
+  --na-kole-med: #e5ad85;
 }
 
 .na-kole-root[data-na-kole-vzhled="noc"] {
