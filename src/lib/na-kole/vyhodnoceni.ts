@@ -10,6 +10,7 @@ import {
   type NaKoleVyjimka,
 } from "@/lib/na-kole/model";
 import type { NaKoleVerejneMisto } from "@/lib/na-kole/model/verejny-pohled";
+import type { NaKoleRazeni } from "@/lib/na-kole/razeni";
 
 /**
  * Jedno vyhodnocení provozu pro administraci i veřejné NA KOLE.
@@ -162,7 +163,40 @@ export function radkyPohledu(
   return skupiny.map(textSkupiny);
 }
 
-export function seraditVerejnaMista(mista: readonly NaKoleVerejneMisto[]): {
+function klicLokality(
+  lokality: ReadonlyMap<string, string | null> | undefined,
+  id: string,
+): string | null {
+  const hodnota = lokality?.get(id);
+  if (typeof hodnota !== "string") return null;
+  const text = hodnota.trim();
+  return text === "" ? null : text;
+}
+
+function srovnatOstatni(
+  a: NaKoleVerejneMisto,
+  b: NaKoleVerejneMisto,
+  razeni: NaKoleRazeni,
+  lokality: ReadonlyMap<string, string | null> | undefined,
+): number {
+  if (razeni === "misto") {
+    const lokalitaA = klicLokality(lokality, a.id);
+    const lokalitaB = klicLokality(lokality, b.id);
+    if (lokalitaA && lokalitaB) {
+      const poradi = lokalitaA.localeCompare(lokalitaB, "cs");
+      if (poradi !== 0) return poradi;
+    } else if (lokalitaA !== lokalitaB) {
+      return lokalitaA ? -1 : 1;
+    }
+  }
+  return a.nazev.localeCompare(b.nazev, "cs");
+}
+
+export function seraditVerejnaMista(
+  mista: readonly NaKoleVerejneMisto[],
+  razeni: NaKoleRazeni = "nazev",
+  lokality?: ReadonlyMap<string, string | null>,
+): {
   vyber: NaKoleVerejneMisto[];
   ostatni: NaKoleVerejneMisto[];
 } {
@@ -175,7 +209,7 @@ export function seraditVerejnaMista(mista: readonly NaKoleVerejneMisto[]): {
     });
   const ostatni = mista
     .filter((misto) => !misto.vyber.zarazeno)
-    .sort((a, b) => a.nazev.localeCompare(b.nazev, "cs"));
+    .sort((a, b) => srovnatOstatni(a, b, razeni, lokality));
   return { vyber, ostatni };
 }
 

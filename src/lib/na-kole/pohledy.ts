@@ -1,4 +1,5 @@
 import { formatDenDatum, type BranaDatum } from "@/lib/brana/cas";
+import type { NaKoleRazeni } from "@/lib/na-kole/razeni";
 import type { NaKoleVerejneMisto } from "@/lib/na-kole/model/verejny-pohled";
 import {
   dataPohledu,
@@ -116,12 +117,14 @@ export function sestavitNaKolePohled(
   mista: readonly NaKoleVerejneMisto[],
   pohled: NaKolePohled,
   dnes: BranaDatum,
+  razeni: NaKoleRazeni = "nazev",
+  lokality?: ReadonlyMap<string, string | null>,
 ): {
   vyber: NaKoleVypisMista[];
   ostatni: NaKoleVypisMista[];
   vetaDnes: NaKoleVetaDnes | null;
 } {
-  const serazena = seraditVerejnaMista(mista);
+  const serazena = seraditVerejnaMista(mista, razeni, lokality);
   return {
     vyber: serazena.vyber.map((misto) => radekMista(misto, pohled, dnes)),
     ostatni: serazena.ostatni.map((misto) => radekMista(misto, pohled, dnes)),

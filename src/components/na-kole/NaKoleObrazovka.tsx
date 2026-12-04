@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BranaTextAktualizace, BranaAktualizaceProvider } from "@/components/brana/BranaTextAktualizace";
 import { BranaIkonaObalka, BranaIkonaSdileni } from "@/components/brana/BranaIkony";
 import { BranaAtmosferaVez } from "@/components/brana/BranaAtmosferaVez";
@@ -18,6 +19,11 @@ import {
   type NaKoleVypisMista,
   type NaKoleVzhled,
 } from "@/lib/na-kole/pohledy";
+import {
+  hlavickaNaKoleRazeni,
+  scrollTopKZacatku,
+  type NaKoleRazeni,
+} from "@/lib/na-kole/razeni";
 import { NA_KOLE_UVOD_DODATEK, NA_KOLE_UVOD_RADEK } from "@/lib/na-kole/ukazkova-data";
 import {
   NaKoleIkonaJidlo,
@@ -39,10 +45,83 @@ type NaKoleObrazovkaProps = {
   vetaDnes: NaKoleVetaDnes | null;
   vyber: NaKoleVypisMista[];
   ostatni: NaKoleVypisMista[];
+  razeni: NaKoleRazeni;
   pocetSrdci: string | null;
   prolnuti: string | null;
   odkazVzkazu: string;
 };
+
+function IkonaAbecedy() {
+  return (
+    <svg
+      className="na-kole-razeni-symbol"
+      viewBox="0 0 22 12"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.35"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M1 11 L3.3 1.4 L5.6 11" />
+      <path d="M1.9 7.3 H4.7" />
+      <path d="M7.3 6 H9" />
+      <path d="M10.4 1.6 H14.7 L10.5 10.4 H14.9" />
+    </svg>
+  );
+}
+
+function zarovnatSeznamNaRazeni() {
+  const scroller = document.querySelector(".na-kole-obsah");
+  const radek = document.getElementById("na-kole-razeni");
+  if (!(scroller instanceof HTMLElement) || !radek) return;
+  const radekBox = radek.getBoundingClientRect();
+  const scrollerBox = scroller.getBoundingClientRect();
+  scroller.scrollTop = scrollTopKZacatku(scroller.scrollTop, radekBox.top, scrollerBox.top);
+}
+
+let kotvaRazeni: NaKoleRazeni | null = null;
+
+function RadekRazeni({ razeni }: { razeni: NaKoleRazeni }) {
+  const router = useRouter();
+
+  useLayoutEffect(() => {
+    if (kotvaRazeni !== razeni) return;
+    kotvaRazeni = null;
+    zarovnatSeznamNaRazeni();
+  }, [razeni]);
+
+  const zvolit = (dalsi: NaKoleRazeni) => {
+    if (dalsi === razeni) return;
+    document.cookie = hlavickaNaKoleRazeni(dalsi, window.location.protocol === "https:");
+    kotvaRazeni = dalsi;
+    zarovnatSeznamNaRazeni();
+    router.refresh();
+  };
+
+  return (
+    <div id="na-kole-razeni" className="na-kole-razeni" role="group" aria-label="Řazení zbývajících míst">
+      <button
+        type="button"
+        className="na-kole-razeni-volba"
+        aria-pressed={razeni === "nazev"}
+        onClick={() => zvolit("nazev")}
+      >
+        Podle názvu
+        <IkonaAbecedy />
+      </button>
+      <button
+        type="button"
+        className="na-kole-razeni-volba"
+        aria-pressed={razeni === "misto"}
+        onClick={() => zvolit("misto")}
+      >
+        Podle místa
+        <IkonaAbecedy />
+      </button>
+    </div>
+  );
+}
 
 function RadekMista({ misto }: { misto: NaKoleVypisMista }) {
   return (
@@ -87,6 +166,7 @@ export function NaKoleObrazovka({
   vetaDnes,
   vyber,
   ostatni,
+  razeni,
   pocetSrdci,
   prolnuti,
   odkazVzkazu,
@@ -250,7 +330,6 @@ export function NaKoleObrazovka({
             </ul>
           ) : null}
           {castiSeznamu.predel ? (
-            <>
               <div className="na-kole-propojeni">
                 <svg
                   className="na-kole-propojeni-znacka"
@@ -277,15 +356,16 @@ export function NaKoleObrazovka({
                 <p className="na-kole-propojeni-text">Nakouknout do Třeboně</p>
                 {prolnuti ? <p className="na-kole-propojeni-popis">{prolnuti}</p> : null}
               </div>
-              <p className="na-kole-predel">Dále A–Z</p>
-            </>
           ) : null}
           {castiSeznamu.ostatni ? (
-            <ul className="na-kole-seznam">
-              {ostatni.map((misto) => (
-                <RadekMista key={misto.id} misto={misto} />
-              ))}
-            </ul>
+            <>
+              <RadekRazeni razeni={razeni} />
+              <ul className="na-kole-seznam">
+                {ostatni.map((misto) => (
+                  <RadekMista key={misto.id} misto={misto} />
+                ))}
+              </ul>
+            </>
           ) : null}
             </>
           )}

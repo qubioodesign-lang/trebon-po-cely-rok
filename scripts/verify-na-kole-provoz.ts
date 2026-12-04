@@ -23,6 +23,12 @@ import {
   zobrazeniPlovoucihoPredelu,
 } from "@/lib/na-kole/pohledy";
 import { hrefVzkazuNaKole, navratVzkazuNaKole } from "@/lib/na-kole/navrat-vzkazu";
+import {
+  NA_KOLE_COOKIE_RAZENI,
+  hlavickaNaKoleRazeni,
+  parseNaKoleRazeni,
+  scrollTopKZacatku,
+} from "@/lib/na-kole/razeni";
 import { textPoctuSrdciNaKole, textProlnutiNaKole } from "@/lib/na-kole/spolecne-udaje";
 import {
   NA_KOLE_HLASKA_VEREJNY_NEDOSTUPNY,
@@ -276,6 +282,116 @@ stejne(
   ["alfa", "zaba"],
 );
 stejne("skryté místo není ve veřejném výřezu", verejna.some((polozka) => polozka.id === "skryte"), false);
+
+const holice = misto("hospoda", "Hospoda", {
+  interniLokalita: "Holice",
+  bezny: { platnost: { typ: "neomezena" }, tyden: tyden(otevreno("09:00", "17:00")) },
+});
+const chlum = misto("chalupa", "Chalupa", {
+  interniLokalita: "Chlum",
+  bezny: { platnost: { typ: "neomezena" }, tyden: tyden(otevreno("11:00", "15:00")) },
+});
+const majdalena = misto("cukrarna", "Cukrárna", {
+  interniLokalita: "Majdalena",
+  bezny: { platnost: { typ: "neomezena" }, tyden: tyden(otevreno("10:00", "18:00")) },
+});
+const stejnaA = misto("luznice-alfa", "Alfa u Lužnice", { interniLokalita: "Lužnice" });
+const stejnaZ = misto("luznice-zaba", "Žába u Lužnice", { interniLokalita: "Lužnice" });
+const bezMezer = misto("alfa-bez", "Alfa", { interniLokalita: "   " });
+const bezNull = misto("zaba-bez", "Žába", { interniLokalita: null });
+const skrytaLokalita = misto("skryta-lokalita", "Skrytá lokalita", {
+  verejne: false,
+  interniLokalita: "AAA-SKRYTA",
+});
+const vyberDriv = misto("vyber-driv", "Žába ve výběru", {
+  vyber: { zarazeno: true, poradi: 1 },
+  interniLokalita: "Žďár",
+  bezny: { platnost: { typ: "neomezena" }, tyden: tyden(otevreno("08:00", "12:00")) },
+});
+const vyberPozde = misto("vyber-pozde", "Alfa ve výběru", {
+  vyber: { zarazeno: true, poradi: 2 },
+  interniLokalita: "Aaa",
+  bezny: { platnost: { typ: "neomezena" }, tyden: tyden(zavreno) },
+});
+const dokumentRazeni: NaKoleDokument = {
+  verze: 1,
+  mista: [bezNull, majdalena, vyberPozde, skrytaLokalita, chlum, holice, bezMezer, vyberDriv, stejnaZ, stejnaA],
+};
+const verejnaRazeni = verejnyPohledNaKole(dokumentRazeni);
+const lokalityRazeni = new Map(
+  dokumentRazeni.mista.filter((polozka) => polozka.verejne).map((polozka) => [polozka.id, polozka.interniLokalita]),
+);
+const poradiNazev = ["alfa-bez", "luznice-alfa", "cukrarna", "hospoda", "chalupa", "zaba-bez", "luznice-zaba"];
+const poradiMisto = ["hospoda", "chalupa", "luznice-alfa", "luznice-zaba", "cukrarna", "alfa-bez", "zaba-bez"];
+stejne(
+  "veřejný JSON nemá lokalitu řazení",
+  JSON.stringify(verejnaRazeni).includes("Holice") ||
+    JSON.stringify(verejnaRazeni).includes("AAA-SKRYTA") ||
+    JSON.stringify(verejnaRazeni).includes("interniLokalita"),
+  false,
+);
+for (const pohledId of ["dnes", "zitra", "vikend", "tyden"] as const) {
+  const podleNazvu = sestavitNaKolePohled(verejnaRazeni.mista, pohledId, ctvrtek, "nazev", lokalityRazeni);
+  const podleMista = sestavitNaKolePohled(verejnaRazeni.mista, pohledId, ctvrtek, "misto", lokalityRazeni);
+  stejne(`výběr ${pohledId} zůstává redakční`, podleMista.vyber.map((polozka) => polozka.id), [
+    "vyber-driv",
+    "vyber-pozde",
+  ]);
+  stejne(`názvy ${pohledId}`, podleNazvu.ostatni.map((polozka) => polozka.id), poradiNazev);
+  stejne(`lokality ${pohledId}`, podleMista.ostatni.map((polozka) => polozka.id), poradiMisto);
+  stejne(
+    `doba zůstává u místa ${pohledId}`,
+    podleMista.ostatni.find((polozka) => polozka.id === "hospoda")?.radky,
+    radkyPohledu(holice, pohledId, ctvrtek),
+  );
+  const json = JSON.stringify(podleMista);
+  stejne(
+    `klient ${pohledId} nemá lokalitu`,
+    json.includes("Holice") || json.includes("Chlum") || json.includes("Majdalena") || json.includes("AAA-SKRYTA") || json.includes("Žďár"),
+    false,
+  );
+  stejne(`klient ${pohledId} nemá skryté`, json.includes("skryta-lokalita"), false);
+}
+stejne(
+  "prázdný výběr řadí všechna veřejná místa",
+  sestavitNaKolePohled(
+    verejnyPohledNaKole({ verze: 1, mista: [bezNull, holice, chlum] }).mista,
+    "dnes",
+    ctvrtek,
+    "misto",
+    new Map([
+      ["hospoda", "Holice"],
+      ["chalupa", "Chlum"],
+      ["zaba-bez", null],
+    ]),
+  ).ostatni.map((polozka) => polozka.id),
+  ["hospoda", "chalupa", "zaba-bez"],
+);
+stejne(
+  "všechna místa ve výběru nemají zbytek",
+  sestavitNaKolePohled(
+    verejnyPohledNaKole({ verze: 1, mista: [vyberPozde, vyberDriv, skrytaLokalita] }).mista,
+    "tyden",
+    ctvrtek,
+    "misto",
+    new Map([
+      ["vyber-pozde", "Aaa"],
+      ["vyber-driv", "Žďár"],
+    ]),
+  ).ostatni.map((polozka) => polozka.id),
+  [],
+);
+const hlavickaMista = hlavickaNaKoleRazeni("misto", true);
+stejne("cookie začíná volbou", hlavickaMista.startsWith(`${NA_KOLE_COOKIE_RAZENI}=misto`), true);
+stejne("cookie je jen pro /na-kole", hlavickaMista.includes("Path=/na-kole") && !hlavickaMista.includes("Path=/;"), true);
+stejne("https cookie je Secure", hlavickaMista.includes("Secure"), true);
+stejne("http cookie není Secure", hlavickaNaKoleRazeni("nazev", false).includes("Secure"), false);
+stejne("platná volba místa", parseNaKoleRazeni("misto"), "misto");
+stejne("platná volba názvu", parseNaKoleRazeni("nazev"), "nazev");
+stejne("cizí cookie spadne na název", parseNaKoleRazeni("misto; Path=/"), "nazev");
+stejne("chybějící cookie je název", parseNaKoleRazeni(undefined), "nazev");
+stejne("seznam se kotví k řádku řazení", scrollTopKZacatku(80, 400, 120), 360);
+stejne("už zarovnaný řádek se neposouvá", scrollTopKZacatku(200, 120, 120), 200);
 const pohledy = ["dnes", "zitra", "vikend", "tyden"] as const;
 const poradiPohledu = pohledy.map((pohledId) => {
   const sestava = sestavitNaKolePohled(verejna, pohledId, ctvrtek);
@@ -529,7 +645,14 @@ stejne(
     obrazovka.includes("castiSeznamu.predel") &&
     obrazovka.includes("castiSeznamu.ostatni") &&
     obrazovka.includes("Nakouknout do Třeboně") &&
-    obrazovka.includes("Dále A–Z") &&
+    obrazovka.includes("Podle názvu") &&
+    obrazovka.includes("Podle místa") &&
+    obrazovka.includes('id="na-kole-razeni"') &&
+    obrazovka.includes("scrollTopKZacatku") &&
+    obrazovka.includes("na-kole-obsah") &&
+    !obrazovka.includes("Dále A–Z") &&
+    !obrazovka.includes("interniLokalita") &&
+    !obrazovka.includes("window.scrollTo") &&
     obrazovka.includes("na-kole-propojeni-znacka") &&
     obrazovka.includes("na-kole-orientace-srdce") &&
     obrazovka.includes("{prolnuti ? <p className=\"na-kole-propojeni-popis\">{prolnuti}</p> : null}") &&
@@ -539,6 +662,28 @@ stejne(
     !obrazovka.includes("1\u00a0458") &&
     !obrazovka.includes("pricistVztah") &&
     !obrazovka.includes("/api/brana/vztah"),
+  true,
+);
+const strankaRazeni = readFileSync(join(root, "src/components/na-kole/NaKoleStranka.tsx"), "utf8");
+stejne(
+  "gesto ponechá volbu v cookie",
+  swipe.includes("naKoleHref(cil.cesta, vzhled)") && !swipe.includes("razeni="),
+  true,
+);
+stejne(
+  "stránka čte cookie a lokalitu nenechá v props obrazovky",
+  strankaRazeni.includes("parseNaKoleRazeni") &&
+    strankaRazeni.includes("nacteni.lokality") &&
+    strankaRazeni.includes("razeni={razeni}") &&
+    !strankaRazeni.includes("lokality={"),
+  true,
+);
+stejne(
+  "aktivní volba bere měď názvu",
+  styl.includes('.na-kole-razeni-volba[aria-pressed="true"]') &&
+    styl.includes("color: var(--na-kole-znacna);") &&
+    styl.includes("background: none;") &&
+    styl.includes("border: 0;"),
   true,
 );
 

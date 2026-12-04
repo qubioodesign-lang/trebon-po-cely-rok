@@ -1,4 +1,4 @@
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { dnesVPraze, formatDenDatum, jeNocniRezimVPraze } from "@/lib/brana/cas";
 import { branaVerejnaCesta } from "@/lib/brana/cesty";
 import { nacistPozvankuPrvnihoProlnuti } from "@/lib/brana/pozvanka-prolnuti-cteni";
@@ -12,6 +12,7 @@ import {
   type NaKolePohled,
 } from "@/lib/na-kole/pohledy";
 import { hrefVzkazuNaKole } from "@/lib/na-kole/navrat-vzkazu";
+import { NA_KOLE_COOKIE_RAZENI, parseNaKoleRazeni } from "@/lib/na-kole/razeni";
 import { textPoctuSrdciNaKole, textProlnutiNaKole } from "@/lib/na-kole/spolecne-udaje";
 import { nacistVerejnyDokumentNaKole } from "@/lib/na-kole/verejny-zdroj";
 import { NaKoleObrazovka } from "./NaKoleObrazovka";
@@ -27,13 +28,17 @@ export async function NaKoleStranka({ pohled, vzhled }: NaKoleStrankaProps) {
   const host = (await headers()).get("host");
   const pohledCesta = NA_KOLE_POHLEDY.find((polozka) => polozka.id === pohled)?.cesta ?? "/na-kole";
   const odkazVzkazu = hrefVzkazuNaKole(branaVerejnaCesta("vzkaz", host), pohledCesta);
-  const [nacteni, vztah, pozvanka] = await Promise.all([
+  const [nacteni, vztah, pozvanka, uloziste] = await Promise.all([
     nacistVerejnyDokumentNaKole(),
     nacistVztahPocet(),
     nacistPozvankuPrvnihoProlnuti(),
+    cookies(),
   ]);
+  const razeni = parseNaKoleRazeni(uloziste.get(NA_KOLE_COOKIE_RAZENI)?.value);
   const sestava =
-    nacteni.stav === "mista" ? sestavitNaKolePohled(nacteni.mista, pohled, dnes) : null;
+    nacteni.stav === "mista"
+      ? sestavitNaKolePohled(nacteni.mista, pohled, dnes, razeni, nacteni.lokality)
+      : null;
 
   return (
     <NaKoleObrazovka
@@ -46,6 +51,7 @@ export async function NaKoleStranka({ pohled, vzhled }: NaKoleStrankaProps) {
       vetaDnes={sestava?.vetaDnes ?? null}
       vyber={sestava?.vyber ?? []}
       ostatni={sestava?.ostatni ?? []}
+      razeni={razeni}
       pocetSrdci={textPoctuSrdciNaKole(vztah, jeNaKoleTestovaciBeh())}
       prolnuti={textProlnutiNaKole(pozvanka?.popis)}
       odkazVzkazu={odkazVzkazu}

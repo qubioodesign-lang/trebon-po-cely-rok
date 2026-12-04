@@ -117,7 +117,7 @@ export type NaKoleVyber =
 export type NaKoleMisto = {
   id: string;
   nazev: string;
-  /** Ruční oblast pro redakci. Veřejný místopis ani řazení ji nepoužívají. */
+  /** Ruční oblast pro redakci. Veřejný text ji neukazuje a do prohlížeče se neposílá. */
   interniLokalita: string | null;
   mistopis: string | null;
   odkazMapy: string | null;
