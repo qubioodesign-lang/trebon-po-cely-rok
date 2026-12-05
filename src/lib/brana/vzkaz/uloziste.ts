@@ -5,7 +5,8 @@ import path from "path";
 import { del, get, list, put } from "@/lib/blob-sit";
 import { BlobNotFoundError } from "@/lib/blob-sit";
 import { pouzivaBlobUloziste, ziskatVolbyBlobAsync } from "@/lib/env-blob";
-import { BRANA_VZKAZ_BLOB_PREFIX } from "./konstanty";
+import { jeNaKoleTestovaciBeh } from "@/lib/na-kole/pojistka-blob";
+import { BRANA_VZKAZ_BLOB_PREFIX, pristupAnonymnihoVzkazu } from "./konstanty";
 import type { BranaVzkaz } from "./types";
 
 const CESTA_LOKALNI_VZKAZY = path.join(process.cwd(), "data", "brana-vzkazy");
@@ -55,7 +56,10 @@ async function nacistTextBlob(
   oidcZHeaderu?: string | null,
 ): Promise<string | null> {
   const volby = await ziskatVolbyBlobAsync(oidcZHeaderu);
-  const vysledek = await get(pathname, { access: "public", ...volby });
+  const vysledek = await get(pathname, {
+    ...volby,
+    access: pristupAnonymnihoVzkazu(jeNaKoleTestovaciBeh()),
+  });
 
   if (!vysledek?.stream) {
     return null;
@@ -83,7 +87,7 @@ export async function ulozitBranaVzkazSoubor(
 
     await put(cestaBlobProId(vzkaz.id), telo, {
       ...volby,
-      access: "public",
+      access: pristupAnonymnihoVzkazu(jeNaKoleTestovaciBeh()),
       addRandomSuffix: false,
       allowOverwrite: false,
       contentType: "application/json",

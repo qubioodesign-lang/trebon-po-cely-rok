@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { BRANA_VZKAZ_BLOB_PREFIX, pristupAnonymnihoVzkazu } from "../src/lib/brana/vzkaz/konstanty";
 import { nahodnyKlic } from "../src/lib/na-kole/spoluprace/nahoda";
 import {
   HLASKA_ANONYMNI_NEDOSTUPNE,
@@ -256,8 +257,47 @@ async function hlavni(): Promise<void> {
       radekZustavaPoSmazani("selhalo"),
   );
 
+  const idAnonymni = "33333333-3333-4333-8333-333333333333";
+  const textAnonymni = "Dobrý den z návštěvy.";
+  const cestaAnonymni = `${BRANA_VZKAZ_BLOB_PREFIX}${idAnonymni}.json`;
+  const soubory = new Map<string, { pristup: "public" | "private"; text: string }>();
+  const zapsat = (testovaciBeh: boolean) => {
+    const pristup = pristupAnonymnihoVzkazu(testovaciBeh);
+    soubory.set(cestaAnonymni, { pristup, text: textAnonymni });
+    return pristup;
+  };
+  const precist = (pristup: "public" | "private") => {
+    const soubor = soubory.get(cestaAnonymni);
+    if (!soubor || soubor.pristup !== pristup) return null;
+    return soubor.text;
+  };
+  const pristupTestu = zapsat(true);
+  const precteno = precist(pristupAnonymnihoVzkazu(true));
+  const cteniVerejne = precist("public");
+  const zobrazeno = sloucitSchranku(
+    precteno ? [{ id: idAnonymni, text: precteno, vytvoreno: "2026-12-05T18:20:00.000Z" }] : [],
+    [],
+  );
+  const smazano = soubory.delete(cestaAnonymni);
+  overit(
+    "v testu je anonymní vzkaz soukromý a v produkci zůstává veřejný",
+    pristupAnonymnihoVzkazu(true) === "private" &&
+      pristupAnonymnihoVzkazu(false) === "public" &&
+      pristupTestu === "private" &&
+      cestaAnonymni.startsWith("data/brana-vzkazy/") &&
+      precteno === textAnonymni &&
+      cteniVerejne === null &&
+      zobrazeno.length === 1 &&
+      zobrazeno[0]?.typ === "anonymni" &&
+      zobrazeno[0]?.text === textAnonymni &&
+      smazano &&
+      soubory.size === 0,
+  );
+
   const koren = join(import.meta.dirname, "..");
   const sit = readFileSync(join(koren, "src/lib/na-kole/vzkazy/sit.ts"), "utf8");
+  const ulozisteAnonymni = readFileSync(join(koren, "src/lib/brana/vzkaz/uloziste.ts"), "utf8");
+  const pojistkaBlob = readFileSync(join(koren, "src/lib/na-kole/pojistka-blob.ts"), "utf8");
   const teloNacteni = sit.slice(sit.indexOf("async function nacistJeden"), sit.indexOf("async function zalozit"));
   const formular = readFileSync(join(koren, "src/components/brana/vzkaz/BranaVzkazFormular.tsx"), "utf8");
   const schrankaUi = readFileSync(join(koren, "src/components/brana/admin/BranaAdminVzkazy.tsx"), "utf8");
@@ -293,7 +333,17 @@ async function hlavni(): Promise<void> {
       !teloAkce.includes("smazatBranaVzkazSoubor") &&
       pojistka.includes("uplatnitPojistkuVolby") &&
       upozorneni.includes('title: "BRÁNA"') &&
-      upozorneni.includes('body: "Vzkaz"'),
+      upozorneni.includes('body: "Vzkaz"') &&
+      ulozisteAnonymni.split("pristupAnonymnihoVzkazu(jeNaKoleTestovaciBeh())").length - 1 === 2 &&
+      ulozisteAnonymni.includes("BRANA_VZKAZ_BLOB_PREFIX") &&
+      ulozisteAnonymni.includes("await del(cestaBlobProId(id), volby)") &&
+      !ulozisteAnonymni.includes('access: "public"') &&
+      !ulozisteAnonymni.includes('access: "private"') &&
+      !pojistkaBlob.includes("pristupAnonymnihoVzkazu") &&
+      !pojistkaBlob.includes("data/brana-vzkazy") &&
+      !sit.includes("pristupAnonymnihoVzkazu") &&
+      !formular.includes("pristupAnonymnihoVzkazu") &&
+      !upozorneni.includes("pristupAnonymnihoVzkazu"),
   );
 
   if (process.exitCode) {
