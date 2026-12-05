@@ -426,7 +426,10 @@ async function hlavni(): Promise<void> {
       formularText.includes("HLASKA") === false &&
       formularText.includes("Místo je uložené. Kontakt se nepodařilo uložit.") === false &&
       formularText.includes("ulozitMistoSeSpolupraciAkce") &&
-      formularText.includes("Dosud nevytvořen") &&
+      formularText.includes("Bez platného odkazu") &&
+      formularText.includes('className="nk-bod" style={{ backgroundColor: "#3f7d4e" }}') &&
+      formularText.includes('className="nk-akce" style={{ paddingTop: 0 }}') &&
+      formularText.includes("Dosud nevytvořen") === false &&
       formularText.includes("Vytvořit odkaz") &&
       formularText.includes("Zobrazit QR") &&
       formularText.includes("Kopírovat odkaz") &&

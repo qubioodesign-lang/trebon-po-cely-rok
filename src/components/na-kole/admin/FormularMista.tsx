@@ -777,50 +777,52 @@ export function FormularMista({
                         Kontakt se nepodařilo načíst. Uložení místa ho nepřepíše, dokud ho tady nezměníte.
                       </p>
                     )}
-                    <label className="nk-pole-obal">
-                      Telefon
-                      <input
-                        type="tel"
-                        inputMode="tel"
-                        autoComplete="off"
-                        value={kontakt.telefon}
-                        onChange={(udalost) => zmenitKontakt({ telefon: udalost.target.value })}
-                        onBlur={() => {
-                          const cislo = normalizovatTelefon(kontakt.telefon);
-                          if (cislo.stav === "platny") zmenitKontakt({ telefon: cislo.e164 });
-                          if (cislo.stav === "prazdny") zmenitKontakt({ telefon: "" });
-                        }}
-                        className="nk-pole"
-                      />
-                    </label>
-                    <div className="nk-akce">
-                      {e164 ? (
-                        <a className="nk-tlacitko nk-tlacitko-vyber" href={odkazNaTelefon(e164)}>
-                          Zavolat
-                        </a>
-                      ) : (
-                        <button type="button" className="nk-tlacitko nk-tlacitko-vyber" disabled>
-                          Zavolat
-                        </button>
-                      )}
-                      {e164 && whatsapp && textZpravy ? (
-                        <a className="nk-tlacitko nk-tlacitko-vyber" href={odkazNaSms(e164, textZpravy)}>
-                          SMS
-                        </a>
-                      ) : (
-                        <button type="button" className="nk-tlacitko nk-tlacitko-vyber" disabled>
-                          SMS
-                        </button>
-                      )}
-                      {e164 && whatsapp && textZpravy ? (
-                        <a className="nk-tlacitko nk-tlacitko-vyber" href={odkazNaWhatsapp(whatsapp, textZpravy)}>
-                          WhatsApp
-                        </a>
-                      ) : (
-                        <button type="button" className="nk-tlacitko nk-tlacitko-vyber" disabled>
-                          WhatsApp
-                        </button>
-                      )}
+                    <div className="nk-skupina" style={{ paddingBottom: 0 }}>
+                      <label className="nk-pole-obal">
+                        Telefon
+                        <input
+                          type="tel"
+                          inputMode="tel"
+                          autoComplete="off"
+                          value={kontakt.telefon}
+                          onChange={(udalost) => zmenitKontakt({ telefon: udalost.target.value })}
+                          onBlur={() => {
+                            const cislo = normalizovatTelefon(kontakt.telefon);
+                            if (cislo.stav === "platny") zmenitKontakt({ telefon: cislo.e164 });
+                            if (cislo.stav === "prazdny") zmenitKontakt({ telefon: "" });
+                          }}
+                          className="nk-pole"
+                        />
+                      </label>
+                      <div className="nk-akce" style={{ paddingTop: 0 }}>
+                        {e164 ? (
+                          <a className="nk-tlacitko nk-tlacitko-vyber" href={odkazNaTelefon(e164)}>
+                            Zavolat
+                          </a>
+                        ) : (
+                          <button type="button" className="nk-tlacitko nk-tlacitko-vyber" disabled>
+                            Zavolat
+                          </button>
+                        )}
+                        {e164 && whatsapp && textZpravy ? (
+                          <a className="nk-tlacitko nk-tlacitko-vyber" href={odkazNaSms(e164, textZpravy)}>
+                            SMS
+                          </a>
+                        ) : (
+                          <button type="button" className="nk-tlacitko nk-tlacitko-vyber" disabled>
+                            SMS
+                          </button>
+                        )}
+                        {e164 && whatsapp && textZpravy ? (
+                          <a className="nk-tlacitko nk-tlacitko-vyber" href={odkazNaWhatsapp(whatsapp, textZpravy)}>
+                            WhatsApp
+                          </a>
+                        ) : (
+                          <button type="button" className="nk-tlacitko nk-tlacitko-vyber" disabled>
+                            WhatsApp
+                          </button>
+                        )}
+                      </div>
                     </div>
                     <label className="nk-pole-obal">
                       Poslední ověření kontaktu
@@ -841,8 +843,15 @@ export function FormularMista({
                     </label>
                     <div className="nk-skupina">
                       <p className="text-sm">Individuální odkaz</p>
-                      <p className="text-sm text-text-jemny">
-                        {maPlatnyOdkaz ? "Platný" : "Dosud nevytvořen"}
+                      <p className="flex items-center gap-1.5 text-sm text-text-jemny">
+                        {maPlatnyOdkaz ? (
+                          <>
+                            <span className="nk-bod" style={{ backgroundColor: "#3f7d4e" }} aria-hidden />
+                            Platný
+                          </>
+                        ) : (
+                          "Bez platného odkazu"
+                        )}
                       </p>
                       {zaklad ? null : (
                         <p className="text-sm text-text-jemny">Odkaz lze vytvořit až po uložení místa.</p>
