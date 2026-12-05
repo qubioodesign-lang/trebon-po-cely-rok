@@ -38,6 +38,18 @@ export type IdentifikovanyVzkaz = {
   generace: string;
 };
 
+/**
+ * Skutečné get() z Blobu při chybějícím souboru vrací null a nevyhodí chybu.
+ * Null znamená, že soubor ještě není. Chybějící tělo nebo výpadek zůstává nedostupné čtení.
+ */
+export function cteniZVysledkuGet(
+  vysledek: { stream?: ReadableStream<Uint8Array> | null } | null,
+): "chybi" | "nedostupne" | "telo" {
+  if (vysledek === null) return "chybi";
+  if (!vysledek.stream) return "nedostupne";
+  return "telo";
+}
+
 export type CteniVzkazu =
   | { stav: "chybi" }
   | { stav: "je"; vzkaz: IdentifikovanyVzkaz }

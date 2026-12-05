@@ -9,6 +9,7 @@ import {
   PREFIX_VZKAZU_ZASTAVEK,
   VETA_INDIVIDUALNIHO_ODKAZU,
   cestaVzkazuZastavky,
+  cteniZVysledkuGet,
   dokoncitZapisVzkazu,
   hlaseniSchranky,
   maSeOdeslatUpozorneni,
@@ -130,6 +131,61 @@ async function hlavni(): Promise<void> {
     nezapsane.stav === "nepotvrzeno" && !maSeOdeslatUpozorneni(nezapsane) && ztracene.soubory.size === 0,
   );
 
+  const souboryBlobu = new Map<string, IdentifikovanyVzkaz>();
+  const veta = navrh("Dnes máme otevřeno.", "22222222-2222-4222-8222-222222222222");
+  let vzniku = 0;
+  const blobIo = {
+    async nacist(id: string): Promise<CteniVzkazu> {
+      const nalezeny = souboryBlobu.get(id) ?? null;
+      const vysledek = nalezeny
+        ? {
+            stream: new ReadableStream<Uint8Array>({
+              start(controller) {
+                controller.enqueue(new TextEncoder().encode(serializovatVzkazZastavky(nalezeny)));
+                controller.close();
+              },
+            }),
+          }
+        : null;
+      if (cteniZVysledkuGet(vysledek) === "chybi") return { stav: "chybi" };
+      if (cteniZVysledkuGet(vysledek) !== "telo" || !vysledek?.stream) return { stav: "nedostupne" };
+      const vzkaz = parsovatVzkazZastavky(await new Response(vysledek.stream).text());
+      if (!vzkaz || vzkaz.id !== id) return { stav: "cizi" };
+      return { stav: "je", vzkaz };
+    },
+    async zalozit(vzkaz: IdentifikovanyVzkaz): Promise<PokusZapisu> {
+      if (souboryBlobu.has(vzkaz.id)) return "uzJe";
+      souboryBlobu.set(vzkaz.id, vzkaz);
+      vzniku += 1;
+      return "zalozeno";
+    },
+  };
+  const zalozeni = await dokoncitZapisVzkazu(veta, blobIo);
+  const opakovane = await dokoncitZapisVzkazu({ ...veta, vytvoreno: "2026-12-05T12:09:00.000Z" }, blobIo);
+  const vypadek = new Map<string, IdentifikovanyVzkaz>();
+  const bezCteni = await dokoncitZapisVzkazu(veta, {
+    async nacist() {
+      return { stav: "nedostupne" };
+    },
+    async zalozit(vzkaz) {
+      vypadek.set(vzkaz.id, vzkaz);
+      return "zalozeno";
+    },
+  });
+  overit(
+    "chybějící soubor z get() null se založí jednou a opakování nevytvoří druhý",
+    cteniZVysledkuGet(null) === "chybi" &&
+      cteniZVysledkuGet({ stream: null }) === "nedostupne" &&
+      zalozeni.stav === "potvrzeno" &&
+      zalozeni.nove &&
+      opakovane.stav === "potvrzeno" &&
+      !opakovane.nove &&
+      souboryBlobu.size === 1 &&
+      vzniku === 1 &&
+      bezCteni.stav === "nepotvrzeno" &&
+      vypadek.size === 0,
+  );
+
   const mista = [{ id: "fiktivni-hajenka" }];
   const zaznamy = [{ mistoId: "fiktivni-hajenka", generace: GENERACE }];
   const odkaz = odkazNaUpravuProvozu(prvni.mistoId, prvni.generace, mista, zaznamy);
@@ -202,6 +258,7 @@ async function hlavni(): Promise<void> {
 
   const koren = join(import.meta.dirname, "..");
   const sit = readFileSync(join(koren, "src/lib/na-kole/vzkazy/sit.ts"), "utf8");
+  const teloNacteni = sit.slice(sit.indexOf("async function nacistJeden"), sit.indexOf("async function zalozit"));
   const formular = readFileSync(join(koren, "src/components/brana/vzkaz/BranaVzkazFormular.tsx"), "utf8");
   const schrankaUi = readFileSync(join(koren, "src/components/brana/admin/BranaAdminVzkazy.tsx"), "utf8");
   const akce = readFileSync(join(koren, "src/app/brana/admin/actions.ts"), "utf8");
@@ -211,6 +268,9 @@ async function hlavni(): Promise<void> {
   overit(
     "zápis zůstává v testovacím soukromém úložišti a upozornění má původní text",
     sit.includes("jeNaKoleTestovaciBeh") &&
+      teloNacteni.includes('cteniZVysledkuGet(vysledek) === "chybi"') &&
+      teloNacteni.includes('return { stav: "nedostupne" }') &&
+      teloNacteni.includes("BlobNotFoundError") &&
       sit.includes('access: "private"') &&
       sit.includes("allowOverwrite: false") &&
       sit.includes("useCache: false") &&

@@ -6,6 +6,7 @@ import { jeNaKoleTestovaciBeh } from "@/lib/na-kole/pojistka-blob";
 import {
   PREFIX_VZKAZU_ZASTAVEK,
   cestaVzkazuZastavky,
+  cteniZVysledkuGet,
   dokoncitZapisVzkazu,
   parsovatVzkazZastavky,
   serializovatVzkazZastavky,
@@ -39,6 +40,7 @@ async function nacistJeden(id: string): Promise<CteniVzkazu> {
   noStore();
   try {
     const vysledek = await get(cesta, { access: "private", useCache: false });
+    if (cteniZVysledkuGet(vysledek) === "chybi") return { stav: "chybi" };
     if (!vysledek?.stream) return { stav: "nedostupne" };
     const telo = await new Response(vysledek.stream).text();
     const vzkaz = parsovatVzkazZastavky(telo);
