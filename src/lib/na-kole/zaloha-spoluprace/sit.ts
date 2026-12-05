@@ -5,6 +5,7 @@ import { BlobNotFoundError, BlobPreconditionFailedError, del, get, list, put } f
 import { jeAdminPrihlasen } from "@/lib/autentizace";
 import { jeNaKoleTestovaciBeh } from "@/lib/na-kole/pojistka-blob";
 import { vytvoritBlobSpoluprace } from "@/lib/na-kole/spoluprace/blob";
+import { nacistUlozenyNaKoleDokument } from "@/lib/na-kole/uloziste/blob";
 import { vyhodnotitTeloGetPriPotvrzeniSmazani } from "@/lib/na-kole/zaloha/potvrzeni-smazani";
 import {
   cestaZalohySpoluprace,
@@ -14,11 +15,16 @@ import {
 } from "./obalka";
 import {
   nacistSeznamZalohSpoluprace,
+  obnovitSpolupraciZeSouboru,
+  obnovitSpolupraciZeZalohy,
+  pripravitObnovuSpolupraceZeSouboru,
+  pripravitObnovuZalohySpoluprace,
   smazatZalohuSpoluprace,
   stahnoutZalohuSpoluprace,
   vytvoritZalohuSpoluprace,
   type VysledekCteniZalohySpoluprace,
   type VysledekZapisuZalohySpoluprace,
+  type VysledekZapisuZiveSpoluprace,
   type ZalohaSpolupraceIo,
 } from "./operace";
 import { vyhradneProSpravceSpoluprace } from "./pristup";
@@ -64,10 +70,36 @@ function vytvoritSit(): ZalohaSpolupraceIo {
       noStore();
       if (!jeNaKoleTestovaciBeh()) return { stav: "nedostupne" };
       const cteni = await vytvoritBlobSpoluprace().nacist();
-      if (cteni.stav === "platny") return { stav: "platny", dokument: cteni.dokument };
+      if (cteni.stav === "platny" && cteni.etag.trim() !== "") {
+        return { stav: "platny", dokument: cteni.dokument, etag: cteni.etag };
+      }
       if (cteni.stav === "neexistuje") return { stav: "neexistuje" };
       if (cteni.stav === "neplatny") return { stav: "neplatny" };
       return { stav: "nedostupne" };
+    },
+    nacistMista: async () => {
+      noStore();
+      if (!jeNaKoleTestovaciBeh()) return { stav: "nedostupne" };
+      const cteni = await nacistUlozenyNaKoleDokument();
+      if (cteni.stav === "platny" && cteni.etag.trim() !== "") {
+        return { stav: "platny", id: cteni.dokument.mista.map((misto) => misto.id), etag: cteni.etag };
+      }
+      if (cteni.stav === "neexistuje") return { stav: "neexistuje" };
+      if (cteni.stav === "neplatny") return { stav: "neplatny" };
+      return { stav: "nedostupne" };
+    },
+    ulozitZivy: async (dokument, etag): Promise<VysledekZapisuZiveSpoluprace> => {
+      noStore();
+      if (!jeNaKoleTestovaciBeh() || etag.trim() === "") return { stav: "selhalo" };
+      try {
+        const vysledek = await vytvoritBlobSpoluprace().ulozit(dokument, etag);
+        if (typeof vysledek.etag !== "string" || vysledek.etag.trim() === "") return { stav: "nejiste" };
+        return { stav: "ulozeno", etag: vysledek.etag };
+      } catch (error) {
+        if (jeKonfliktZapisu(error)) return { stav: "konflikt" };
+        if (jeNejasnyZapis(error)) return { stav: "nejiste" };
+        return { stav: "selhalo" };
+      }
     },
     nacistZalohu: async (id): Promise<VysledekCteniZalohySpoluprace> => {
       noStore();
@@ -179,6 +211,38 @@ async function cistZalohuProPotvrzeniSmazani(id: string): Promise<VysledekCteniZ
     if (error instanceof BlobNotFoundError) return { stav: "chybi" };
     return { stav: "nedostupne" };
   }
+}
+
+function zdrojeSit() {
+  return { cas: () => new Date(), nahoda: nahodneId };
+}
+
+export function pripravitSouborZalohySpoluprace(id: string) {
+  return sPrihlasenim(() => pripravitObnovuZalohySpoluprace(vytvoritSit(), id));
+}
+
+export function pripravitSouborZalohySpolupraceZeSouboru(text: string) {
+  return sPrihlasenim(() => pripravitObnovuSpolupraceZeSouboru(vytvoritSit(), text));
+}
+
+export function obnovitSouborZalohySpoluprace(vstup: {
+  id: string;
+  potvrzeni: boolean;
+  ocekavanaZnacka: string;
+  ocekavanaZnackaMist: string;
+  otisk: string;
+}) {
+  return sPrihlasenim(() => obnovitSpolupraciZeZalohy(vytvoritSit(), vstup, zdrojeSit()));
+}
+
+export function obnovitSouborZalohySpolupraceZeSouboru(vstup: {
+  text: string;
+  potvrzeni: boolean;
+  ocekavanaZnacka: string;
+  ocekavanaZnackaMist: string;
+  otisk: string;
+}) {
+  return sPrihlasenim(() => obnovitSpolupraciZeSouboru(vytvoritSit(), vstup, zdrojeSit()));
 }
 
 export function smazatJednuZalohuSpoluprace(id: string) {

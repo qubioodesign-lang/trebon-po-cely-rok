@@ -233,7 +233,7 @@ export async function odstranitMistoAZneplatnitOdkazy(
 
   const vymazani = await provestPrikazSpoluprace(
     spoluprace,
-    { typ: "vymazatKontakty", mistoId: puvodni.id, generace: zaznam.generace },
+    { typ: "vymazatKontakty", mistoId: puvodni.id, generace: zaznam.generace, cas: zdroje.ted() },
     klasifikace,
   );
   if (vymazani.stav !== "ulozeno") {
@@ -280,6 +280,7 @@ export async function ulozitKontaktMista(
       telefon: kontakt.telefon,
       poznamka: kontakt.poznamka,
       overeniKontaktu: kontakt.overeniKontaktu,
+      cas: new Date().toISOString(),
     },
     klasifikace,
   );
@@ -289,7 +290,7 @@ export async function ulozitKontaktMista(
   if (poMiste === "ne") {
     const vymazani = await provestPrikazSpoluprace(
       spoluprace,
-      { typ: "vymazatKontakty", mistoId, generace },
+      { typ: "vymazatKontakty", mistoId, generace, cas: new Date().toISOString() },
       klasifikace,
     );
     if (vymazani.stav !== "ulozeno") {

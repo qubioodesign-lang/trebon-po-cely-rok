@@ -45,6 +45,7 @@ export type PrikazSpoluprace =
       telefon: string | null;
       poznamka: string | null;
       overeniKontaktu: string | null;
+      cas: string;
     }
   | {
       typ: "vytvoritOdkaz";
@@ -55,7 +56,7 @@ export type PrikazSpoluprace =
     }
   | { typ: "zneplatnitIdentifikator"; identifikator: string; cas: string }
   | { typ: "zneplatnitZivot"; mistoId: string; generace: string; cas: string }
-  | { typ: "vymazatKontakty"; mistoId: string; generace: string };
+  | { typ: "vymazatKontakty"; mistoId: string; generace: string; cas: string };
 
 export type RozhodnutiSpoluprace =
   | { typ: "hotovo"; dokument: SpolupraceDokument }
@@ -152,6 +153,7 @@ function rozhodnoutNovyZivot(
     telefon: null,
     poznamka: null,
     overeniKontaktu: null,
+    kontaktyUlozeny: prikaz.cas,
     odkazy: odkazy.odkazy,
   });
   if (!dalsi) return { typ: "neplatne", hlaska: SPOLUPRACE_HLASKY.neplatne };
@@ -179,11 +181,13 @@ function rozhodnoutKontakt(
   }
   const zaznam = zaklad ? najit(zaklad, prikaz.mistoId) : null;
   if (!zaznam) {
+    if (!jeCasSpoluprace(prikaz.cas)) return { typ: "neplatne", hlaska: SPOLUPRACE_HLASKY.neplatne };
     const pridany = pridat(zaklad, {
       ...prazdnyZaznam(prikaz.mistoId, prikaz.generace),
       telefon: prikaz.telefon,
       poznamka: prikaz.poznamka,
       overeniKontaktu: prikaz.overeniKontaktu,
+      kontaktyUlozeny: prikaz.cas,
     });
     if (!pridany) return { typ: "neplatne", hlaska: SPOLUPRACE_HLASKY.neplatne };
     return { typ: "zapsat", dokument: pridany };
@@ -198,11 +202,13 @@ function rozhodnoutKontakt(
   ) {
     return { typ: "hotovo", dokument: zaklad ?? prazdnaSpoluprace() };
   }
+  if (!jeCasSpoluprace(prikaz.cas)) return { typ: "neplatne", hlaska: SPOLUPRACE_HLASKY.neplatne };
   const dalsi = nahradit(zaklad ?? prazdnaSpoluprace(), {
     ...zaznam,
     telefon: prikaz.telefon,
     poznamka: prikaz.poznamka,
     overeniKontaktu: prikaz.overeniKontaktu,
+    kontaktyUlozeny: prikaz.cas,
   });
   if (!dalsi) return { typ: "neplatne", hlaska: SPOLUPRACE_HLASKY.neplatne };
   return { typ: "zapsat", dokument: dalsi };
@@ -294,11 +300,13 @@ function rozhodnoutVymazaniKontaktu(
   if (zaznam.telefon === null && zaznam.poznamka === null && zaznam.overeniKontaktu === null) {
     return { typ: "hotovo", dokument: zaklad };
   }
+  if (!jeCasSpoluprace(prikaz.cas)) return { typ: "neplatne", hlaska: SPOLUPRACE_HLASKY.neplatne };
   const dalsi = nahradit(zaklad, {
     ...zaznam,
     telefon: null,
     poznamka: null,
     overeniKontaktu: null,
+    kontaktyUlozeny: prikaz.cas,
   });
   if (!dalsi) return { typ: "neplatne", hlaska: SPOLUPRACE_HLASKY.neplatne };
   return { typ: "zapsat", dokument: dalsi };

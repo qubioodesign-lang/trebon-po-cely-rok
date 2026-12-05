@@ -1,6 +1,7 @@
 import { stejnaSpoluprace } from "@/lib/na-kole/spoluprace/prikazy";
 import type { SpolupraceDokument } from "@/lib/na-kole/spoluprace/typy";
 import { validovatSpolupraci } from "@/lib/na-kole/spoluprace/validace";
+import { sloucitSpolupraciProObnovu, type PrehledObnovySpoluprace } from "./obnova";
 import {
   jeIdZalohySpoluprace,
   nazevSouboruZalohySpoluprace,
@@ -13,18 +14,30 @@ import {
 } from "./obalka";
 
 /**
- * Vytvoření, seznam, stažení a smazání zálohy spolupráce.
- * Modul sám na síť nesahá a živý dokument nezapisuje.
- * Úspěch vytvoření hlásí až po shodě uloženého textu.
+ * Vytvoření, seznam, stažení, smazání a obnova zálohy spolupráce.
+ * Modul sám na síť nesahá. Živý dokument mění jen potvrzená obnova.
+ * Úspěch hlásí až po ověřeném čtení.
  */
 
 const POCET_ID = 3;
 
 export type NacteniZiveSpoluprace =
   | { stav: "neexistuje" }
-  | { stav: "platny"; dokument: SpolupraceDokument }
+  | { stav: "platny"; dokument: SpolupraceDokument; etag: string }
   | { stav: "neplatny" }
   | { stav: "nedostupne" };
+
+export type NacteniMistProObnovu =
+  | { stav: "neexistuje" }
+  | { stav: "platny"; id: readonly string[]; etag: string }
+  | { stav: "neplatny" }
+  | { stav: "nedostupne" };
+
+export type VysledekZapisuZiveSpoluprace =
+  | { stav: "ulozeno"; etag: string }
+  | { stav: "konflikt" }
+  | { stav: "nejiste" }
+  | { stav: "selhalo" };
 
 export type VysledekZapisuZalohySpoluprace =
   | { stav: "ulozeno" }
@@ -39,6 +52,8 @@ export type VysledekCteniZalohySpoluprace =
 
 export type ZalohaSpolupraceIo = {
   nacistZivy: () => Promise<NacteniZiveSpoluprace>;
+  nacistMista: () => Promise<NacteniMistProObnovu>;
+  ulozitZivy: (dokument: SpolupraceDokument, etag: string) => Promise<VysledekZapisuZiveSpoluprace>;
   nacistZalohu: (id: string) => Promise<VysledekCteniZalohySpoluprace>;
   ulozitZalohu: (id: string, text: string) => Promise<VysledekZapisuZalohySpoluprace>;
   seznamId: () => Promise<{ stav: "nacteno"; id: readonly string[] } | { stav: "nedostupne" }>;
@@ -337,4 +352,280 @@ export async function smazatZalohuSpoluprace(
     return { stav: "nepotvrzeno", hlaska: ZALOHA_SPOLUPRACE_HLASKY.smazaniNepotvrzeno };
   }
   return { stav: "nepotvrzeno", hlaska: ZALOHA_SPOLUPRACE_HLASKY.smazaniNepotvrzeno };
+}
+
+export type VysledekPripravyObnovySpoluprace =
+  | {
+      stav: "pripraveno";
+      vytvoreno: string;
+      prehled: PrehledObnovySpoluprace;
+      znacka: string;
+      znackaMist: string;
+      otisk: string;
+    }
+  | { stav: "zivyDokumentChybi"; hlaska: typeof ZALOHA_SPOLUPRACE_HLASKY.zivyChybi }
+  | { stav: "zivyDokumentNeplatny"; hlaska: typeof ZALOHA_SPOLUPRACE_HLASKY.zivyNeplatny }
+  | { stav: "zivyDokumentNedostupny"; hlaska: typeof ZALOHA_SPOLUPRACE_HLASKY.zivyNedostupny }
+  | { stav: "mistaNedostupna"; hlaska: typeof ZALOHA_SPOLUPRACE_HLASKY.mistaNedostupna }
+  | { stav: "mistaNeplatna"; hlaska: typeof ZALOHA_SPOLUPRACE_HLASKY.mistaNeplatna }
+  | { stav: "poskozenaZaloha"; hlaska: typeof ZALOHA_SPOLUPRACE_HLASKY.poskozena }
+  | { stav: "nekompatibilniVerze"; hlaska: typeof ZALOHA_SPOLUPRACE_HLASKY.nekompatibilniVerze }
+  | { stav: "zalohaChybi"; hlaska: typeof ZALOHA_SPOLUPRACE_HLASKY.chybi }
+  | { stav: "nedostupne"; hlaska: typeof ZALOHA_SPOLUPRACE_HLASKY.zalohaNedostupna }
+  | { stav: "neplatneId"; hlaska: typeof ZALOHA_SPOLUPRACE_HLASKY.neplatneId };
+
+export type VysledekObnovySpoluprace =
+  | { stav: "obnoveno"; hlaska: typeof ZALOHA_SPOLUPRACE_HLASKY.obnoveno }
+  | { stav: "bezeZmeny"; hlaska: typeof ZALOHA_SPOLUPRACE_HLASKY.bezeZmeny }
+  | { stav: "vyzadujePotvrzeni"; hlaska: typeof ZALOHA_SPOLUPRACE_HLASKY.vyzadujePotvrzeni }
+  | { stav: "jinyObsah"; hlaska: typeof ZALOHA_SPOLUPRACE_HLASKY.jinyObsah }
+  | { stav: "bezpecnostniZalohaSelhala"; hlaska: typeof ZALOHA_SPOLUPRACE_HLASKY.bezpecnostSelhala }
+  | { stav: "konflikt"; hlaska: typeof ZALOHA_SPOLUPRACE_HLASKY.konflikt }
+  | { stav: "obnovaSelhala"; hlaska: typeof ZALOHA_SPOLUPRACE_HLASKY.obnovaSelhala }
+  | { stav: "nepotvrzeno"; hlaska: typeof ZALOHA_SPOLUPRACE_HLASKY.obnovaNepotvrzena }
+  | { stav: "neshoda"; hlaska: typeof ZALOHA_SPOLUPRACE_HLASKY.neshoda }
+  | Exclude<VysledekPripravyObnovySpoluprace, { stav: "pripraveno" }>;
+
+type PodkladyObnovy =
+  | {
+      stav: "pripraveno";
+      dokument: SpolupraceDokument;
+      znacka: string;
+      znackaMist: string;
+      existuje: (mistoId: string) => boolean;
+    }
+  | { stav: "chybi" }
+  | { stav: "neplatny" }
+  | { stav: "nedostupne" }
+  | { stav: "mistaNedostupna" }
+  | { stav: "mistaNeplatna" };
+
+function vysledekPodkladu(
+  podklady: Exclude<PodkladyObnovy, { stav: "pripraveno" }>,
+): Exclude<VysledekPripravyObnovySpoluprace, { stav: "pripraveno" }> {
+  if (podklady.stav === "chybi") return { stav: "zivyDokumentChybi", hlaska: ZALOHA_SPOLUPRACE_HLASKY.zivyChybi };
+  if (podklady.stav === "neplatny") {
+    return { stav: "zivyDokumentNeplatny", hlaska: ZALOHA_SPOLUPRACE_HLASKY.zivyNeplatny };
+  }
+  if (podklady.stav === "mistaNeplatna") {
+    return { stav: "mistaNeplatna", hlaska: ZALOHA_SPOLUPRACE_HLASKY.mistaNeplatna };
+  }
+  if (podklady.stav === "mistaNedostupna") {
+    return { stav: "mistaNedostupna", hlaska: ZALOHA_SPOLUPRACE_HLASKY.mistaNedostupna };
+  }
+  return { stav: "zivyDokumentNedostupny", hlaska: ZALOHA_SPOLUPRACE_HLASKY.zivyNedostupny };
+}
+
+async function nacistPodklady(io: ZalohaSpolupraceIo): Promise<PodkladyObnovy> {
+  let zivy: NacteniZiveSpoluprace;
+  try {
+    zivy = await io.nacistZivy();
+  } catch {
+    return { stav: "nedostupne" };
+  }
+  if (zivy.stav === "neexistuje") return { stav: "chybi" };
+  if (zivy.stav === "neplatny") return { stav: "neplatny" };
+  if (zivy.stav !== "platny" || zivy.etag.trim() === "") return { stav: "nedostupne" };
+
+  let mista: NacteniMistProObnovu;
+  try {
+    mista = await io.nacistMista();
+  } catch {
+    return { stav: "mistaNedostupna" };
+  }
+  if (mista.stav === "neplatny") return { stav: "mistaNeplatna" };
+  if (mista.stav === "nedostupne" || (mista.stav === "platny" && mista.etag.trim() === "")) {
+    return { stav: "mistaNedostupna" };
+  }
+  const id = new Set(mista.stav === "platny" ? mista.id : []);
+  return {
+    stav: "pripraveno",
+    dokument: zivy.dokument,
+    znacka: zivy.etag,
+    znackaMist: mista.stav === "platny" ? mista.etag : "chybi",
+    existuje: (mistoId) => id.has(mistoId),
+  };
+}
+
+function pripravitZDokumentu(
+  podklady: Extract<PodkladyObnovy, { stav: "pripraveno" }>,
+  zaloha: ZalohaSpoluprace,
+): VysledekPripravyObnovySpoluprace {
+  const slouceni = sloucitSpolupraciProObnovu(podklady.dokument, zaloha.dokument, podklady.existuje);
+  return {
+    stav: "pripraveno",
+    vytvoreno: zaloha.vytvoreno,
+    prehled: slouceni.prehled,
+    znacka: podklady.znacka,
+    znackaMist: podklady.znackaMist,
+    otisk: serializovatZalohuSpoluprace(zaloha),
+  };
+}
+
+export async function pripravitObnovuZalohySpoluprace(
+  io: ZalohaSpolupraceIo,
+  id: string,
+): Promise<VysledekPripravyObnovySpoluprace> {
+  if (!jeIdZalohySpoluprace(id)) return { stav: "neplatneId", hlaska: ZALOHA_SPOLUPRACE_HLASKY.neplatneId };
+  const soubor = await stahnoutZalohuSpoluprace(io, id);
+  if (soubor.stav === "chybi") return { stav: "zalohaChybi", hlaska: ZALOHA_SPOLUPRACE_HLASKY.chybi };
+  if (soubor.stav === "nedostupne" || soubor.stav === "neplatneId") {
+    return { stav: "nedostupne", hlaska: ZALOHA_SPOLUPRACE_HLASKY.zalohaNedostupna };
+  }
+  if (soubor.stav === "nekompatibilniVerze") {
+    return { stav: "nekompatibilniVerze", hlaska: ZALOHA_SPOLUPRACE_HLASKY.nekompatibilniVerze };
+  }
+  if (soubor.stav !== "soubor") return { stav: "poskozenaZaloha", hlaska: ZALOHA_SPOLUPRACE_HLASKY.poskozena };
+  const podklady = await nacistPodklady(io);
+  if (podklady.stav !== "pripraveno") return vysledekPodkladu(podklady);
+  return pripravitZDokumentu(podklady, soubor.zaloha);
+}
+
+export async function pripravitObnovuSpolupraceZeSouboru(
+  io: ZalohaSpolupraceIo,
+  text: string,
+): Promise<VysledekPripravyObnovySpoluprace> {
+  const validace = validovatSouborZalohySpoluprace(text);
+  if (!validace.ok) {
+    return validace.duvod === "nekompatibilniVerze"
+      ? { stav: "nekompatibilniVerze", hlaska: ZALOHA_SPOLUPRACE_HLASKY.nekompatibilniVerze }
+      : { stav: "poskozenaZaloha", hlaska: ZALOHA_SPOLUPRACE_HLASKY.poskozena };
+  }
+  if (serializovatZalohuSpoluprace(validace.zaloha) !== text) {
+    return { stav: "poskozenaZaloha", hlaska: ZALOHA_SPOLUPRACE_HLASKY.poskozena };
+  }
+  const podklady = await nacistPodklady(io);
+  if (podklady.stav !== "pripraveno") return vysledekPodkladu(podklady);
+  return pripravitZDokumentu(podklady, validace.zaloha);
+}
+
+type ZadostObnovy = {
+  potvrzeni: boolean;
+  ocekavanaZnacka: string;
+  ocekavanaZnackaMist: string;
+  otisk: string;
+};
+
+function maPotvrzeni(zadost: ZadostObnovy): boolean {
+  return (
+    zadost.potvrzeni === true &&
+    zadost.ocekavanaZnacka.trim() !== "" &&
+    zadost.ocekavanaZnackaMist.trim() !== "" &&
+    zadost.otisk.trim() !== ""
+  );
+}
+
+async function dokoncitObnovu(
+  io: ZalohaSpolupraceIo,
+  zaloha: ZalohaSpoluprace,
+  zadost: ZadostObnovy,
+  zdroje: ZdrojeZalohySpoluprace,
+): Promise<VysledekObnovySpoluprace> {
+  if (!maPotvrzeni(zadost)) {
+    return { stav: "vyzadujePotvrzeni", hlaska: ZALOHA_SPOLUPRACE_HLASKY.vyzadujePotvrzeni };
+  }
+  if (zadost.otisk !== serializovatZalohuSpoluprace(zaloha)) {
+    return { stav: "jinyObsah", hlaska: ZALOHA_SPOLUPRACE_HLASKY.jinyObsah };
+  }
+
+  const podklady = await nacistPodklady(io);
+  if (podklady.stav !== "pripraveno") return vysledekPodkladu(podklady);
+  if (podklady.znacka !== zadost.ocekavanaZnacka || podklady.znackaMist !== zadost.ocekavanaZnackaMist) {
+    return { stav: "konflikt", hlaska: ZALOHA_SPOLUPRACE_HLASKY.konflikt };
+  }
+
+  const slouceni = sloucitSpolupraciProObnovu(podklady.dokument, zaloha.dokument, podklady.existuje);
+  if (slouceni.bezeZmeny) {
+    const kontrola = await nacistPodklady(io);
+    if (
+      kontrola.stav !== "pripraveno" ||
+      kontrola.znacka !== podklady.znacka ||
+      kontrola.znackaMist !== podklady.znackaMist ||
+      !stejnaSpoluprace(kontrola.dokument, podklady.dokument)
+    ) {
+      return { stav: "konflikt", hlaska: ZALOHA_SPOLUPRACE_HLASKY.konflikt };
+    }
+    return { stav: "bezeZmeny", hlaska: ZALOHA_SPOLUPRACE_HLASKY.bezeZmeny };
+  }
+
+  const bezpecnost = await vytvoritZalohuSpoluprace(io, zdroje);
+  if (bezpecnost.stav !== "vytvorena") {
+    return { stav: "bezpecnostniZalohaSelhala", hlaska: ZALOHA_SPOLUPRACE_HLASKY.bezpecnostSelhala };
+  }
+
+  const znovu = await nacistPodklady(io);
+  if (znovu.stav !== "pripraveno" || znovu.znacka !== podklady.znacka || znovu.znackaMist !== podklady.znackaMist) {
+    return { stav: "konflikt", hlaska: ZALOHA_SPOLUPRACE_HLASKY.konflikt };
+  }
+  if (!stejnaSpoluprace(znovu.dokument, podklady.dokument)) {
+    return { stav: "konflikt", hlaska: ZALOHA_SPOLUPRACE_HLASKY.konflikt };
+  }
+  const potvrzene = sloucitSpolupraciProObnovu(znovu.dokument, zaloha.dokument, znovu.existuje);
+  if (!stejnaSpoluprace(potvrzene.dokument, slouceni.dokument)) {
+    return { stav: "konflikt", hlaska: ZALOHA_SPOLUPRACE_HLASKY.konflikt };
+  }
+
+  let zapis: VysledekZapisuZiveSpoluprace;
+  try {
+    zapis = await io.ulozitZivy(potvrzene.dokument, znovu.znacka);
+  } catch {
+    zapis = { stav: "nejiste" };
+  }
+  if (zapis.stav === "konflikt") return { stav: "konflikt", hlaska: ZALOHA_SPOLUPRACE_HLASKY.konflikt };
+
+  let overeni: NacteniZiveSpoluprace;
+  try {
+    overeni = await io.nacistZivy();
+  } catch {
+    return { stav: "nepotvrzeno", hlaska: ZALOHA_SPOLUPRACE_HLASKY.obnovaNepotvrzena };
+  }
+  if (overeni.stav === "platny" && stejnaSpoluprace(overeni.dokument, potvrzene.dokument)) {
+    return { stav: "obnoveno", hlaska: ZALOHA_SPOLUPRACE_HLASKY.obnoveno };
+  }
+  if (zapis.stav === "selhalo") return { stav: "obnovaSelhala", hlaska: ZALOHA_SPOLUPRACE_HLASKY.obnovaSelhala };
+  return zapis.stav === "ulozeno"
+    ? { stav: "neshoda", hlaska: ZALOHA_SPOLUPRACE_HLASKY.neshoda }
+    : { stav: "nepotvrzeno", hlaska: ZALOHA_SPOLUPRACE_HLASKY.obnovaNepotvrzena };
+}
+
+export async function obnovitSpolupraciZeZalohy(
+  io: ZalohaSpolupraceIo,
+  zadost: ZadostObnovy & { id: string },
+  zdroje: ZdrojeZalohySpoluprace,
+): Promise<VysledekObnovySpoluprace> {
+  if (!maPotvrzeni(zadost)) {
+    return { stav: "vyzadujePotvrzeni", hlaska: ZALOHA_SPOLUPRACE_HLASKY.vyzadujePotvrzeni };
+  }
+  if (!jeIdZalohySpoluprace(zadost.id)) {
+    return { stav: "neplatneId", hlaska: ZALOHA_SPOLUPRACE_HLASKY.neplatneId };
+  }
+  const soubor = await stahnoutZalohuSpoluprace(io, zadost.id);
+  if (soubor.stav === "chybi") return { stav: "zalohaChybi", hlaska: ZALOHA_SPOLUPRACE_HLASKY.chybi };
+  if (soubor.stav === "nekompatibilniVerze") {
+    return { stav: "nekompatibilniVerze", hlaska: ZALOHA_SPOLUPRACE_HLASKY.nekompatibilniVerze };
+  }
+  if (soubor.stav === "poskozena") return { stav: "poskozenaZaloha", hlaska: ZALOHA_SPOLUPRACE_HLASKY.poskozena };
+  if (soubor.stav !== "soubor") return { stav: "nedostupne", hlaska: ZALOHA_SPOLUPRACE_HLASKY.zalohaNedostupna };
+  return dokoncitObnovu(io, soubor.zaloha, zadost, zdroje);
+}
+
+/** Místní soubor se neukládá jako další online záloha. Platí pro něj stejná pravidla. */
+export async function obnovitSpolupraciZeSouboru(
+  io: ZalohaSpolupraceIo,
+  zadost: ZadostObnovy & { text: string },
+  zdroje: ZdrojeZalohySpoluprace,
+): Promise<VysledekObnovySpoluprace> {
+  if (!maPotvrzeni(zadost)) {
+    return { stav: "vyzadujePotvrzeni", hlaska: ZALOHA_SPOLUPRACE_HLASKY.vyzadujePotvrzeni };
+  }
+  const validace = validovatSouborZalohySpoluprace(zadost.text);
+  if (!validace.ok) {
+    return validace.duvod === "nekompatibilniVerze"
+      ? { stav: "nekompatibilniVerze", hlaska: ZALOHA_SPOLUPRACE_HLASKY.nekompatibilniVerze }
+      : { stav: "poskozenaZaloha", hlaska: ZALOHA_SPOLUPRACE_HLASKY.poskozena };
+  }
+  if (serializovatZalohuSpoluprace(validace.zaloha) !== zadost.text) {
+    return { stav: "poskozenaZaloha", hlaska: ZALOHA_SPOLUPRACE_HLASKY.poskozena };
+  }
+  return dokoncitObnovu(io, validace.zaloha, zadost, zdroje);
 }

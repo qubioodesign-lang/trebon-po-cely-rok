@@ -35,6 +35,11 @@ export type SpolupraceZaznam = {
   telefon: string | null;
   poznamka: string | null;
   overeniKontaktu: string | null;
+  /**
+   * Čas poslední skutečné změny kontaktu, včetně úmyslného vymazání.
+   * Chybí u starších záznamů. Ty se při obnově nepovažují za novější.
+   */
+  kontaktyUlozeny?: string;
   odkazy: SpolupraceOdkaz[];
 };
 

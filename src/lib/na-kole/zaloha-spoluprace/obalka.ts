@@ -32,6 +32,21 @@ export const ZALOHA_SPOLUPRACE_HLASKY = {
   smazaniSelhalo: "Zálohu spolupráce se nepodařilo smazat.",
   neprihlaseno: "Přihlášení správce je nutné. Nic nebylo změněno.",
   mimoTest: "Záloha spolupráce je dostupná jen v testovacím běhu. Nic nebylo změněno.",
+  vyzadujePotvrzeni: "Obnova čeká na výslovné potvrzení. Nic nebylo přepsáno.",
+  zivyNedostupny: "Živý dokument spolupráce se nepodařilo načíst. Obnova neproběhla.",
+  zivyNeplatny: "Živý dokument spolupráce je poškozený. Obnova neproběhla.",
+  zivyChybi: "Dokument spolupráce neexistuje. Běžná obnova nic nezapsala a starý odkaz nezapnula.",
+  mistaNedostupna: "Zastávky se nepodařilo načíst. Obnova neproběhla.",
+  mistaNeplatna: "Dokument zastávek je poškozený. Obnova neproběhla.",
+  bezpecnostSelhala: "Bezpečnostní zálohu se nepodařilo ověřit. Obnova neproběhla.",
+  konflikt: "Spolupráce se mezitím změnila. Obnova byla zastavena. Posouzení je třeba zopakovat.",
+  obnovaSelhala: "Obnovu se nepodařilo uložit. Nebyla označená za úspěšnou.",
+  obnovaNepotvrzena: "Výsledek obnovy se nepodařilo potvrdit. Nebyl označen za úspěšný.",
+  neshoda: "Dokument po obnově neodpovídá bezpečnému výsledku. Obnova není úspěšná.",
+  obnoveno: "Obnova spolupráce je ověřená.",
+  bezeZmeny: "Obnova nic nepřepsala. Novější údaje a zneplatněné odkazy zůstaly.",
+  jinyObsah: "Vybraná záloha nesouhlasí s potvrzením. Obnova neproběhla.",
+  zalohaNedostupna: "Vybranou zálohu se nepodařilo načíst. Obnova neproběhla.",
 } as const;
 
 export type ZalohaSpoluprace = {

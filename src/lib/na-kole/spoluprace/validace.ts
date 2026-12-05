@@ -25,6 +25,7 @@ const KLICE_ZAZNAMU = [
   "overeniKontaktu",
   "odkazy",
 ] as const;
+const VOLITELNY_KLIC_ZAZNAMU = "kontaktyUlozeny";
 const KLICE_ODKAZU = ["identifikator", "generace", "stav", "vytvoreno", "zruseno"] as const;
 
 export type SpolupraceVysledekValidace =
@@ -38,6 +39,14 @@ function jeObjekt(hodnota: unknown): hodnota is Record<string, unknown> {
 function maJenKlice(hodnota: Record<string, unknown>, klice: readonly string[]): boolean {
   const nalezene = Object.keys(hodnota);
   return nalezene.length === klice.length && klice.every((klic) => Object.hasOwn(hodnota, klic));
+}
+
+/** Povinné klíče musí být všechny. Čas kontaktu smí chybět kvůli starším dokumentům. */
+function maKliceZaznamu(hodnota: Record<string, unknown>): boolean {
+  if (!KLICE_ZAZNAMU.every((klic) => Object.hasOwn(hodnota, klic))) return false;
+  return Object.keys(hodnota).every(
+    (klic) => (KLICE_ZAZNAMU as readonly string[]).includes(klic) || klic === VOLITELNY_KLIC_ZAZNAMU,
+  );
 }
 
 function maZakazanyZnak(text: string, povolitNovyRadek: boolean): boolean {
@@ -117,8 +126,14 @@ function cistOdkaz(hodnota: unknown): SpolupraceOdkaz | null {
   };
 }
 
+function cistCasKontaktu(hodnota: unknown, jeUveden: boolean): string | null | undefined {
+  if (!jeUveden || hodnota === null) return null;
+  if (typeof hodnota !== "string" || !jeCasSpoluprace(hodnota)) return undefined;
+  return hodnota;
+}
+
 function cistZaznam(hodnota: unknown): SpolupraceZaznam | null {
-  if (!jeObjekt(hodnota) || !maJenKlice(hodnota, KLICE_ZAZNAMU)) return null;
+  if (!jeObjekt(hodnota) || !maKliceZaznamu(hodnota)) return null;
   if (typeof hodnota.mistoId !== "string" || !jeIdMista(hodnota.mistoId)) return null;
   if (typeof hodnota.generace !== "string" || !jeNahodnyKlic(hodnota.generace)) return null;
   const telefon = cistText(hodnota.telefon, SPOLUPRACE_MEZE.telefon, false);
@@ -129,6 +144,8 @@ function cistZaznam(hodnota: unknown): SpolupraceZaznam | null {
     return null;
   }
   if (!Array.isArray(hodnota.odkazy) || hodnota.odkazy.length > SPOLUPRACE_MEZE.odkazu) return null;
+  const casKontaktu = cistCasKontaktu(hodnota.kontaktyUlozeny, Object.hasOwn(hodnota, VOLITELNY_KLIC_ZAZNAMU));
+  if (casKontaktu === undefined) return null;
   const odkazy: SpolupraceOdkaz[] = [];
   for (const polozka of hodnota.odkazy) {
     const odkaz = cistOdkaz(polozka);
@@ -141,6 +158,7 @@ function cistZaznam(hodnota: unknown): SpolupraceZaznam | null {
     telefon,
     poznamka,
     overeniKontaktu: hodnota.overeniKontaktu,
+    ...(casKontaktu ? { kontaktyUlozeny: casKontaktu } : {}),
     odkazy,
   };
 }

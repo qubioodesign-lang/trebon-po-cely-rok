@@ -713,6 +713,7 @@ async function hlavni(): Promise<void> {
   const verejnyZdroj = join(root, "src/lib/na-kole/verejny-zdroj.ts");
   const zivotSpoluprace = join(root, "src/lib/na-kole/spoluprace/zivot-mista.ts");
   const sitSpoluprace = join(root, "src/lib/na-kole/spoluprace/sit.ts");
+  const sitZalohySpoluprace = join(root, "src/lib/na-kole/zaloha-spoluprace/sit.ts");
   const ostatniNaKole = textSlozky(
     join(root, "src/lib/na-kole"),
     (cesta) =>
@@ -722,7 +723,8 @@ async function hlavni(): Promise<void> {
       cesta === spravaMist ||
       cesta === verejnyZdroj ||
       cesta === zivotSpoluprace ||
-      cesta === sitSpoluprace,
+      cesta === sitSpoluprace ||
+      cesta === sitZalohySpoluprace,
   );
   const sitZalohy = readFileSync(napojeniZalohy, "utf8");
   const blob = readFileSync(join(root, "src/lib/na-kole/uloziste/blob.ts"), "utf8");

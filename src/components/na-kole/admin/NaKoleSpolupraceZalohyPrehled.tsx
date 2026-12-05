@@ -1,13 +1,30 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
+  obnovitSpolupraciZeSouboruAkce,
+  obnovitZalohuSpolupraceAkce,
+  pripravitObnovuSpolupraceZeSouboruAkce,
+  pripravitObnovuZalohySpolupraceAkce,
   smazatZalohuSpolupraceAkce,
   vytvoritZalohuSpolupraceAkce,
 } from "@/app/na-kole/admin/sprava/zaloha/spoluprace-akce";
 import { textCasuOperace, textVelikostiSouboru } from "@/lib/na-kole/historie/archiv";
 import type { PolozkaSeznamuZalohySpoluprace } from "@/lib/na-kole/zaloha-spoluprace/operace";
+
+type PotvrzeniObnovy = {
+  vytvoreno: string;
+  vety: readonly string[];
+  otisk: string;
+  znacka: string;
+  znackaMist: string;
+};
+
+type Potvrzeni =
+  | ({ druh: "online"; id: string } & PotvrzeniObnovy)
+  | ({ druh: "soubor"; text: string } & PotvrzeniObnovy)
+  | { druh: "smazani"; id: string; popis: string };
 
 function textPoctuZastavek(pocet: number): string {
   const tvar = pocet === 1 ? "zastávka" : pocet >= 2 && pocet <= 4 ? "zastávky" : "zastávek";
@@ -15,9 +32,9 @@ function textPoctuZastavek(pocet: number): string {
 }
 
 function popisNeplatne(stav: "neplatna" | "nekompatibilni" | "neoverena"): string {
-  if (stav === "nekompatibilni") return "Nekompatibilní záloha. Stáhnout ji nelze.";
-  if (stav === "neoverena") return "Zálohu se nepodařilo ověřit. Stáhnout ji nelze.";
-  return "Nečitelná záloha. Stáhnout ji nelze.";
+  if (stav === "nekompatibilni") return "Nekompatibilní záloha. Stáhnout ani obnovit ji nelze.";
+  if (stav === "neoverena") return "Zálohu se nepodařilo ověřit. Stáhnout ani obnovit ji nelze.";
+  return "Nečitelná záloha. Stáhnout ani obnovit ji nelze.";
 }
 
 /** Zálohy spolupráce v existující sekci Záloha. Novou grafiku nezavádí. */
@@ -29,10 +46,11 @@ export function NaKoleSpolupraceZalohyPrehled({
   hlaskaSeznamu: string | null;
 }) {
   const router = useRouter();
-  const [mazaneId, setMazaneId] = useState<string | null>(null);
+  const souborRef = useRef<HTMLInputElement>(null);
+  const [potvrzeni, setPotvrzeni] = useState<Potvrzeni | null>(null);
   const [probiha, setProbiha] = useState(false);
   const [hlaseni, setHlaseni] = useState<string | null>(null);
-  const obsazeno = probiha || mazaneId !== null;
+  const obsazeno = probiha || potvrzeni !== null;
 
   async function vytvorit() {
     if (obsazeno) return;
@@ -44,13 +62,66 @@ export function NaKoleSpolupraceZalohyPrehled({
     if (vysledek.ok) router.refresh();
   }
 
-  async function smazat() {
-    if (mazaneId === null || probiha) return;
+  async function pripravitOnline(id: string) {
+    if (obsazeno) return;
     setProbiha(true);
     setHlaseni(null);
-    const vysledek = await smazatZalohuSpolupraceAkce(mazaneId);
+    const priprava = await pripravitObnovuZalohySpolupraceAkce(id);
     setProbiha(false);
-    setMazaneId(null);
+    if (!priprava.ok) {
+      setHlaseni(priprava.hlaska);
+      return;
+    }
+    setPotvrzeni({ druh: "online", id, ...priprava });
+  }
+
+  async function nacistSoubor(udalost: ChangeEvent<HTMLInputElement>) {
+    const soubor = udalost.target.files?.[0];
+    udalost.target.value = "";
+    if (!soubor || obsazeno) return;
+    setProbiha(true);
+    setHlaseni(null);
+    const text = await soubor.text();
+    const priprava = await pripravitObnovuSpolupraceZeSouboruAkce(text);
+    setProbiha(false);
+    if (!priprava.ok) {
+      setHlaseni(priprava.hlaska);
+      return;
+    }
+    setPotvrzeni({ druh: "soubor", text, ...priprava });
+  }
+
+  async function obnovit() {
+    if (!potvrzeni || potvrzeni.druh === "smazani" || probiha) return;
+    setProbiha(true);
+    setHlaseni(null);
+    const vysledek =
+      potvrzeni.druh === "online"
+        ? await obnovitZalohuSpolupraceAkce({
+            id: potvrzeni.id,
+            otisk: potvrzeni.otisk,
+            znacka: potvrzeni.znacka,
+            znackaMist: potvrzeni.znackaMist,
+          })
+        : await obnovitSpolupraciZeSouboruAkce({
+            text: potvrzeni.text,
+            otisk: potvrzeni.otisk,
+            znacka: potvrzeni.znacka,
+            znackaMist: potvrzeni.znackaMist,
+          });
+    setProbiha(false);
+    setPotvrzeni(null);
+    setHlaseni(vysledek.hlaska);
+    if (vysledek.ok) router.refresh();
+  }
+
+  async function smazat() {
+    if (potvrzeni?.druh !== "smazani" || probiha) return;
+    setProbiha(true);
+    setHlaseni(null);
+    const vysledek = await smazatZalohuSpolupraceAkce(potvrzeni.id);
+    setProbiha(false);
+    setPotvrzeni(null);
     setHlaseni(vysledek.hlaska);
     if (vysledek.ok) router.refresh();
   }
@@ -87,7 +158,45 @@ export function NaKoleSpolupraceZalohyPrehled({
         <button type="button" className="nk-tlacitko" disabled={obsazeno} onClick={() => void vytvorit()}>
           Vytvořit zálohu
         </button>
+        <button
+          type="button"
+          className="nk-tlacitko"
+          disabled={obsazeno}
+          onClick={() => souborRef.current?.click()}
+        >
+          Obnovit ze souboru
+        </button>
+        <input
+          ref={souborRef}
+          type="file"
+          accept=".json,application/json"
+          className="sr-only"
+          aria-label="Soubor zálohy spolupráce"
+          onChange={(udalost) => void nacistSoubor(udalost)}
+        />
       </div>
+      {potvrzeni && potvrzeni.druh !== "smazani" ? (
+        <div className="nk-skupina">
+          <p className="text-sm text-text">
+            Obnovit zálohu spolupráce z {textCasuOperace(potvrzeni.vytvoreno)}? Pokud se má
+            něco přepsat, nejdřív se uloží a ověří bezpečnostní záloha současného stavu. Zastávky,
+            provoz, Výběr, Učení a Vzkazy se nezmění.
+          </p>
+          {potvrzeni.vety.map((veta) => (
+            <p key={veta} className="text-sm text-text">
+              {veta}
+            </p>
+          ))}
+          <div className="nk-akce">
+            <button type="button" className="nk-tlacitko" disabled={probiha} onClick={() => void obnovit()}>
+              Opravdu obnovit
+            </button>
+            <button type="button" className="nk-tlacitko" disabled={probiha} onClick={() => setPotvrzeni(null)}>
+              Ponechat
+            </button>
+          </div>
+        </div>
+      ) : null}
       {hlaskaSeznamu ? (
         <p className="text-sm font-medium text-text" role="status">
           {hlaskaSeznamu}
@@ -99,7 +208,7 @@ export function NaKoleSpolupraceZalohyPrehled({
       {polozky.length > 0 ? (
         <ul className="min-w-0">
           {polozky.map((polozka) => {
-            const mazani = mazaneId === polozka.id;
+            const mazani = potvrzeni?.druh === "smazani" && potvrzeni.id === polozka.id;
             const popis =
               polozka.stav === "platna" ? textCasuOperace(polozka.vytvoreno) : popisNeplatne(polozka.stav);
             return (
@@ -126,7 +235,7 @@ export function NaKoleSpolupraceZalohyPrehled({
                         type="button"
                         className="nk-tlacitko"
                         disabled={probiha}
-                        onClick={() => setMazaneId(null)}
+                        onClick={() => setPotvrzeni(null)}
                       >
                         Ponechat
                       </button>
@@ -135,20 +244,30 @@ export function NaKoleSpolupraceZalohyPrehled({
                 ) : (
                   <div className="nk-akce">
                     {polozka.stav === "platna" ? (
-                      <button
-                        type="button"
-                        className="nk-tlacitko"
-                        disabled={obsazeno}
-                        onClick={() => void stahnout(polozka.id)}
-                      >
-                        Stáhnout
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          className="nk-tlacitko"
+                          disabled={obsazeno}
+                          onClick={() => void stahnout(polozka.id)}
+                        >
+                          Stáhnout
+                        </button>
+                        <button
+                          type="button"
+                          className="nk-tlacitko"
+                          disabled={obsazeno}
+                          onClick={() => void pripravitOnline(polozka.id)}
+                        >
+                          Obnovit
+                        </button>
+                      </>
                     ) : null}
                     <button
                       type="button"
                       className="nk-tlacitko"
                       disabled={obsazeno}
-                      onClick={() => setMazaneId(polozka.id)}
+                      onClick={() => setPotvrzeni({ druh: "smazani", id: polozka.id, popis })}
                     >
                       Smazat
                     </button>

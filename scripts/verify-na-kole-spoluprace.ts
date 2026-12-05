@@ -580,6 +580,7 @@ async function hlavni(): Promise<void> {
       telefon: TELEFON,
       poznamka: POZNAMKA,
       overeniKontaktu: DATUM,
+      cas: CAS,
     },
     klasifikace,
   );
@@ -690,6 +691,7 @@ async function hlavni(): Promise<void> {
       telefon: TELEFON,
       poznamka: POZNAMKA,
       overeniKontaktu: DATUM,
+      cas: CAS,
     },
     klasifikace,
   );
@@ -712,7 +714,7 @@ async function hlavni(): Promise<void> {
   soubehKontaktu.podstrcit(dokumentNovehoZivota.dokument);
   const vymazSoubehu = await provestPrikazSpoluprace(
     soubehKontaktu.io,
-    { typ: "vymazatKontakty", mistoId: misto.id, generace: G1 },
+    { typ: "vymazatKontakty", mistoId: misto.id, generace: G1, cas: CAS_DALSI },
     klasifikace,
   );
   const poSoubehu = zaznam(soubehKontaktu.dokument(), misto.id);
@@ -734,6 +736,7 @@ async function hlavni(): Promise<void> {
       telefon: TELEFON,
       poznamka: POZNAMKA,
       overeniKontaktu: DATUM,
+      cas: CAS,
     },
     klasifikace,
   );
@@ -803,6 +806,7 @@ async function hlavni(): Promise<void> {
       telefon: TELEFON,
       poznamka: null,
       overeniKontaktu: null,
+      cas: CAS,
     },
     klasifikace,
   );
@@ -829,6 +833,117 @@ async function hlavni(): Promise<void> {
     "neznámá verze a neznámý údaj jsou neplatný dokument",
     !validovatSpolupraci({ verze: 2, zaznamy: [] }).ok &&
       !validovatSpolupraci({ verze: 1, zaznamy: [], tajemstvi: "fiktivni" }).ok,
+  );
+  const staryZaznam = validovatSpolupraci({
+    verze: 1,
+    zaznamy: [
+      {
+        mistoId: misto.id,
+        generace: G1,
+        telefon: TELEFON,
+        poznamka: null,
+        overeniKontaktu: null,
+        odkazy: [],
+      },
+    ],
+  });
+  const sCasem = validovatSpolupraci({
+    verze: 1,
+    zaznamy: [
+      {
+        mistoId: misto.id,
+        generace: G1,
+        telefon: null,
+        poznamka: null,
+        overeniKontaktu: null,
+        kontaktyUlozeny: CAS,
+        odkazy: [],
+      },
+    ],
+  });
+  const spatnyCas = validovatSpolupraci({
+    verze: 1,
+    zaznamy: [
+      {
+        mistoId: misto.id,
+        generace: G1,
+        telefon: null,
+        poznamka: null,
+        overeniKontaktu: null,
+        kontaktyUlozeny: "vcera",
+        odkazy: [],
+      },
+    ],
+  });
+  overit(
+    "starší záznam bez času kontaktu zůstane platný a neznámý čas se odmítne",
+    staryZaznam.ok &&
+      staryZaznam.dokument.zaznamy[0]?.kontaktyUlozeny === undefined &&
+      sCasem.ok &&
+      sCasem.dokument.zaznamy[0]?.kontaktyUlozeny === CAS &&
+      !spatnyCas.ok,
+  );
+  const casKontaktu = pametSpoluprace();
+  await provestPrikazSpoluprace(
+    casKontaktu.io,
+    { typ: "novyZivot", mistoId: misto.id, generace: G1, predchozi: null, cas: CAS },
+    klasifikace,
+  );
+  await provestPrikazSpoluprace(
+    casKontaktu.io,
+    {
+      typ: "ulozitKontakt",
+      mistoId: misto.id,
+      generace: G1,
+      telefon: TELEFON,
+      poznamka: POZNAMKA,
+      overeniKontaktu: DATUM,
+      cas: CAS,
+    },
+    klasifikace,
+  );
+  const predBezeZmeny = JSON.stringify(casKontaktu.dokument());
+  const bezeZmenyKontaktu = await provestPrikazSpoluprace(
+    casKontaktu.io,
+    {
+      typ: "ulozitKontakt",
+      mistoId: misto.id,
+      generace: G1,
+      telefon: TELEFON,
+      poznamka: POZNAMKA,
+      overeniKontaktu: DATUM,
+      cas: CAS_DALSI,
+    },
+    klasifikace,
+  );
+  overit(
+    "uložení beze změny čas kontaktu neposune",
+    bezeZmenyKontaktu.stav === "ulozeno" &&
+      bezeZmenyKontaktu.bezeZmeny &&
+      JSON.stringify(casKontaktu.dokument()) === predBezeZmeny &&
+      zaznam(casKontaktu.dokument(), misto.id)?.kontaktyUlozeny === CAS,
+  );
+  const vymazanyKontakt = await provestPrikazSpoluprace(
+    casKontaktu.io,
+    { typ: "vymazatKontakty", mistoId: misto.id, generace: G1, cas: CAS_DALSI },
+    klasifikace,
+  );
+  const poVymazu = zaznam(casKontaktu.dokument(), misto.id);
+  const druhyVymaz = await provestPrikazSpoluprace(
+    casKontaktu.io,
+    { typ: "vymazatKontakty", mistoId: misto.id, generace: G1, cas: "2026-04-03T08:00:00.000Z" },
+    klasifikace,
+  );
+  overit(
+    "úmyslné vymazání kontaktu zapíše čas a opakování ho neposune",
+    vymazanyKontakt.stav === "ulozeno" &&
+      !vymazanyKontakt.bezeZmeny &&
+      poVymazu?.telefon === null &&
+      poVymazu.poznamka === null &&
+      poVymazu.kontaktyUlozeny === CAS_DALSI &&
+      druhyVymaz.stav === "ulozeno" &&
+      druhyVymaz.bezeZmeny &&
+      zaznam(casKontaktu.dokument(), misto.id)?.kontaktyUlozeny === CAS_DALSI,
   );
 
   const soubeh = pametSpoluprace();
