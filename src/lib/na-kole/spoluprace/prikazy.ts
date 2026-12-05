@@ -2,6 +2,7 @@
  * Operace nad dokumentem spolupráce.
  * Žádný příkaz nesmí smazat záznam ani vrátit zneplatněný odkaz mezi platné.
  * Starší příkaz nesmí vrátit dřívější generaci života.
+ * Nový život a výmaz po odstranění vyprázdní kontakt, odkazy nechají.
  */
 
 import { jeNahodnyKlic } from "./nahoda";
@@ -53,7 +54,8 @@ export type PrikazSpoluprace =
       cas: string;
     }
   | { typ: "zneplatnitIdentifikator"; identifikator: string; cas: string }
-  | { typ: "zneplatnitZivot"; mistoId: string; generace: string; cas: string };
+  | { typ: "zneplatnitZivot"; mistoId: string; generace: string; cas: string }
+  | { typ: "vymazatKontakty"; mistoId: string; generace: string };
 
 export type RozhodnutiSpoluprace =
   | { typ: "hotovo"; dokument: SpolupraceDokument }
@@ -147,6 +149,9 @@ function rozhodnoutNovyZivot(
   const dalsi = nahradit(zaklad ?? dokument, {
     ...zaznam,
     generace: prikaz.generace,
+    telefon: null,
+    poznamka: null,
+    overeniKontaktu: null,
     odkazy: odkazy.odkazy,
   });
   if (!dalsi) return { typ: "neplatne", hlaska: SPOLUPRACE_HLASKY.neplatne };
@@ -182,6 +187,9 @@ function rozhodnoutKontakt(
     });
     if (!pridany) return { typ: "neplatne", hlaska: SPOLUPRACE_HLASKY.neplatne };
     return { typ: "zapsat", dokument: pridany };
+  }
+  if (zaznam.generace !== prikaz.generace) {
+    return { typ: "neplatne", hlaska: SPOLUPRACE_HLASKY.konflikt };
   }
   if (
     zaznam.telefon === prikaz.telefon &&
@@ -273,6 +281,29 @@ function rozhodnoutZneplatneniOdkazu(
   return { typ: "zapsat", dokument: dalsi };
 }
 
+function rozhodnoutVymazaniKontaktu(
+  zaklad: SpolupraceDokument | null,
+  prikaz: Extract<PrikazSpoluprace, { typ: "vymazatKontakty" }>,
+): RozhodnutiSpoluprace {
+  if (!jeIdMista(prikaz.mistoId) || !jeNahodnyKlic(prikaz.generace)) {
+    return { typ: "neplatne", hlaska: SPOLUPRACE_HLASKY.neplatne };
+  }
+  if (!zaklad) return { typ: "hotovo", dokument: prazdnaSpoluprace() };
+  const zaznam = najit(zaklad, prikaz.mistoId);
+  if (!zaznam || zaznam.generace !== prikaz.generace) return { typ: "hotovo", dokument: zaklad };
+  if (zaznam.telefon === null && zaznam.poznamka === null && zaznam.overeniKontaktu === null) {
+    return { typ: "hotovo", dokument: zaklad };
+  }
+  const dalsi = nahradit(zaklad, {
+    ...zaznam,
+    telefon: null,
+    poznamka: null,
+    overeniKontaktu: null,
+  });
+  if (!dalsi) return { typ: "neplatne", hlaska: SPOLUPRACE_HLASKY.neplatne };
+  return { typ: "zapsat", dokument: dalsi };
+}
+
 function rozhodnoutZneplatneniZivota(
   zaklad: SpolupraceDokument | null,
   prikaz: Extract<PrikazSpoluprace, { typ: "zneplatnitZivot" }>,
@@ -306,5 +337,6 @@ export function rozhodnoutSpolupraci(
   if (prikaz.typ === "ulozitKontakt") return rozhodnoutKontakt(zaklad, prikaz);
   if (prikaz.typ === "vytvoritOdkaz") return rozhodnoutVytvoreni(zaklad, prikaz);
   if (prikaz.typ === "zneplatnitIdentifikator") return rozhodnoutZneplatneniOdkazu(zaklad, prikaz);
-  return rozhodnoutZneplatneniZivota(zaklad, prikaz);
+  if (prikaz.typ === "zneplatnitZivot") return rozhodnoutZneplatneniZivota(zaklad, prikaz);
+  return rozhodnoutVymazaniKontaktu(zaklad, prikaz);
 }

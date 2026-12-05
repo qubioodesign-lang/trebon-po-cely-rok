@@ -160,6 +160,7 @@ function pametSpoluprace() {
   let etagCislo = 0;
   let zapisu = 0;
   let selhat = 0;
+  let selhatNa = 0;
   let potvrdit: "ne" | "vyjimka" = "ne";
   let neplatny = false;
   let hodit = false;
@@ -180,6 +181,10 @@ function pametSpoluprace() {
         etagCislo += 1;
         cizi = null;
         throw new BlobPreconditionFailedError();
+      }
+      if (selhatNa === zapisu) {
+        selhatNa = 0;
+        throw new Error("sit");
       }
       if (selhat > 0) {
         selhat -= 1;
@@ -207,6 +212,9 @@ function pametSpoluprace() {
     dokument: () => dokument,
     selhatPristi() {
       selhat = 1;
+    },
+    selhatNaZapisu(poradi: number) {
+      selhatNa = poradi;
     },
     vyjimkaPoZapisu() {
       potvrdit = "vyjimka";
@@ -353,9 +361,15 @@ async function hlavni(): Promise<void> {
   const zruseni = await zneplatnitUlozenyIdentifikator(spoluprace.io, T1, () => CAS_DALSI);
   const poZruseni = spoluprace.dokument();
   const zruseny = zaznam(poZruseni, misto.id)?.odkazy[0];
+  const kontaktPoZruseni = zaznam(poZruseni, misto.id);
   overit(
-    "zneplatnění ponechá odkaz neplatný a zapíše čas",
-    zruseni.stav === "ulozeno" && zruseny?.stav === "neplatny" && zruseny.zruseno === CAS_DALSI,
+    "zneplatnění ponechá odkaz neplatný, zapíše čas a kontakt zachová",
+    zruseni.stav === "ulozeno" &&
+      zruseny?.stav === "neplatny" &&
+      zruseny.zruseno === CAS_DALSI &&
+      kontaktPoZruseni?.telefon === TELEFON &&
+      kontaktPoZruseni.poznamka === POZNAMKA &&
+      kontaktPoZruseni.overeniKontaktu === DATUM,
   );
   const opakovaneZruseni = await zneplatnitUlozenyIdentifikator(spoluprace.io, T1, () => "2026-05-01T08:00:00.000Z");
   overit(
@@ -399,17 +413,56 @@ async function hlavni(): Promise<void> {
     prikazNahraditMisto(misto.id, ulozenaPredUpravou, prejmenovane),
     klasifikace,
   );
+  const kontaktPoPrejmenovani = zaznam(spoluprace.dokument(), misto.id);
   overit(
-    "přejmenování změní název, ne id ani spolupráci",
+    "přejmenování změní název a ponechá id, kontakt i odkaz",
     uprava.stav === "ulozeno" &&
       mista.dokument()?.mista[0]?.nazev === prejmenovane.nazev &&
       mista.dokument()?.mista[0]?.id === misto.id &&
       JSON.stringify(spoluprace.dokument()) === predUpravou &&
-      spoluprace.zapisu() === zapisuPredUpravou,
+      spoluprace.zapisu() === zapisuPredUpravou &&
+      kontaktPoPrejmenovani?.telefon === TELEFON &&
+      kontaktPoPrejmenovani.poznamka === POZNAMKA &&
+      kontaktPoPrejmenovani.overeniKontaktu === DATUM &&
+      kontaktPoPrejmenovani.generace === G1 &&
+      kontaktPoPrejmenovani.odkazy.some((odkaz) => odkaz.identifikator === T2 && odkaz.stav === "platny"),
   );
 
-  const predSmazanim = zaznam(spoluprace.dokument(), misto.id);
-  const telefonPredSmazanim = predSmazanim?.telefon ?? null;
+  const predProvozem = JSON.stringify(spoluprace.dokument());
+  const zapisuPredProvozem = spoluprace.zapisu();
+  const ulozenaKProvozu = mista.dokument()?.mista[0];
+  if (!ulozenaKProvozu) throw new Error("místo před změnou provozu chybí");
+  const provozne = dokumentZ([
+    {
+      ...ulozenaKProvozu,
+      bezny: {
+        ...ulozenaKProvozu.bezny,
+        tyden: {
+          ...ulozenaKProvozu.bezny.tyden,
+          sobota: { stav: "otevreno", intervaly: [{ od: "10:00", do: "16:00" }] },
+        },
+      },
+    },
+  ]).mista[0];
+  if (!provozne) throw new Error("provozní údaj nelze sestavit");
+  const provoz = await provestNaKolePrikaz(
+    mista.io,
+    prikazNahraditMisto(misto.id, ulozenaKProvozu, provozne),
+    klasifikace,
+  );
+  const kontaktPoProvozu = zaznam(spoluprace.dokument(), misto.id);
+  overit(
+    "změna provozních údajů ponechá kontakt i odkaz",
+    provoz.stav === "ulozeno" &&
+      mista.dokument()?.mista[0]?.bezny.tyden.sobota.stav === "otevreno" &&
+      JSON.stringify(spoluprace.dokument()) === predProvozem &&
+      spoluprace.zapisu() === zapisuPredProvozem &&
+      kontaktPoProvozu?.telefon === TELEFON &&
+      kontaktPoProvozu.poznamka === POZNAMKA &&
+      kontaktPoProvozu.overeniKontaktu === DATUM &&
+      kontaktPoProvozu.odkazy.some((odkaz) => odkaz.identifikator === T2 && odkaz.stav === "platny"),
+  );
+
   const ulozenaPoUprave = mista.dokument()?.mista[0];
   if (!ulozenaPoUprave) throw new Error("upravené místo chybí");
   const odstraneni = await odstranitMistoAZneplatnitOdkazy(
@@ -418,12 +471,16 @@ async function hlavni(): Promise<void> {
     ulozenaPoUprave,
     { ted: () => CAS_DALSI },
   );
+  const poSmazani = zaznam(spoluprace.dokument(), misto.id);
   overit(
-    "odstranění zneplatní odkazy a kontakt ponechá",
+    "odstranění smaže kontakt a zneplatní odkazy",
     odstraneni.stav === "ulozeno" &&
       !existuje(mista, misto.id) &&
-      zaznam(spoluprace.dokument(), misto.id)?.odkazy.every((odkaz) => odkaz.stav === "neplatny") === true &&
-      zaznam(spoluprace.dokument(), misto.id)?.telefon === telefonPredSmazanim,
+      poSmazani?.telefon === null &&
+      poSmazani.poznamka === null &&
+      poSmazani.overeniKontaktu === null &&
+      poSmazani.odkazy.length === 2 &&
+      poSmazani.odkazy.every((odkaz) => odkaz.stav === "neplatny" && odkaz.zruseno !== null),
   );
   const dokumentPoSmazani = spoluprace.dokument();
   if (!dokumentPoSmazani || !mista) throw new Error("stav po smazání chybí");
@@ -487,9 +544,20 @@ async function hlavni(): Promise<void> {
       existuje(rozdelenaMista, misto.id) &&
       poNovemZivote?.generace === G2 &&
       poNovemZivote.odkazy[0]?.stav === "neplatny" &&
-      poNovemZivote.telefon === TELEFON &&
+      poNovemZivote.odkazy.every((odkaz) => odkaz.stav !== "platny") &&
+      poNovemZivote.telefon === null &&
+      poNovemZivote.poznamka === null &&
+      poNovemZivote.overeniKontaktu === null &&
       overitIdentifikator(rozdeleny.dokument() as SpolupraceDokument, T1, () => true).stav === "neplatny",
   );
+  const znovuStary = rozhodnoutSpolupraci(rozdeleny.dokument(), {
+    typ: "vytvoritOdkaz",
+    mistoId: misto.id,
+    generace: G2,
+    identifikator: T1,
+    cas: CAS_DALSI,
+  });
+  overit("nové založení starý identifikátor nezapne", znovuStary.typ === "neplatne");
 
   const poZmene = pametSpoluprace();
   const poZmeneMista = pametMist();
@@ -501,6 +569,18 @@ async function hlavni(): Promise<void> {
   await provestPrikazSpoluprace(
     poZmene.io,
     { typ: "vytvoritOdkaz", mistoId: misto.id, generace: G1, identifikator: T3, cas: CAS },
+    klasifikace,
+  );
+  await provestPrikazSpoluprace(
+    poZmene.io,
+    {
+      typ: "ulozitKontakt",
+      mistoId: misto.id,
+      generace: G1,
+      telefon: TELEFON,
+      poznamka: POZNAMKA,
+      overeniKontaktu: DATUM,
+    },
     klasifikace,
   );
   poZmeneMista.selhatPristi();
@@ -516,7 +596,164 @@ async function hlavni(): Promise<void> {
       !existuje(poZmeneMista, misto.id) &&
       zaznam(poZmene.dokument(), misto.id)?.generace === G2 &&
       zaznam(poZmene.dokument(), misto.id)?.odkazy[0]?.stav === "neplatny" &&
+      zaznam(poZmene.dokument(), misto.id)?.telefon === null &&
+      zaznam(poZmene.dokument(), misto.id)?.poznamka === null &&
+      zaznam(poZmene.dokument(), misto.id)?.overeniKontaktu === null &&
       overitIdentifikator(poZmene.dokument() as SpolupraceDokument, T3, () => true).stav === "neplatny",
+  );
+
+  const zachovane = pametSpoluprace();
+  const zachovanaMista = pametMist();
+  zachovanaMista.nastav(dokumentZ([misto]));
+  await provestPrikazSpoluprace(
+    zachovane.io,
+    { typ: "novyZivot", mistoId: misto.id, generace: G1, predchozi: null, cas: CAS },
+    klasifikace,
+  );
+  await ulozitKontaktMista(
+    zachovanaMista.io,
+    zachovane.io,
+    misto.id,
+    { telefon: TELEFON, poznamka: POZNAMKA, overeniKontaktu: DATUM },
+    { generace: () => G3 },
+  );
+  zachovanaMista.selhatPristi();
+  const neodstraneno = await odstranitMistoAZneplatnitOdkazy(zachovanaMista.io, zachovane.io, misto, {
+    ted: () => CAS_DALSI,
+  });
+  const kontaktZustal = zaznam(zachovane.dokument(), misto.id);
+  overit(
+    "neúspěšné odstranění kontakt nesmaže",
+    neodstraneno.stav !== "ulozeno" &&
+      existuje(zachovanaMista, misto.id) &&
+      kontaktZustal?.telefon === TELEFON &&
+      kontaktZustal.poznamka === POZNAMKA &&
+      kontaktZustal.overeniKontaktu === DATUM,
+  );
+
+  const vymaz = pametSpoluprace();
+  const vymazMista = pametMist();
+  vymazMista.nastav(dokumentZ([misto]));
+  await provestPrikazSpoluprace(
+    vymaz.io,
+    { typ: "novyZivot", mistoId: misto.id, generace: G1, predchozi: null, cas: CAS },
+    klasifikace,
+  );
+  await ulozitKontaktMista(
+    vymazMista.io,
+    vymaz.io,
+    misto.id,
+    { telefon: TELEFON, poznamka: POZNAMKA, overeniKontaktu: DATUM },
+    { generace: () => G3 },
+  );
+  await vytvoritIdentifikatorMista(vymazMista.io, vymaz.io, misto.id, zdroje([G3], [T2]));
+  vymaz.selhatNaZapisu(vymaz.zapisu() + 2);
+  const nepotvrzenyVymaz = await odstranitMistoAZneplatnitOdkazy(vymazMista.io, vymaz.io, misto, {
+    ted: () => CAS_DALSI,
+  });
+  const kontaktPoSelhaniVymazu = zaznam(vymaz.dokument(), misto.id);
+  overit(
+    "selhání výmazu kontaktu není tiché uložení",
+    nepotvrzenyVymaz.stav === "nepotvrzeno" &&
+      !existuje(vymazMista, misto.id) &&
+      kontaktPoSelhaniVymazu?.telefon === TELEFON &&
+      kontaktPoSelhaniVymazu.poznamka === POZNAMKA &&
+      kontaktPoSelhaniVymazu.overeniKontaktu === DATUM &&
+      kontaktPoSelhaniVymazu.odkazy.every((odkaz) => odkaz.stav === "neplatny"),
+  );
+  const opravaVymazu = await odstranitMistoAZneplatnitOdkazy(vymazMista.io, vymaz.io, misto, {
+    ted: () => CAS_DALSI,
+  });
+  const poOpraveVymazu = zaznam(vymaz.dokument(), misto.id);
+  overit(
+    "opakované odstranění kontakt smaže a starý odkaz nezapne",
+    opravaVymazu.stav === "ulozeno" &&
+      poOpraveVymazu?.telefon === null &&
+      poOpraveVymazu.poznamka === null &&
+      poOpraveVymazu.overeniKontaktu === null &&
+      poOpraveVymazu.odkazy.every((odkaz) => odkaz.stav === "neplatny") &&
+      overitIdentifikator(vymaz.dokument() as SpolupraceDokument, T2, () => true).stav === "neplatny",
+  );
+
+  const soubehKontaktu = pametSpoluprace();
+  await provestPrikazSpoluprace(
+    soubehKontaktu.io,
+    { typ: "novyZivot", mistoId: misto.id, generace: G1, predchozi: null, cas: CAS },
+    klasifikace,
+  );
+  await provestPrikazSpoluprace(
+    soubehKontaktu.io,
+    {
+      typ: "ulozitKontakt",
+      mistoId: misto.id,
+      generace: G1,
+      telefon: TELEFON,
+      poznamka: POZNAMKA,
+      overeniKontaktu: DATUM,
+    },
+    klasifikace,
+  );
+  const dokumentNovehoZivota = validovatSpolupraci({
+    verze: 1,
+    zaznamy: [
+      {
+        mistoId: misto.id,
+        generace: G2,
+        telefon: "111222333",
+        poznamka: "Nový život",
+        overeniKontaktu: "2026-05-01",
+        odkazy: [
+          { identifikator: T1, generace: G1, stav: "neplatny", vytvoreno: CAS, zruseno: CAS_DALSI },
+        ],
+      },
+    ],
+  });
+  if (!dokumentNovehoZivota.ok) throw new Error("souběh nelze sestavit");
+  soubehKontaktu.podstrcit(dokumentNovehoZivota.dokument);
+  const vymazSoubehu = await provestPrikazSpoluprace(
+    soubehKontaktu.io,
+    { typ: "vymazatKontakty", mistoId: misto.id, generace: G1 },
+    klasifikace,
+  );
+  const poSoubehu = zaznam(soubehKontaktu.dokument(), misto.id);
+  overit(
+    "opožděný výmaz starší generace nesmaže kontakt nového života",
+    vymazSoubehu.stav === "ulozeno" &&
+      vymazSoubehu.bezeZmeny &&
+      poSoubehu?.generace === G2 &&
+      poSoubehu.telefon === "111222333" &&
+      poSoubehu.poznamka === "Nový život" &&
+      poSoubehu.odkazy[0]?.stav === "neplatny",
+  );
+  const staryKontakt = await provestPrikazSpoluprace(
+    soubehKontaktu.io,
+    {
+      typ: "ulozitKontakt",
+      mistoId: misto.id,
+      generace: G1,
+      telefon: TELEFON,
+      poznamka: POZNAMKA,
+      overeniKontaktu: DATUM,
+    },
+    klasifikace,
+  );
+  overit(
+    "opožděný kontakt starší generace se na nový život nezapíše",
+    staryKontakt.stav === "neplatne" &&
+      zaznam(soubehKontaktu.dokument(), misto.id)?.generace === G2 &&
+      zaznam(soubehKontaktu.dokument(), misto.id)?.telefon === "111222333",
+  );
+  const opakovanyZivot = await provestPrikazSpoluprace(
+    soubehKontaktu.io,
+    { typ: "novyZivot", mistoId: misto.id, generace: G2, predchozi: G1, cas: CAS_DALSI },
+    klasifikace,
+  );
+  overit(
+    "opakovaný zápis stejného života kontakt nesmaže",
+    opakovanyZivot.stav === "ulozeno" &&
+      opakovanyZivot.bezeZmeny &&
+      zaznam(soubehKontaktu.dokument(), misto.id)?.telefon === "111222333" &&
+      zaznam(soubehKontaktu.dokument(), misto.id)?.generace === G2,
   );
 
   const nesoulad = validovatSpolupraci({
@@ -688,7 +925,10 @@ async function hlavni(): Promise<void> {
       !textHistorie.includes(POZNAMKA) &&
       !textHistorie.includes(T1) &&
       !textHistorie.includes(G1) &&
-      textSpoluprace.includes(TELEFON),
+      !textSpoluprace.includes(TELEFON) &&
+      !textSpoluprace.includes(POZNAMKA) &&
+      textSpoluprace.includes(T1) &&
+      textSpoluprace.includes(T2),
   );
   const mistoSTelefone = validovatNaKoleDokument({
     verze: NA_KOLE_VERZE_DOKUMENTU,
@@ -717,6 +957,7 @@ async function hlavni(): Promise<void> {
       !blob.includes("@vercel/blob") &&
       !blob.includes("console.") &&
       !slozka.includes("console.") &&
+      !slozka.includes("brana/vzkaz") &&
       (SPOLUPRACE_CESTA as string) !== NA_KOLE_CESTA_DOKUMENTU &&
       (SPOLUPRACE_CESTA as string) !== NA_KOLE_CESTA_HISTORIE &&
       !(SPOLUPRACE_CESTA as string).startsWith(NA_KOLE_PREFIX_ZALOH) &&

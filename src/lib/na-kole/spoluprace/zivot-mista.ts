@@ -1,6 +1,7 @@
 /**
  * Spojení dokumentu zastávek a dokumentu spolupráce.
- * Nový život se zapíše dřív, než vznikne zastávka se stejným ID.
+ * Nový život se zapíše dřív, než vznikne zastávka se stejným ID, a začíná bez kontaktu.
+ * Kontakty se mažou až po potvrzeném odstranění zastávky.
  * Když se život nepodaří potvrdit, zastávka se nezaloží a neodstraní.
  * Obnova ani úprava zastávky sem nepatří a generaci nemění.
  */
@@ -104,6 +105,22 @@ async function generaceJeUlozena(
   if (cteni.stav !== "platny") return "ne";
   const zaznam = zaznamMista(cteni.dokument, mistoId);
   return zaznam?.generace === generace ? "ano" : "ne";
+}
+
+async function kontaktyGeneraceJsouPrazdne(
+  io: SpolupraceIo,
+  mistoId: string,
+  generace: string,
+): Promise<"ano" | "ne" | "nelze"> {
+  const cteni = await nacistSpolupraci(io);
+  if (cteni.stav === "neexistuje") return "ano";
+  if (cteni.stav !== "platny") return "nelze";
+  const zaznam = zaznamMista(cteni.dokument, mistoId);
+  if (!zaznam || zaznam.generace !== generace) return "ano";
+  if (zaznam.telefon === null && zaznam.poznamka === null && zaznam.overeniKontaktu === null) {
+    return "ano";
+  }
+  return "ne";
 }
 
 async function generaceNemaPlatnyOdkaz(
@@ -211,7 +228,22 @@ export async function odstranitMistoAZneplatnitOdkazy(
     }
   }
 
-  return zapsatMisto(mista, prikazOdebratMisto(puvodni.id, puvodni), zdroje.historie);
+  const smazani = await zapsatMisto(mista, prikazOdebratMisto(puvodni.id, puvodni), zdroje.historie);
+  if (smazani.stav !== "ulozeno" || !zaznam) return smazani;
+
+  const vymazani = await provestPrikazSpoluprace(
+    spoluprace,
+    { typ: "vymazatKontakty", mistoId: puvodni.id, generace: zaznam.generace },
+    klasifikace,
+  );
+  if (vymazani.stav !== "ulozeno") {
+    return { stav: "nepotvrzeno", hlaska: NA_KOLE_HLASKY.nepotvrzeno };
+  }
+  const prazdne = await kontaktyGeneraceJsouPrazdne(spoluprace, puvodni.id, zaznam.generace);
+  if (prazdne !== "ano") {
+    return { stav: "nepotvrzeno", hlaska: NA_KOLE_HLASKY.nepotvrzeno };
+  }
+  return smazani;
 }
 
 export async function ulozitKontaktMista(
@@ -238,18 +270,48 @@ export async function ulozitKontaktMista(
     return { stav: "neplatnyDokument", hlaska: SPOLUPRACE_HLASKY.neplatnyDokument };
   }
   const zaznam = cteni.stav === "platny" ? zaznamMista(cteni.dokument, mistoId) : null;
-  return provestPrikazSpoluprace(
+  const generace = zaznam?.generace ?? zdroje.generace();
+  const vysledek = await provestPrikazSpoluprace(
     spoluprace,
     {
       typ: "ulozitKontakt",
       mistoId,
-      generace: zaznam?.generace ?? zdroje.generace(),
+      generace,
       telefon: kontakt.telefon,
       poznamka: kontakt.poznamka,
       overeniKontaktu: kontakt.overeniKontaktu,
     },
     klasifikace,
   );
+  if (vysledek.stav !== "ulozeno") return vysledek;
+
+  const poMiste = await existenceMista(mista, mistoId);
+  if (poMiste === "ne") {
+    const vymazani = await provestPrikazSpoluprace(
+      spoluprace,
+      { typ: "vymazatKontakty", mistoId, generace },
+      klasifikace,
+    );
+    if (vymazani.stav !== "ulozeno") {
+      return { stav: "nepotvrzeno", hlaska: SPOLUPRACE_HLASKY.nepotvrzeno };
+    }
+    return { stav: "neplatne", hlaska: SPOLUPRACE_HLASKY.mistoChybi };
+  }
+  if (poMiste !== "ano") return { stav: "nepotvrzeno", hlaska: SPOLUPRACE_HLASKY.nepotvrzeno };
+
+  const poZapisu = await nacistSpolupraci(spoluprace);
+  if (poZapisu.stav !== "platny") return { stav: "nepotvrzeno", hlaska: SPOLUPRACE_HLASKY.nepotvrzeno };
+  const aktualni = zaznamMista(poZapisu.dokument, mistoId);
+  if (
+    !aktualni ||
+    aktualni.generace !== generace ||
+    aktualni.telefon !== kontakt.telefon ||
+    aktualni.poznamka !== kontakt.poznamka ||
+    aktualni.overeniKontaktu !== kontakt.overeniKontaktu
+  ) {
+    return { stav: "nepotvrzeno", hlaska: SPOLUPRACE_HLASKY.nepotvrzeno };
+  }
+  return vysledek;
 }
 
 export async function vytvoritIdentifikatorMista(
