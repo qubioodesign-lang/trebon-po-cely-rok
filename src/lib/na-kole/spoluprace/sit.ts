@@ -2,11 +2,12 @@ import "server-only";
 
 import { jeAdminPrihlasen } from "@/lib/autentizace";
 import { jenProSpravce, type OdmitnutyPristupAdmin } from "@/lib/na-kole/admin/pristup";
-import { vytvoritBlobUlozisteNaKole } from "@/lib/na-kole/uloziste/blob";
+import { nacistUlozenyNaKoleDokument, vytvoritBlobUlozisteNaKole } from "@/lib/na-kole/uloziste/blob";
 import { jeNaKoleTestovaciBeh } from "@/lib/na-kole/pojistka-blob";
 import type { KontaktHodnoty } from "@/lib/na-kole/admin/spoluprace-formular";
 import { ulozitKontaktPokudJeTreba } from "@/lib/na-kole/admin/spoluprace-zapis";
 import { nahodnyKlic } from "./nahoda";
+import { podkladyZCteni, type PodkladyOdkazu } from "./rozliseni";
 import { nacistSpolupraci, type CteniSpoluprace, type VysledekSpoluprace } from "./smycka";
 import { vytvoritBlobSpoluprace } from "./blob";
 import {
@@ -29,6 +30,20 @@ async function vTestu<T>(operace: () => Promise<T>): Promise<T | OdmitnutyPristu
 
 function ted(): string {
   return new Date().toISOString();
+}
+
+/** Čtení pro ověření odkazu. Bez přihlášení, bez zápisu, mimo test nic nevolá. */
+export async function nacistPodkladyOdkazu(): Promise<PodkladyOdkazu> {
+  const [spoluprace, mista] = await Promise.all([
+    nacistSpolupraci(vytvoritBlobSpoluprace()),
+    nacistUlozenyNaKoleDokument(),
+  ]);
+  return podkladyZCteni(
+    spoluprace.stav,
+    spoluprace.stav === "platny" ? spoluprace.dokument : null,
+    mista.stav,
+    mista.stav === "platny" ? mista.dokument.mista.map((misto) => ({ id: misto.id, nazev: misto.nazev })) : [],
+  );
 }
 
 export async function nacistSpolupraciProSpravu(): Promise<

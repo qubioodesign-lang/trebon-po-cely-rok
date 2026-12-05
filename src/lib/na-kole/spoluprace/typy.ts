@@ -1,7 +1,7 @@
 /**
  * Soukromý dokument spolupráce NA KOLE.
  * Není to dokument zastávek, záloha zastávek ani Učení.
- * Veřejný web ho nečte.
+ * Prohlížeč ho nečte. Server podle něj jen ověří odkaz.
  */
 
 export const SPOLUPRACE_VERZE = 1;

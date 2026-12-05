@@ -24,6 +24,7 @@
     "test:na-kole-historie": "npx tsx scripts/verify-na-kole-historie.ts",
     "test:na-kole-spoluprace": "npx tsx scripts/verify-na-kole-spoluprace.ts",
     "test:na-kole-spoluprace-admin": "npx tsx scripts/verify-na-kole-spoluprace-admin.ts",
+    "test:na-kole-vzkaz-identifikace": "npx tsx scripts/verify-na-kole-vzkaz-identifikace.ts",
     "test:na-kole-facebook": "npx tsx scripts/verify-na-kole-facebook.ts"
   },
   "dependencies": {

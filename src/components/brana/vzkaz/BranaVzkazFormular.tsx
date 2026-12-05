@@ -21,7 +21,13 @@ const HLASKA_CHYBY =
 
 type StavFormulare = "psani" | "odesilani" | "uspech";
 
-export function BranaVzkazFormular({ navrat = null }: { navrat?: string | null }) {
+export function BranaVzkazFormular({
+  navrat = null,
+  nazevZastavky = null,
+}: {
+  navrat?: string | null;
+  nazevZastavky?: string | null;
+}) {
   const router = useRouter();
   const branaDomov = useBranaVerejnaCesta("dnes");
   const cil = navratVzkazuNaKole(navrat) ?? branaDomov;
@@ -79,14 +85,23 @@ export function BranaVzkazFormular({ navrat = null }: { navrat?: string | null }
       const odpoved = await fetch("/api/brana/vzkaz", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: vycisteny }),
+        body: JSON.stringify(
+          nazevZastavky ? { text: vycisteny, identifikace: true } : { text: vycisteny },
+        ),
       });
 
-      let telo: { uspech?: boolean } | null = null;
+      let telo: { uspech?: boolean; stav?: string } | null = null;
       try {
-        telo = (await odpoved.json()) as { uspech?: boolean };
+        telo = (await odpoved.json()) as { uspech?: boolean; stav?: string };
       } catch {
         telo = null;
+      }
+
+      if (telo?.stav === "neulozeno") {
+        setChybovaZprava("Vzkaz k zastávce se zatím neukládá. Nic se neodeslalo.");
+        setStav("psani");
+        odesilaRef.current = false;
+        return;
       }
 
       if (!odpoved.ok || telo?.uspech !== true) {
@@ -129,12 +144,26 @@ export function BranaVzkazFormular({ navrat = null }: { navrat?: string | null }
             <BranaVzkazPotvrzeniListek onDokonceno={zavritStranku} />
           ) : (
             <>
-              <h1
-                id="brana-vzkaz-nadpis"
-                className="brana-vzkaz-nadpis mb-8 text-sm font-light tracking-wide"
-              >
-                Nechte vzkaz BRÁNĚ
-              </h1>
+              {nazevZastavky ? (
+                <div className="mb-8 flex w-full flex-col items-center">
+                  <h1
+                    id="brana-vzkaz-nadpis"
+                    className="brana-vzkaz-nadpis text-sm font-light tracking-wide"
+                  >
+                    Nechte vzkaz BRÁNĚ
+                  </h1>
+                  <p className="brana-vzkaz-nadpis mt-3 max-w-full break-words text-center text-sm font-light tracking-wide">
+                    {nazevZastavky}
+                  </p>
+                </div>
+              ) : (
+                <h1
+                  id="brana-vzkaz-nadpis"
+                  className="brana-vzkaz-nadpis mb-8 text-sm font-light tracking-wide"
+                >
+                  Nechte vzkaz BRÁNĚ
+                </h1>
+              )}
 
               <form
                 onSubmit={(event) => void handleOdeslat(event)}

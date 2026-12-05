@@ -2,6 +2,7 @@ import { BranaVzkazStranka } from "@/components/brana/vzkaz/BranaVzkazStranka";
 import { generateBranaViewport } from "@/components/brana/BranaVerejnaStranka";
 import { jeNocniRezimVPraze } from "@/lib/brana/cas";
 import { navratVzkazuNaKole } from "@/lib/na-kole/navrat-vzkazu";
+import { nazevZastavkyProVzkaz } from "@/lib/na-kole/vzkaz-identifikace-cteni";
 
 export const dynamic = "force-dynamic";
 
@@ -16,11 +17,13 @@ export default async function StrankaBranaVzkaz({
   const dotaz = await searchParams;
   const surovy = Array.isArray(dotaz.navrat) ? dotaz.navrat[0] : dotaz.navrat;
   const vychoziNocRezim = jeNocniRezimVPraze();
+  const nazevZastavky = await nazevZastavkyProVzkaz();
 
   return (
     <BranaVzkazStranka
       vychoziNocRezim={vychoziNocRezim}
       navrat={navratVzkazuNaKole(surovy)}
+      nazevZastavky={nazevZastavky}
     />
   );
 }

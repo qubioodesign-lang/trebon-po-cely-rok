@@ -907,7 +907,8 @@ stejne(
     formular.includes("Odeslat vzkaz") &&
     formular.includes("Vzkaz možná nedoputoval. Zkuste to prosím ještě jednou.") &&
     formular.includes('fetch("/api/brana/vzkaz"') &&
-    vzkazStranka.includes("<BranaVzkazFormular navrat={navrat} />") &&
+    vzkazStranka.includes("<BranaVzkazFormular navrat={navrat}") &&
+    vzkazStranka.includes("nazevZastavky={nazevZastavky}") &&
     vzkazStranka.includes("navrat = null") &&
     vzkazPage.includes("navratVzkazuNaKole(surovy)") &&
     !formular.includes("after("),
