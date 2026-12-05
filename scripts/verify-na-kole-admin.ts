@@ -18,6 +18,7 @@ import {
   maSeZachovatFormular,
   odkazZdrojeKOtevreni,
   otevritCast,
+  pocatecniOtevreneCasti,
   prazdnyNavrhMista,
   prepnoutCast,
   seraditMistaAbecedne,
@@ -364,6 +365,33 @@ overit(
 );
 
 const rozepsane = navrh({ nazev: "Hájenka", poznamka: "uvnitř" });
+const zeSchranky = pocatecniOtevreneCasti("uprava", "provoz");
+const zeSeznamu = pocatecniOtevreneCasti("uprava", null);
+const novaZastavka = pocatecniOtevreneCasti("nove", "provoz");
+const neznamaCast = pocatecniOtevreneCasti("uprava", "spoluprace");
+overit(
+  "ze schránky se otevře jen Provoz a ostatní vstupy zůstanou beze změny",
+  zeSchranky.size === 1 &&
+    zeSchranky.has("provoz") &&
+    zeSeznamu.size === 0 &&
+    novaZastavka.size === 1 &&
+    novaZastavka.has("misto") &&
+    !novaZastavka.has("provoz") &&
+    neznamaCast.size === 0 &&
+    pocatecniOtevreneCasti("uprava", "misto").size === 0,
+);
+const detailZastavky = readFileSync(join(root, "src/app/na-kole/admin/sprava/mista/[id]/page.tsx"), "utf8");
+const seznamMist = readFileSync(join(root, "src/components/na-kole/admin/SeznamMist.tsx"), "utf8");
+const formularCasti = readFileSync(join(root, "src/components/na-kole/admin/FormularMista.tsx"), "utf8");
+overit(
+  "parametr provozu je jen na odkazu ze schránky",
+  detailZastavky.includes('dotaz.cast === "provoz" ? "provoz" : null') &&
+    formularCasti.includes("pocatecniOtevreneCasti(rezim, pocatecniCast)") &&
+    formularCasti.includes("adresaSeznamu(hledani, pohled") &&
+    !seznamMist.includes("cast=provoz") &&
+    !formularCasti.includes("cast=provoz"),
+);
+
 const sbalene = prepnoutCast(new Set(["misto", "zdroje"]), "zdroje");
 const obe = otevritCast(otevritCast(new Set<"misto" | "zdroje">(), "misto"), "zdroje");
 const chybaMapy = sestavitNoveMisto(navrh({ odkazMapy: "https://example.com" }));

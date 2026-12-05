@@ -191,7 +191,7 @@ async function hlavni(): Promise<void> {
   const odkaz = odkazNaUpravuProvozu(prvni.mistoId, prvni.generace, mista, zaznamy);
   overit(
     "úprava provozu je jen u existující zastávky stejné generace",
-    odkaz === "/na-kole/admin/sprava/mista/fiktivni-hajenka" &&
+    odkaz === "/na-kole/admin/sprava/mista/fiktivni-hajenka?cast=provoz" &&
       odkazNaUpravuProvozu(prvni.mistoId, JINA_GENERACE, mista, zaznamy) === null &&
       odkazNaUpravuProvozu(prvni.mistoId, GENERACE, [], zaznamy) === null &&
       odkazNaUpravuProvozu("jina-hajenka", GENERACE, mista, zaznamy) === null,

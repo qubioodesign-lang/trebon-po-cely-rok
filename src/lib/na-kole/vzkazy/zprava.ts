@@ -225,7 +225,7 @@ export function odkazNaUpravuProvozu(
   zaznamy: readonly { mistoId: string; generace: string }[],
 ): string | null {
   if (!lzeUpravitProvoz(mistoId, generace, mista, zaznamy)) return null;
-  return naKoleAdminCesta(`sprava/mista/${mistoId}`);
+  return `${naKoleAdminCesta(`sprava/mista/${mistoId}`)}?cast=provoz`;
 }
 
 export function sloucitSchranku(

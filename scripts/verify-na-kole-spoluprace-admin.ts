@@ -421,7 +421,7 @@ async function hlavni(): Promise<void> {
   overit(
     "Spolupráce je pátá sbalená část detailu a chrání rozpracované údaje",
     pozice.every((index, poradiIndex) => index > (pozice[poradiIndex - 1] ?? -1)) &&
-      formularText.includes('new Set(rezim === "nove" ? ["misto"] : [])') &&
+      formularText.includes("pocatecniOtevreneCasti(rezim, pocatecniCast)") &&
       formularText.indexOf("const [kontakt, setKontakt]") < formularText.indexOf("CASTI.map") &&
       formularText.includes("HLASKA") === false &&
       formularText.includes("Místo je uložené. Kontakt se nepodařilo uložit.") === false &&

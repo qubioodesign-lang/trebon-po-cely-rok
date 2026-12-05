@@ -198,6 +198,16 @@ export function castFormulareZCesty(cesta: string): CastFormulareMista {
   return "misto";
 }
 
+/** Ze schránky se otevře jen Provoz. Neznámá hodnota a běžný vstup nechají existující zastávku sbalenou. */
+export function pocatecniOtevreneCasti(
+  rezim: "nove" | "uprava",
+  cast: string | null | undefined,
+): ReadonlySet<"misto" | "provoz"> {
+  if (rezim === "nove") return new Set(["misto"]);
+  if (cast === "provoz") return new Set(["provoz"]);
+  return new Set();
+}
+
 export function otevritCast<T>(otevrene: ReadonlySet<T>, cast: T): Set<T> {
   const dalsi = new Set(otevrene);
   dalsi.add(cast);

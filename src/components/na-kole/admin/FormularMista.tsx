@@ -16,6 +16,7 @@ import {
 import {
   odkazZdrojeKOtevreni,
   otevritCast,
+  pocatecniOtevreneCasti,
   prazdnyNavrhMista,
   prepnoutCast,
   sestavitNoveMisto,
@@ -75,6 +76,7 @@ type FormularMistaProps = {
   pohled: NaKolePohled;
   dnes: BranaDatum;
   pocatecniHlaska: string | null;
+  pocatecniCast?: string | null;
   pocatecniUpozorneni?: string | null;
   spoluprace: SpolupraceVychozi;
 };
@@ -171,6 +173,7 @@ export function FormularMista({
   pohled,
   dnes,
   pocatecniHlaska,
+  pocatecniCast = null,
   pocatecniUpozorneni = null,
   spoluprace,
 }: FormularMistaProps) {
@@ -192,7 +195,7 @@ export function FormularMista({
   const [probiha, setProbiha] = useState(false);
   const [potvrzeni, setPotvrzeni] = useState(false);
   const [otevrene, setOtevrene] = useState<Set<CastDetailu>>(
-    () => new Set(rezim === "nove" ? ["misto"] : []),
+    () => new Set(pocatecniOtevreneCasti(rezim, pocatecniCast)),
   );
   const [rozbaleneZdroje, setRozbaleneZdroje] = useState<Set<string>>(() => new Set());
   const [rozbaleneSezony, setRozbaleneSezony] = useState<Set<string>>(() => new Set());
