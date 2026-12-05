@@ -39,7 +39,7 @@ type NacteniProSeznam = {
 
 export const NA_KOLE_VYCHOZI_NAROCNOST = 2;
 
-export type CastFormulareMista = "misto" | "provoz" | "zdroje";
+export type CastFormulareMista = "misto" | "provoz" | "zdroje" | "spoluprace";
 
 export type ChybaFormulareMista = {
   ok: false;

@@ -4,6 +4,8 @@ import { jeAdminPrihlasen } from "@/lib/autentizace";
 import { jenProSpravce, type OdmitnutyPristupAdmin } from "@/lib/na-kole/admin/pristup";
 import { vytvoritBlobUlozisteNaKole } from "@/lib/na-kole/uloziste/blob";
 import { jeNaKoleTestovaciBeh } from "@/lib/na-kole/pojistka-blob";
+import type { KontaktHodnoty } from "@/lib/na-kole/admin/spoluprace-formular";
+import { ulozitKontaktPokudJeTreba } from "@/lib/na-kole/admin/spoluprace-zapis";
 import { nahodnyKlic } from "./nahoda";
 import { nacistSpolupraci, type CteniSpoluprace, type VysledekSpoluprace } from "./smycka";
 import { vytvoritBlobSpoluprace } from "./blob";
@@ -33,6 +35,25 @@ export async function nacistSpolupraciProSpravu(): Promise<
   CteniSpoluprace | OdmitnutyPristupAdmin | MimoTest
 > {
   return vTestu(() => nacistSpolupraci(vytvoritBlobSpoluprace()));
+}
+
+export async function ulozitPripravenyKontaktProSpravu(
+  mistoId: string,
+  pripraveny: KontaktHodnoty,
+  snapshot: KontaktHodnoty | null,
+  nacteno: boolean,
+): Promise<"preskoceno" | "ulozeno" | "selhalo" | OdmitnutyPristupAdmin | MimoTest> {
+  return vTestu(() =>
+    ulozitKontaktPokudJeTreba(
+      vytvoritBlobUlozisteNaKole(),
+      vytvoritBlobSpoluprace(),
+      mistoId,
+      pripraveny,
+      snapshot,
+      nacteno,
+      nahodnyKlic,
+    ),
+  );
 }
 
 export async function ulozitKontaktProSpravu(

@@ -3,6 +3,7 @@ import { NaKoleAdminObal } from "@/components/na-kole/admin/NaKoleAdminObal";
 import { jeAdminPrihlasen } from "@/lib/autentizace";
 import { dnesVPraze } from "@/lib/brana/cas";
 import { prazdnyNavrhMista } from "@/lib/na-kole/admin/mista";
+import { prazdnaSpolupraceFormulare } from "@/lib/na-kole/admin/spoluprace-formular";
 import { NA_KOLE_HLASKA_HISTORIE_ULOZENI } from "@/lib/na-kole/historie/archiv";
 import { nacistCasovyPohled } from "@/lib/na-kole/vyhodnoceni";
 
@@ -29,6 +30,7 @@ export default async function StrankaNoveMisto({
         pocatecniUpozorneni={
           dotaz.historie === "selhala" ? NA_KOLE_HLASKA_HISTORIE_ULOZENI : null
         }
+        spoluprace={prazdnaSpolupraceFormulare()}
       />
     </NaKoleAdminObal>
   );

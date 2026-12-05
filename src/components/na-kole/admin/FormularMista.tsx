@@ -5,9 +5,14 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   odstranitMistoAkce,
-  ulozitMistoAkce,
-  ulozitNoveMistoAkce,
 } from "@/app/na-kole/admin/sprava/mista/actions";
+import {
+  ulozitMistoSeSpolupraciAkce,
+  vytvoritOdkazSpolupraceAkce,
+  zneplatnitOdkazSpolupraceAkce,
+  zkopirovatOdkazSpolupraceAkce,
+  zobrazitQrSpolupraceAkce,
+} from "@/app/na-kole/admin/sprava/mista/spoluprace-actions";
 import {
   odkazZdrojeKOtevreni,
   otevritCast,
@@ -28,6 +33,15 @@ import type { BranaDatum } from "@/lib/brana/cas";
 import type { NaKoleMisto, NaKolePravidelnostKontroly } from "@/lib/na-kole/model";
 import { SezonyAVyjimky } from "@/components/na-kole/admin/SezonyAVyjimky";
 import { PoleData, TydenniProvoz } from "@/components/na-kole/admin/TydenniProvoz";
+import {
+  normalizovatTelefon,
+  odkazNaSms,
+  odkazNaTelefon,
+  odkazNaWhatsapp,
+  textVyzvy,
+  type KontaktFormulare,
+  type SpolupraceVychozi,
+} from "@/lib/na-kole/admin/spoluprace-formular";
 
 const NAROCNOST = [
   { hodnota: 1, barva: "#3f7d4e", text: "1 spolehlivý zdroj" },
@@ -43,13 +57,14 @@ const PRAVIDELNOST = [
   { hodnota: "individualni", text: "Individuální termín" },
 ] as const satisfies ReadonlyArray<{ hodnota: NaKolePravidelnostKontroly; text: string }>;
 
-type CastDetailu = "misto" | "provoz" | "zdroje" | "nahled";
+type CastDetailu = "misto" | "provoz" | "zdroje" | "nahled" | "spoluprace";
 
 const CASTI: ReadonlyArray<{ id: CastDetailu; nazev: string }> = [
   { id: "misto", nazev: "Místo" },
   { id: "provoz", nazev: "Provoz" },
   { id: "zdroje", nazev: "Zdroje a kontrola" },
   { id: "nahled", nazev: "Veřejné zobrazení" },
+  { id: "spoluprace", nazev: "Spolupráce" },
 ];
 
 type FormularMistaProps = {
@@ -61,6 +76,7 @@ type FormularMistaProps = {
   dnes: BranaDatum;
   pocatecniHlaska: string | null;
   pocatecniUpozorneni?: string | null;
+  spoluprace: SpolupraceVychozi;
 };
 
 function parametryNavratu(hledani: string, pohled: NaKolePohled): URLSearchParams {
@@ -156,9 +172,20 @@ export function FormularMista({
   dnes,
   pocatecniHlaska,
   pocatecniUpozorneni = null,
+  spoluprace,
 }: FormularMistaProps) {
   const router = useRouter();
   const [navrh, setNavrh] = useState<NavrhMistaFormulare>(vychozi);
+  const [zaklad, setZaklad] = useState<NaKoleMisto | null>(puvodni);
+  const [kontakt, setKontakt] = useState<KontaktFormulare>({
+    telefon: spoluprace.telefon,
+    poznamka: spoluprace.poznamka,
+    overeniKontaktu: spoluprace.overeniKontaktu,
+  });
+  const [odkaz, setOdkaz] = useState<string | null>(spoluprace.url);
+  const [maPlatnyOdkaz, setMaPlatnyOdkaz] = useState(spoluprace.maPlatnyOdkaz);
+  const [qr, setQr] = useState<string | null>(null);
+  const [potvrzeniOdkazu, setPotvrzeniOdkazu] = useState(false);
   const [hlaska, setHlaska] = useState<string | null>(pocatecniHlaska);
   const [upozorneni, setUpozorneni] = useState<string | null>(pocatecniUpozorneni);
   const [jeChyba, setJeChyba] = useState(false);
@@ -173,7 +200,11 @@ export function FormularMista({
   const [vzorySezon, setVzorySezon] = useState<Record<string, DenFormulare>>({});
   const [vzor, setVzor] = useState<DenFormulare>(() => prazdnyDen("otevreno"));
 
-  const zpet = adresaZpet(hledani, pohled, puvodni?.id ?? null);
+  const zpet = adresaZpet(hledani, pohled, zaklad?.id ?? null);
+  const telefonSpojeni = normalizovatTelefon(kontakt.telefon);
+  const e164 = telefonSpojeni.stav === "platny" ? telefonSpojeni.e164 : null;
+  const whatsapp = telefonSpojeni.stav === "platny" ? telefonSpojeni.whatsapp : null;
+  const textZpravy = odkaz ? textVyzvy(odkaz) : null;
 
   function nastavitHlaseni(text: string | null, chyba: boolean) {
     setHlaska(text);
@@ -238,11 +269,18 @@ export function FormularMista({
     nastavitHlaseni(null, false);
     setUpozorneni(null);
     try {
-      const vysledek =
-        rezim === "nove" || !puvodni
-          ? await ulozitNoveMistoAkce(navrh)
-          : await ulozitMistoAkce(puvodni, navrh);
+      const vysledek = await ulozitMistoSeSpolupraciAkce(zaklad, navrh, {
+        nacteno: spoluprace.nacteno,
+        telefon: kontakt.telefon,
+        poznamka: kontakt.poznamka,
+        overeniKontaktu: kontakt.overeniKontaktu,
+        ulozenyTelefon: spoluprace.telefon,
+        ulozenaPoznamka: spoluprace.poznamka,
+        ulozeneOvereni: spoluprace.overeniKontaktu,
+      });
       if (vysledek.stav !== "ulozeno") {
+        if (vysledek.stav === "neulozeno" && vysledek.misto) setZaklad(vysledek.misto);
+        if (vysledek.stav === "neulozeno" && vysledek.upozorneni) setUpozorneni(vysledek.upozorneni);
         zobrazitChybu(
           vysledek.hlaska,
           vysledek.stav === "neulozeno" ? vysledek.cast : undefined,
@@ -260,6 +298,11 @@ export function FormularMista({
         setRozbaleneZdroje(new Set());
         setRozbaleneSezony(new Set());
         setRozbaleneVyjimky(new Set());
+        setKontakt({ telefon: "", poznamka: "", overeniKontaktu: "" });
+        setOdkaz(null);
+        setMaPlatnyOdkaz(false);
+        setQr(null);
+        setZaklad(null);
         nastavitHlaseni("Uloženo.", false);
         setUpozorneni(vysledek.upozorneni);
         const parametry = parametryNavratu(hledani, pohled);
@@ -278,13 +321,102 @@ export function FormularMista({
     }
   }
 
+  function zmenitKontakt(zmena: Partial<KontaktFormulare>) {
+    setKontakt((stav) => ({ ...stav, ...zmena }));
+    nastavitHlaseni(null, false);
+  }
+
+  async function vytvoritOdkaz() {
+    if (probiha || !zaklad) return;
+    setProbiha(true);
+    nastavitHlaseni(null, false);
+    try {
+      const vysledek = await vytvoritOdkazSpolupraceAkce(zaklad.id);
+      if (vysledek.stav !== "vytvoren") {
+        nastavitHlaseni(vysledek.hlaska, true);
+        return;
+      }
+      setOdkaz(vysledek.url);
+      setMaPlatnyOdkaz(true);
+      setQr(null);
+      nastavitHlaseni("Odkaz je vytvořený.", false);
+    } catch {
+      nastavitHlaseni("Odkaz se nepodařilo vytvořit. Rozpracované údaje zůstávají.", true);
+    } finally {
+      setProbiha(false);
+    }
+  }
+
+  async function zneplatnitOdkaz() {
+    if (probiha || !zaklad) return;
+    setProbiha(true);
+    nastavitHlaseni(null, false);
+    try {
+      const vysledek = await zneplatnitOdkazSpolupraceAkce(zaklad.id);
+      if (vysledek.stav !== "zneplatneno") {
+        nastavitHlaseni(vysledek.hlaska, true);
+        return;
+      }
+      setOdkaz(null);
+      setMaPlatnyOdkaz(false);
+      setQr(null);
+      setPotvrzeniOdkazu(false);
+      nastavitHlaseni("Odkaz je zneplatněný. Znovu ho zapnout nejde.", false);
+    } catch {
+      nastavitHlaseni("Odkaz se nepodařilo zneplatnit. Rozpracované údaje zůstávají.", true);
+    } finally {
+      setProbiha(false);
+    }
+  }
+
+  async function zobrazitQr() {
+    if (probiha || !zaklad) return;
+    if (qr) {
+      setQr(null);
+      return;
+    }
+    setProbiha(true);
+    nastavitHlaseni(null, false);
+    try {
+      const vysledek = await zobrazitQrSpolupraceAkce(zaklad.id);
+      if (vysledek.stav !== "zobrazeno") {
+        nastavitHlaseni(vysledek.hlaska, true);
+        return;
+      }
+      setQr(vysledek.svg);
+    } catch {
+      nastavitHlaseni("QR se nepodařilo zobrazit.", true);
+    } finally {
+      setProbiha(false);
+    }
+  }
+
+  async function kopirovatOdkaz() {
+    if (probiha || !zaklad) return;
+    setProbiha(true);
+    nastavitHlaseni(null, false);
+    try {
+      const vysledek = await zkopirovatOdkazSpolupraceAkce(zaklad.id);
+      if (vysledek.stav !== "pripraveno") {
+        nastavitHlaseni(vysledek.hlaska, true);
+        return;
+      }
+      await navigator.clipboard.writeText(vysledek.url);
+      nastavitHlaseni("Odkaz je zkopírovaný.", false);
+    } catch {
+      nastavitHlaseni("Odkaz se nepodařilo zkopírovat. Zkuste to znovu.", true);
+    } finally {
+      setProbiha(false);
+    }
+  }
+
   async function odstranit() {
-    if (probiha || !puvodni) return;
+    if (probiha || !zaklad) return;
     setProbiha(true);
     nastavitHlaseni(null, false);
     setUpozorneni(null);
     try {
-      const vysledek = await odstranitMistoAkce(puvodni);
+      const vysledek = await odstranitMistoAkce(zaklad);
       if (vysledek.stav !== "ulozeno") {
         nastavitHlaseni(vysledek.hlaska, true);
         return;
@@ -636,7 +768,158 @@ export function FormularMista({
                   </>
                 ) : null}
 
-                {cast.id === "nahled" ? <NahledProvozu navrh={navrh} puvodni={puvodni} dnes={dnes} /> : null}
+                {cast.id === "nahled" ? <NahledProvozu navrh={navrh} puvodni={zaklad} dnes={dnes} /> : null}
+
+                {cast.id === "spoluprace" ? (
+                  <>
+                    {spoluprace.nacteno ? null : (
+                      <p className="text-sm text-text-jemny">
+                        Kontakt se nepodařilo načíst. Uložení místa ho nepřepíše, dokud ho tady nezměníte.
+                      </p>
+                    )}
+                    <label className="nk-pole-obal">
+                      Telefon
+                      <input
+                        type="tel"
+                        inputMode="tel"
+                        autoComplete="off"
+                        value={kontakt.telefon}
+                        onChange={(udalost) => zmenitKontakt({ telefon: udalost.target.value })}
+                        onBlur={() => {
+                          const cislo = normalizovatTelefon(kontakt.telefon);
+                          if (cislo.stav === "platny") zmenitKontakt({ telefon: cislo.e164 });
+                          if (cislo.stav === "prazdny") zmenitKontakt({ telefon: "" });
+                        }}
+                        className="nk-pole"
+                      />
+                    </label>
+                    <div className="nk-akce">
+                      {e164 ? (
+                        <a className="nk-tlacitko nk-tlacitko-vyber" href={odkazNaTelefon(e164)}>
+                          Zavolat
+                        </a>
+                      ) : (
+                        <button type="button" className="nk-tlacitko nk-tlacitko-vyber" disabled>
+                          Zavolat
+                        </button>
+                      )}
+                      {e164 && whatsapp && textZpravy ? (
+                        <a className="nk-tlacitko nk-tlacitko-vyber" href={odkazNaSms(e164, textZpravy)}>
+                          SMS
+                        </a>
+                      ) : (
+                        <button type="button" className="nk-tlacitko nk-tlacitko-vyber" disabled>
+                          SMS
+                        </button>
+                      )}
+                      {e164 && whatsapp && textZpravy ? (
+                        <a className="nk-tlacitko nk-tlacitko-vyber" href={odkazNaWhatsapp(whatsapp, textZpravy)}>
+                          WhatsApp
+                        </a>
+                      ) : (
+                        <button type="button" className="nk-tlacitko nk-tlacitko-vyber" disabled>
+                          WhatsApp
+                        </button>
+                      )}
+                    </div>
+                    <label className="nk-pole-obal">
+                      Poslední ověření kontaktu
+                      <PoleData
+                        oznaceni="Poslední ověření kontaktu"
+                        hodnota={kontakt.overeniKontaktu}
+                        onChange={(overeniKontaktu) => zmenitKontakt({ overeniKontaktu })}
+                      />
+                    </label>
+                    <label className="nk-pole-obal">
+                      Interní poznámka
+                      <textarea
+                        aria-label="Interní poznámka ke spolupráci"
+                        value={kontakt.poznamka}
+                        onChange={(udalost) => zmenitKontakt({ poznamka: udalost.target.value })}
+                        className="nk-poznamka"
+                      />
+                    </label>
+                    <div className="nk-skupina">
+                      <p className="text-sm">Individuální odkaz</p>
+                      <p className="text-sm text-text-jemny">
+                        {maPlatnyOdkaz ? "Platný" : "Dosud nevytvořen"}
+                      </p>
+                      {zaklad ? null : (
+                        <p className="text-sm text-text-jemny">Odkaz lze vytvořit až po uložení místa.</p>
+                      )}
+                      {maPlatnyOdkaz && !odkaz ? (
+                        <p className="text-sm text-text-jemny">Odkaz jde použít jen na testovací adrese.</p>
+                      ) : null}
+                      <div className="nk-akce">
+                        {maPlatnyOdkaz ? (
+                          <>
+                            <button
+                              type="button"
+                              className="nk-tlacitko"
+                              disabled={probiha || !zaklad || !odkaz}
+                              onClick={() => void zobrazitQr()}
+                            >
+                              {qr ? "Skrýt QR" : "Zobrazit QR"}
+                            </button>
+                            <button
+                              type="button"
+                              className="nk-tlacitko"
+                              disabled={probiha || !zaklad || !odkaz}
+                              onClick={() => void kopirovatOdkaz()}
+                            >
+                              Kopírovat odkaz
+                            </button>
+                            {potvrzeniOdkazu ? (
+                              <>
+                                <button
+                                  type="button"
+                                  className="nk-tlacitko"
+                                  disabled={probiha}
+                                  onClick={() => void zneplatnitOdkaz()}
+                                >
+                                  Opravdu zneplatnit
+                                </button>
+                                <button
+                                  type="button"
+                                  className="nk-tlacitko"
+                                  onClick={() => setPotvrzeniOdkazu(false)}
+                                >
+                                  Ponechat
+                                </button>
+                              </>
+                            ) : (
+                              <button
+                                type="button"
+                                className="nk-tlacitko"
+                                disabled={probiha || !zaklad}
+                                onClick={() => setPotvrzeniOdkazu(true)}
+                              >
+                                Zneplatnit odkaz
+                              </button>
+                            )}
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            className="nk-tlacitko"
+                            disabled={probiha || !zaklad}
+                            onClick={() => void vytvoritOdkaz()}
+                          >
+                            Vytvořit odkaz
+                          </button>
+                        )}
+                      </div>
+                      {qr ? (
+                        <div
+                          className="w-full max-w-[280px]"
+                          role="img"
+                          aria-label="QR kód odkazu pro provozovatele"
+                          dangerouslySetInnerHTML={{ __html: qr }}
+                        />
+                      ) : null}
+                    </div>
+                  </>
+                ) : null}
               </div>
             ) : null}
           </section>
@@ -657,7 +940,7 @@ export function FormularMista({
         </Link>
       </div>
 
-      {rezim === "uprava" && puvodni ? (
+      {rezim === "uprava" && zaklad ? (
         <div className="nk-akce">
           {potvrzeni ? (
             <>

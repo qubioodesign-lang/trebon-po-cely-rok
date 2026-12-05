@@ -92,6 +92,10 @@
   opacity: 0.5;
 }
 
+a.nk-tlacitko {
+  text-decoration: none;
+}
+
 /* Akce Výběru: rámeček je nižší než dotyková plocha a plochy se nedotýkají. */
 .nk-tlacitko-vyber {
   position: relative;
