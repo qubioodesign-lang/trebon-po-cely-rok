@@ -24,9 +24,11 @@ type StavFormulare = "psani" | "odesilani" | "uspech";
 export function BranaVzkazFormular({
   navrat = null,
   nazevZastavky = null,
+  potvrzeniZastavky = null,
 }: {
   navrat?: string | null;
   nazevZastavky?: string | null;
+  potvrzeniZastavky?: string | null;
 }) {
   const router = useRouter();
   const branaDomov = useBranaVerejnaCesta("dnes");
@@ -37,6 +39,14 @@ export function BranaVzkazFormular({
   const [odsazeniDole, setOdsazeniDole] = useState(0);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const odesilaRef = useRef(false);
+  const klicOdeslani = useRef<{ text: string; id: string } | null>(null);
+
+  const idProStejnyText = (vycisteny: string): string => {
+    if (!klicOdeslani.current || klicOdeslani.current.text !== vycisteny) {
+      klicOdeslani.current = { text: vycisteny, id: crypto.randomUUID() };
+    }
+    return klicOdeslani.current.id;
+  };
 
   useEffect(() => {
     if (typeof window === "undefined" || !window.visualViewport) {
@@ -86,7 +96,15 @@ export function BranaVzkazFormular({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(
-          nazevZastavky ? { text: vycisteny, identifikace: true } : { text: vycisteny },
+          nazevZastavky
+            ? {
+                text: vycisteny,
+                identifikace: true,
+                nazev: nazevZastavky,
+                potvrzeni: potvrzeniZastavky ?? "",
+                id: idProStejnyText(vycisteny),
+              }
+            : { text: vycisteny },
         ),
       });
 
@@ -98,7 +116,7 @@ export function BranaVzkazFormular({
       }
 
       if (telo?.stav === "neulozeno") {
-        setChybovaZprava("Vzkaz k zastávce se zatím neukládá. Nic se neodeslalo.");
+        setChybovaZprava("Vzkaz se neuložil. Nic se neodeslalo.");
         setStav("psani");
         odesilaRef.current = false;
         return;

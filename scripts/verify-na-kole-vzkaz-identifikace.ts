@@ -13,11 +13,14 @@ import {
   hlavickyZapomenutiZastavky,
   podepsatIdentifikator,
   precistPodepsanyIdentifikator,
+  overitZobrazeni,
+  potvrzeniZobrazeni,
   rozhodnoutOdeslani,
   rozhodnoutOtevreni,
   rozhodnoutZobrazeni,
   sestavitPresmerovaniVzkazu,
 } from "../src/lib/na-kole/vzkaz-identifikace";
+import { udajePlatnehoOdkazu } from "../src/lib/na-kole/spoluprace/rozliseni";
 
 const TAJEMSTVI = new TextEncoder().encode("fiktivni-tajemstvi-vzkazu-nejmene-32");
 const JINE_TAJEMSTVI = new TextEncoder().encode("jine-fiktivni-tajemstvi-vzkazu-32xx");
@@ -152,21 +155,70 @@ async function hlavni(): Promise<void> {
       rozhodnoutZobrazeni({ stav: "neplatna" }).smazat &&
       rozhodnoutZobrazeni({ stav: "zadna" }).nazev === null &&
       !rozhodnoutZobrazeni({ stav: "zadna" }).smazat &&
-      rozhodnoutZobrazeni({ stav: "platna", nazev: "Fiktivní hájenka" }).nazev === "Fiktivní hájenka",
+      rozhodnoutZobrazeni({
+        stav: "platna",
+        nazev: "Fiktivní hájenka",
+        mistoId,
+        generace,
+      }).nazev === "Fiktivní hájenka",
   );
 
   const bezPameti = rozhodnoutOdeslani({ ocekavaIdentifikaci: false, cookie: { stav: "zadna" } });
   const platnaPamet = rozhodnoutOdeslani({
     ocekavaIdentifikaci: true,
-    cookie: { stav: "platna", nazev: "Fiktivní hájenka" },
+    cookie: { stav: "platna", nazev: "Fiktivní hájenka", mistoId, generace },
   });
   const odpadla = rozhodnoutOdeslani({ ocekavaIdentifikaci: true, cookie: { stav: "neplatna" } });
   const podvrzena = rozhodnoutOdeslani({ ocekavaIdentifikaci: false, cookie: { stav: "neplatna" } });
   const neoverena = rozhodnoutOdeslani({ ocekavaIdentifikaci: false, cookie: { stav: "nedostupne" } });
   const potichuPlatna = rozhodnoutOdeslani({
     ocekavaIdentifikaci: false,
-    cookie: { stav: "platna", nazev: "Fiktivní hájenka" },
+    cookie: { stav: "platna", nazev: "Fiktivní hájenka", mistoId, generace },
   });
+  const cookieZastavky = {
+    stav: "platna" as const,
+    nazev: "Fiktivní hájenka",
+    mistoId,
+    generace,
+  };
+  const potvrzeni = potvrzeniZobrazeni(mistoId, generace, cookieZastavky.nazev, TAJEMSTVI);
+  const zobrazeni = overitZobrazeni(cookieZastavky, cookieZastavky.nazev, potvrzeni, TAJEMSTVI);
+  const shoda = rozhodnoutOdeslani({
+    ocekavaIdentifikaci: true,
+    cookie: cookieZastavky,
+    zobrazeni,
+  });
+  const jineJmeno = rozhodnoutOdeslani({
+    ocekavaIdentifikaci: true,
+    cookie: { ...cookieZastavky, nazev: "Jiná hájenka" },
+    zobrazeni: overitZobrazeni(
+      { ...cookieZastavky, nazev: "Jiná hájenka" },
+      cookieZastavky.nazev,
+      potvrzeni,
+      TAJEMSTVI,
+    ),
+  });
+  const jineMisto = rozhodnoutOdeslani({
+    ocekavaIdentifikaci: true,
+    cookie: { ...cookieZastavky, mistoId: "jina-hajenka" },
+    zobrazeni: overitZobrazeni(
+      { ...cookieZastavky, mistoId: "jina-hajenka" },
+      cookieZastavky.nazev,
+      potvrzeni,
+      TAJEMSTVI,
+    ),
+  });
+  const jinaGenerace = rozhodnoutOdeslani({
+    ocekavaIdentifikaci: true,
+    cookie: { ...cookieZastavky, generace: nahodnyKlic() },
+    zobrazeni: overitZobrazeni(
+      { ...cookieZastavky, generace: nahodnyKlic() },
+      cookieZastavky.nazev,
+      potvrzeni,
+      TAJEMSTVI,
+    ),
+  });
+  const udaje = udajePlatnehoOdkazu(zaznam, identifikator, mista);
   overit(
     "běžný vzkaz zůstane anonymní a identifikovaný se neuloží jako veřejný",
     bezPameti.stav === "anonymni" &&
@@ -178,7 +230,17 @@ async function hlavni(): Promise<void> {
       podvrzena.stav === "anonymni" &&
       podvrzena.smazat &&
       neoverena.stav === "odmitnout" &&
-      potichuPlatna.stav === "odmitnout",
+      potichuPlatna.stav === "odmitnout" &&
+      shoda.stav === "ulozit" &&
+      jineJmeno.stav === "odmitnout" &&
+      jineMisto.stav === "odmitnout" &&
+      jinaGenerace.stav === "odmitnout" &&
+      potvrzeni !== null &&
+      !potvrzeni.includes(identifikator) &&
+      udaje.stav === "platny" &&
+      udaje.mistoId === mistoId &&
+      udaje.generace === generace &&
+      !("identifikator" in udaje),
   );
 
   const koren = join(import.meta.dirname, "..");
@@ -210,13 +272,24 @@ async function hlavni(): Promise<void> {
       !formular.includes("na-kole/spoluprace") &&
       !formular.includes("console."),
   );
+  const odmitnuti = api.indexOf('odeslani.stav === "odmitnout"');
+  const soukrome = api.indexOf("await ulozitPrijatyVzkaz");
+  const nepotvrzeno = api.indexOf('vysledek.stav !== "potvrzeno"');
+  const nove = api.indexOf("vysledek.nove");
+  const notifikace = api.indexOf("await odeslatUpozorneniNaNovyVzkaz");
+  const verejne = api.indexOf("await pridatBranaVzkaz");
   overit(
-    "odeslání identifikovaného vzkazu skončí před uložením a notifikací",
+    "identifikovaný vzkaz se potvrdí před upozorněním a neshoda nejde do veřejné schránky",
     !api.includes("na-kole/spoluprace") &&
       !api.includes("na-kole/uloziste") &&
       !api.includes("console.log") &&
-      api.indexOf('odeslani.stav === "odmitnout"') < api.indexOf("await pridatBranaVzkaz") &&
-      api.indexOf("await pridatBranaVzkaz") < api.indexOf("await odeslatUpozorneniNaNovyVzkaz") &&
+      odmitnuti < soukrome &&
+      soukrome < nepotvrzeno &&
+      nepotvrzeno < nove &&
+      nove < notifikace &&
+      notifikace < verejne &&
+      api.indexOf("await odeslatUpozorneniNaNovyVzkaz", notifikace + 1) > verejne &&
+      api.includes("odeslatUpozorneniNaNovyVzkaz()") &&
       api.includes("uspech: true") &&
       api.includes('stav: "neulozeno"'),
   );

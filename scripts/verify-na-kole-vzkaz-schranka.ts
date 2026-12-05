@@ -1,0 +1,249 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { nahodnyKlic } from "../src/lib/na-kole/spoluprace/nahoda";
+import {
+  HLASKA_ANONYMNI_NEDOSTUPNE,
+  HLASKA_OVERENI_ZASTAVEK,
+  HLASKA_ZASTAVKY_NEDOSTUPNE,
+  HLASKA_ZASTAVKY_NEUPLNE,
+  PREFIX_VZKAZU_ZASTAVEK,
+  VETA_INDIVIDUALNIHO_ODKAZU,
+  cestaVzkazuZastavky,
+  dokoncitZapisVzkazu,
+  hlaseniSchranky,
+  maSeOdeslatUpozorneni,
+  odkazNaUpravuProvozu,
+  parsovatVzkazZastavky,
+  radekZustavaPoSmazani,
+  serializovatVzkazZastavky,
+  sestavitVzkaz,
+  sloucitSchranku,
+  type CteniVzkazu,
+  type IdentifikovanyVzkaz,
+  type PokusZapisu,
+} from "../src/lib/na-kole/vzkazy/zprava";
+
+function overit(nazev: string, podminka: boolean): void {
+  if (!podminka) {
+    console.error(`SELHALO  ${nazev}`);
+    process.exitCode = 1;
+    return;
+  }
+  console.log(`OK  ${nazev}`);
+}
+
+function navrh(text: string, id = "11111111-1111-4111-8111-111111111111"): IdentifikovanyVzkaz {
+  const vzkaz = sestavitVzkaz({
+    id,
+    text,
+    mistoId: "fiktivni-hajenka",
+    generace: GENERACE,
+    nazev: "Fiktivní hájenka",
+    vytvoreno: "2026-12-05T12:00:00.000Z",
+  });
+  if (!vzkaz) throw new Error("Fiktivní vzkaz nejde sestavit.");
+  return vzkaz;
+}
+
+const GENERACE = nahodnyKlic();
+const JINA_GENERACE = nahodnyKlic();
+const ODKAZ = nahodnyKlic();
+const TELEFON = "+420777000111";
+
+function pamet(pocatek: IdentifikovanyVzkaz[] = []) {
+  const soubory = new Map(pocatek.map((vzkaz) => [vzkaz.id, vzkaz]));
+  return {
+    soubory,
+    io(zalozit: (vzkaz: IdentifikovanyVzkaz) => Promise<PokusZapisu> | PokusZapisu) {
+      return {
+        async nacist(id: string): Promise<CteniVzkazu> {
+          const vzkaz = soubory.get(id);
+          return vzkaz ? { stav: "je", vzkaz } : { stav: "chybi" };
+        },
+        zalozit: async (vzkaz: IdentifikovanyVzkaz) => zalozit(vzkaz),
+      };
+    },
+  };
+}
+
+async function hlavni(): Promise<void> {
+  const prvni = navrh("Dnes zavřeno.");
+  const telo = serializovatVzkazZastavky(prvni);
+  const precteny = parsovatVzkazZastavky(telo);
+  overit(
+    "soukromý vzkaz má jen dohodnutá pole a neobsahuje kontakt ani odkaz",
+    precteny !== null &&
+      precteny.puvod === "individualni-odkaz" &&
+      precteny.generace === GENERACE &&
+      !telo.includes(TELEFON) &&
+      !telo.includes(ODKAZ) &&
+      !telo.includes("poznamka") &&
+      parsovatVzkazZastavky(JSON.stringify({ ...prvni, telefon: TELEFON })) === null &&
+      parsovatVzkazZastavky(JSON.stringify({ ...prvni, identifikator: ODKAZ })) === null &&
+      cestaVzkazuZastavky(prvni.id) === `${PREFIX_VZKAZU_ZASTAVEK}${prvni.id}.json` &&
+      !PREFIX_VZKAZU_ZASTAVEK.startsWith("data/brana-vzkazy"),
+  );
+
+  const ulozeno = pamet();
+  let odeslano = 0;
+  const nejasne = await dokoncitZapisVzkazu(
+    prvni,
+    ulozeno.io((vzkaz) => {
+      ulozeno.soubory.set(vzkaz.id, vzkaz);
+      return "nejasne";
+    }),
+  );
+  if (maSeOdeslatUpozorneni(nejasne)) odeslano += 1;
+  const opakovani = await dokoncitZapisVzkazu(
+    { ...prvni, vytvoreno: "2026-12-05T12:05:00.000Z" },
+    ulozeno.io(() => {
+      throw new Error("Druhý zápis se nemá volat.");
+    }),
+  );
+  if (maSeOdeslatUpozorneni(opakovani)) odeslano += 1;
+  overit(
+    "nejasný zápis při opakování nevytvoří druhý vzkaz ani druhé upozornění",
+    nejasne.stav === "potvrzeno" &&
+      nejasne.nove &&
+      opakovani.stav === "potvrzeno" &&
+      !opakovani.nove &&
+      ulozeno.soubory.size === 1 &&
+      odeslano === 1,
+  );
+
+  const konflikt = await dokoncitZapisVzkazu(
+    navrh("Jiný text."),
+    ulozeno.io(() => "zalozeno"),
+  );
+  overit(
+    "stejné id s jiným textem se nepřepíše",
+    konflikt.stav === "odmitnuto" && ulozeno.soubory.get(prvni.id)?.text === "Dnes zavřeno.",
+  );
+
+  const ztracene = pamet();
+  const nezapsane = await dokoncitZapisVzkazu(
+    prvni,
+    ztracene.io(() => "nejasne"),
+  );
+  overit(
+    "nejasný zápis bez souboru úspěch nepředstírá a upozornění neodešle",
+    nezapsane.stav === "nepotvrzeno" && !maSeOdeslatUpozorneni(nezapsane) && ztracene.soubory.size === 0,
+  );
+
+  const mista = [{ id: "fiktivni-hajenka" }];
+  const zaznamy = [{ mistoId: "fiktivni-hajenka", generace: GENERACE }];
+  const odkaz = odkazNaUpravuProvozu(prvni.mistoId, prvni.generace, mista, zaznamy);
+  overit(
+    "úprava provozu je jen u existující zastávky stejné generace",
+    odkaz === "/na-kole/admin/sprava/mista/fiktivni-hajenka" &&
+      odkazNaUpravuProvozu(prvni.mistoId, JINA_GENERACE, mista, zaznamy) === null &&
+      odkazNaUpravuProvozu(prvni.mistoId, GENERACE, [], zaznamy) === null &&
+      odkazNaUpravuProvozu("jina-hajenka", GENERACE, mista, zaznamy) === null,
+  );
+
+  const schranka = sloucitSchranku(
+    [{ id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", text: "Anonymní.", vytvoreno: "2026-12-05T10:00:00.000Z" }],
+    [
+      {
+        id: prvni.id,
+        text: prvni.text,
+        vytvoreno: "2026-12-05T12:00:00.000Z",
+        nazev: prvni.nazev,
+        uprava: odkaz,
+      },
+    ],
+  );
+  overit(
+    "společná schránka řadí vzkazy a anonymní řádek nemění",
+    schranka[0]?.typ === "identifikovany" &&
+      schranka[0].nazev === "Fiktivní hájenka" &&
+      schranka[1]?.typ === "anonymni" &&
+      schranka[1].text === "Anonymní." &&
+      !("nazev" in schranka[1]),
+  );
+
+  const chybiZastavky = hlaseniSchranky({
+    anonymni: "nacteno",
+    zastavky: "nedostupne",
+    overeni: "nacteno",
+    maVzkazyZastavek: false,
+  });
+  const neuplne = hlaseniSchranky({
+    anonymni: "nedostupne",
+    zastavky: "neuplne",
+    overeni: "nedostupne",
+    maVzkazyZastavek: true,
+  });
+  overit(
+    "neúplné načtení schránky zůstane viditelné a druhý zdroj nesmaže",
+    chybiZastavky === HLASKA_ZASTAVKY_NEDOSTUPNE &&
+      neuplne?.includes(HLASKA_ANONYMNI_NEDOSTUPNE) === true &&
+      neuplne.includes(HLASKA_ZASTAVKY_NEUPLNE) &&
+      neuplne.includes(HLASKA_OVERENI_ZASTAVEK) &&
+      hlaseniSchranky({
+        anonymni: "nacteno",
+        zastavky: "nacteno",
+        overeni: "nacteno",
+        maVzkazyZastavek: true,
+      }) === null,
+  );
+
+  const verejne = new Map([["aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "Anonymní."]]);
+  const soukrome = new Map([[prvni.id, prvni.text]]);
+  verejne.delete("neni-ve-verejne-schrance");
+  overit(
+    "mazání jednoho typu nesahe na druhý a selhání řádek nechá",
+    verejne.size === 1 &&
+      soukrome.size === 1 &&
+      !radekZustavaPoSmazani("smazano") &&
+      !radekZustavaPoSmazani("chybi") &&
+      radekZustavaPoSmazani("selhalo"),
+  );
+
+  const koren = join(import.meta.dirname, "..");
+  const sit = readFileSync(join(koren, "src/lib/na-kole/vzkazy/sit.ts"), "utf8");
+  const formular = readFileSync(join(koren, "src/components/brana/vzkaz/BranaVzkazFormular.tsx"), "utf8");
+  const schrankaUi = readFileSync(join(koren, "src/components/brana/admin/BranaAdminVzkazy.tsx"), "utf8");
+  const akce = readFileSync(join(koren, "src/app/brana/admin/actions.ts"), "utf8");
+  const teloAkce = akce.slice(akce.indexOf("export async function smazatIdentifikovanyVzkazAkce"));
+  const pojistka = readFileSync(join(koren, "src/lib/brana/admin/env-blob-brana-admin.ts"), "utf8");
+  const upozorneni = readFileSync(join(koren, "src/lib/brana/vzkaz/upozorneni-po-ulozeni.ts"), "utf8");
+  overit(
+    "zápis zůstává v testovacím soukromém úložišti a upozornění má původní text",
+    sit.includes("jeNaKoleTestovaciBeh") &&
+      sit.includes('access: "private"') &&
+      sit.includes("allowOverwrite: false") &&
+      sit.includes("useCache: false") &&
+      sit.includes("PREFIX_VZKAZU_ZASTAVEK") &&
+      !sit.includes("data/brana-vzkazy") &&
+      !sit.includes("na-kole/spoluprace.json") &&
+      !sit.includes("na-kole/dokument.json") &&
+      !sit.includes("na-kole/uloziste") &&
+      !sit.includes(TELEFON) &&
+      formular.includes("idProStejnyText") &&
+      formular.indexOf('stav === "neulozeno"') < formular.indexOf('setStav("uspech")') &&
+      formular.includes("Vzkaz se neuložil. Nic se neodeslalo.") &&
+      VETA_INDIVIDUALNIHO_ODKAZU === "Vzkaz prostřednictvím individuálního odkazu" &&
+      schrankaUi.includes("{VETA_INDIVIDUALNIHO_ODKAZU}") &&
+      schrankaUi.includes("Upravit provoz") &&
+      schrankaUi.includes("smazatBranaVzkazAkce") &&
+      schrankaUi.includes("smazatIdentifikovanyVzkazAkce") &&
+      schrankaUi.includes('vzkaz.typ === "anonymni"') &&
+      teloAkce.includes("smazatIdentifikovanyVzkaz") &&
+      !teloAkce.includes("smazatBranaVzkazSoubor") &&
+      pojistka.includes("uplatnitPojistkuVolby") &&
+      upozorneni.includes('title: "BRÁNA"') &&
+      upozorneni.includes('body: "Vzkaz"'),
+  );
+
+  if (process.exitCode) {
+    console.error("Schránka vzkazů NA KOLE: ověření selhalo.");
+    return;
+  }
+  console.log("Schránka vzkazů NA KOLE: vše prošlo.");
+}
+
+hlavni().catch((error: unknown) => {
+  console.error("Schránka vzkazů NA KOLE: ověření selhalo.", error instanceof Error ? error.message : "");
+  process.exitCode = 1;
+});

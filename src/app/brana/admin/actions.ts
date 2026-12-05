@@ -5,6 +5,8 @@ import { jeAdminPrihlasen } from "@/lib/autentizace";
 import { ziskatOidcZHlavicek } from "@/lib/env-blob";
 import { ulozitBranaFacebookNahled } from "@/lib/brana/facebook-nahled";
 import { smazatBranaVzkazSoubor } from "@/lib/brana/vzkaz/uloziste";
+import { smazatIdentifikovanyVzkaz } from "@/lib/na-kole/vzkazy/sit";
+import { jeIdVzkazu } from "@/lib/na-kole/vzkazy/zprava";
 import type { BranaKonkretniUdalost } from "@/lib/brana/admin/konkretni-udalost";
 import {
   nastavitPosledniScanDokoncen,
@@ -1099,6 +1101,27 @@ export async function smazatBranaVzkazAkce(
   } catch {
     return { uspech: false, chyba: "Vzkaz se nepodařilo smazat." };
   }
+}
+
+/** Smaže jen soukromý vzkaz zastávky. Veřejný soubor nesahe. */
+export async function smazatIdentifikovanyVzkazAkce(
+  id: string,
+): Promise<BranaVzkazSmazatVysledek> {
+  if (!(await jeAdminPrihlasen())) {
+    return { uspech: false, chyba: "Nejste přihlášeni." };
+  }
+
+  if (typeof id !== "string" || !jeIdVzkazu(id)) {
+    return { uspech: false, chyba: "Tento vzkaz nelze smazat." };
+  }
+
+  const vysledek = await smazatIdentifikovanyVzkaz(id);
+  if (vysledek === "selhalo") {
+    return { uspech: false, chyba: "Vzkaz se nepodařilo smazat." };
+  }
+
+  revalidatePath("/brana/admin/sprava/vzkazy");
+  return { uspech: true };
 }
 
 export type BranaZameckyParkSkrytiAkceVysledek =

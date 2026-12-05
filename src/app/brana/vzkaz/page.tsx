@@ -17,13 +17,14 @@ export default async function StrankaBranaVzkaz({
   const dotaz = await searchParams;
   const surovy = Array.isArray(dotaz.navrat) ? dotaz.navrat[0] : dotaz.navrat;
   const vychoziNocRezim = jeNocniRezimVPraze();
-  const nazevZastavky = await nazevZastavkyProVzkaz();
+  const priprava = await nazevZastavkyProVzkaz();
 
   return (
     <BranaVzkazStranka
       vychoziNocRezim={vychoziNocRezim}
       navrat={navratVzkazuNaKole(surovy)}
-      nazevZastavky={nazevZastavky}
+      nazevZastavky={priprava.nazev}
+      potvrzeniZastavky={priprava.potvrzeni}
     />
   );
 }
