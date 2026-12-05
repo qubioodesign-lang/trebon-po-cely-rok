@@ -20,6 +20,7 @@
     "test:na-kole-model": "npx tsx scripts/verify-na-kole-model.ts",
     "test:na-kole-uloziste": "npx tsx scripts/verify-na-kole-uloziste.ts",
     "test:na-kole-zaloha": "npx tsx scripts/verify-na-kole-zaloha.ts",
+    "test:na-kole-zaloha-spoluprace": "npx tsx scripts/verify-na-kole-zaloha-spoluprace.ts",
     "test:na-kole-admin": "npx tsx scripts/verify-na-kole-admin.ts",
     "test:na-kole-historie": "npx tsx scripts/verify-na-kole-historie.ts",
     "test:na-kole-spoluprace": "npx tsx scripts/verify-na-kole-spoluprace.ts",
