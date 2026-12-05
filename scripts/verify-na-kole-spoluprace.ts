@@ -1,0 +1,749 @@
+/**
+ * Ověření soukromé spolupráce NA KOLE bez zápisu do Blobu a bez redakčních dat.
+ * Spuštění: npm run test:na-kole-spoluprace
+ */
+
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { BlobPreconditionFailedError } from "../src/lib/blob-sit";
+import {
+  NA_KOLE_CESTA_HISTORIE,
+  parsovatNaKoleHistorii,
+  type NaKoleZaznamHistorie,
+} from "../src/lib/na-kole/historie/archiv";
+import {
+  NA_KOLE_DNY,
+  NA_KOLE_VERZE_DOKUMENTU,
+  validovatNaKoleDokument,
+  verejnyPohledNaKole,
+  type NaKoleDokument,
+  type NaKoleMisto,
+  type NaKoleStavDne,
+} from "../src/lib/na-kole/model";
+import { tykaSeFacebookoveKarty } from "../src/lib/na-kole/pojistka-blob";
+import { jeNahodnyKlic, nahodnyKlic } from "../src/lib/na-kole/spoluprace/nahoda";
+import { overitIdentifikator } from "../src/lib/na-kole/spoluprace/overeni";
+import { rozhodnoutSpolupraci } from "../src/lib/na-kole/spoluprace/prikazy";
+import {
+  nacistSpolupraci,
+  provestPrikazSpoluprace,
+  type SpolupraceIo,
+} from "../src/lib/na-kole/spoluprace/smycka";
+import { SPOLUPRACE_CESTA, type SpolupraceDokument } from "../src/lib/na-kole/spoluprace/typy";
+import { validovatSpolupraci } from "../src/lib/na-kole/spoluprace/validace";
+import {
+  odstranitMistoAZneplatnitOdkazy,
+  ulozitKontaktMista,
+  vytvoritIdentifikatorMista,
+  zalozitMistoSNovymZivotem,
+  zneplatnitUlozenyIdentifikator,
+} from "../src/lib/na-kole/spoluprace/zivot-mista";
+import { jeKonfliktZapisuNaKole, jeNejasnyZapisNaKole } from "../src/lib/na-kole/uloziste/klasifikace";
+import { NA_KOLE_CESTA_DOKUMENTU } from "../src/lib/na-kole/uloziste/cesta";
+import { prikazNahraditMisto } from "../src/lib/na-kole/uloziste/prikazy";
+import { provestNaKolePrikaz, type NaKoleUlozisteIo } from "../src/lib/na-kole/uloziste/smycka";
+import { NA_KOLE_PREFIX_ZALOH } from "../src/lib/na-kole/zaloha/obalka";
+
+const klasifikace = {
+  jeKonfliktZapisu: jeKonfliktZapisuNaKole,
+  jeNejasnyZapis: jeNejasnyZapisNaKole,
+};
+
+const CAS = "2026-04-01T08:00:00.000Z";
+const CAS_DALSI = "2026-04-02T08:00:00.000Z";
+const TELEFON = "777000111";
+const POZNAMKA = "Fiktivní vnitřní poznámka";
+const DATUM = "2026-04-01";
+const G1 = "a".repeat(64);
+const G2 = "b".repeat(64);
+const G3 = "1".repeat(64);
+const T1 = "c".repeat(64);
+const T2 = "d".repeat(64);
+const T3 = "e".repeat(64);
+const zavreno: NaKoleStavDne = { stav: "zavreno" };
+
+function overit(nazev: string, podminka: boolean): void {
+  if (!podminka) throw new Error(nazev);
+  console.log(`OK  ${nazev}`);
+}
+
+function klic(znak: string, poradi: number): string {
+  return `${znak}${poradi.toString(16).padStart(2, "0")}`.padEnd(64, znak);
+}
+
+function dokumentZ(mista: readonly NaKoleMisto[]): NaKoleDokument {
+  const vysledek = validovatNaKoleDokument({ verze: NA_KOLE_VERZE_DOKUMENTU, mista });
+  if (!vysledek.ok) throw new Error("fiktivní místo není platné");
+  return vysledek.dokument;
+}
+
+function sestavitMisto(id: string, nazev: string): NaKoleMisto {
+  const tyden = Object.fromEntries(NA_KOLE_DNY.map((den) => [den, zavreno]));
+  const vysledek = validovatNaKoleDokument({
+    verze: NA_KOLE_VERZE_DOKUMENTU,
+    mista: [
+      {
+        id,
+        nazev,
+        mistopis: null,
+        odkazMapy: null,
+        verejne: true,
+        vyber: { zarazeno: false },
+        kategorieNarocnosti: 1,
+        zdroje: [],
+        poznamka: null,
+        kontrola: { posledniOvereni: null, nejblizsiKontrola: null, pravidelnost: "individualni" },
+        bezny: { platnost: { typ: "neomezena" }, tyden },
+        sezony: [],
+        vyjimky: [],
+      },
+    ],
+  });
+  if (!vysledek.ok) throw new Error("fiktivní místo nelze sestavit");
+  const misto = vysledek.dokument.mista[0];
+  if (!misto) throw new Error("fiktivní místo chybí");
+  return misto;
+}
+
+function pametMist() {
+  let dokument: NaKoleDokument | null = null;
+  let etagCislo = 0;
+  let zapisu = 0;
+  let selhat = 0;
+  let neplatny = false;
+  let hodit = false;
+  const io: NaKoleUlozisteIo = {
+    async nacist() {
+      if (hodit) throw new Error("cteni");
+      if (neplatny) return { stav: "neplatny", etag: "1" };
+      if (!dokument) return { stav: "neexistuje" };
+      return { stav: "platny", dokument, etag: String(etagCislo) };
+    },
+    async ulozit(novy, etag) {
+      zapisu += 1;
+      if (selhat > 0) {
+        selhat -= 1;
+        throw new Error("sit");
+      }
+      if (etag === null) {
+        if (dokument) throw new Error("The blob already exists");
+      } else if (String(etagCislo) !== etag) {
+        throw new BlobPreconditionFailedError();
+      }
+      dokument = dokumentZ(novy.mista);
+      etagCislo += 1;
+      return { etag: String(etagCislo) };
+    },
+  };
+  return {
+    io,
+    zapisu: () => zapisu,
+    dokument: () => dokument,
+    nastav(dalsi: NaKoleDokument | null) {
+      dokument = dalsi;
+      if (dalsi && etagCislo === 0) etagCislo = 1;
+    },
+    selhatPristi() {
+      selhat = 1;
+    },
+    neplatneCteni(ano: boolean) {
+      neplatny = ano;
+    },
+    hoditCteni(ano: boolean) {
+      hodit = ano;
+    },
+  };
+}
+
+function pametSpoluprace() {
+  let dokument: SpolupraceDokument | null = null;
+  let etagCislo = 0;
+  let zapisu = 0;
+  let selhat = 0;
+  let potvrdit: "ne" | "vyjimka" = "ne";
+  let neplatny = false;
+  let hodit = false;
+  let cizi: SpolupraceDokument | null = null;
+  const io: SpolupraceIo = {
+    async nacist() {
+      if (hodit) throw new Error("cteni");
+      if (neplatny) return { stav: "neplatny", etag: dokument ? String(etagCislo) : "1" };
+      if (!dokument) return { stav: "neexistuje" };
+      return { stav: "platny", dokument, etag: String(etagCislo) };
+    },
+    async ulozit(novy, etag) {
+      zapisu += 1;
+      if (cizi) {
+        const validni = validovatSpolupraci(cizi);
+        if (!validni.ok) throw new Error("cizi dokument");
+        dokument = validni.dokument;
+        etagCislo += 1;
+        cizi = null;
+        throw new BlobPreconditionFailedError();
+      }
+      if (selhat > 0) {
+        selhat -= 1;
+        throw new Error("sit");
+      }
+      if (etag === null) {
+        if (dokument) throw new Error("The blob already exists");
+      } else if (String(etagCislo) !== etag) {
+        throw new BlobPreconditionFailedError();
+      }
+      const validni = validovatSpolupraci(novy);
+      if (!validni.ok) throw new Error("neplatny zapis");
+      dokument = validni.dokument;
+      etagCislo += 1;
+      if (potvrdit === "vyjimka") {
+        potvrdit = "ne";
+        throw new TypeError("preruseno");
+      }
+      return { etag: String(etagCislo) };
+    },
+  };
+  return {
+    io,
+    zapisu: () => zapisu,
+    dokument: () => dokument,
+    selhatPristi() {
+      selhat = 1;
+    },
+    vyjimkaPoZapisu() {
+      potvrdit = "vyjimka";
+    },
+    neplatneCteni(ano: boolean) {
+      neplatny = ano;
+    },
+    hoditCteni(ano: boolean) {
+      hodit = ano;
+    },
+    podstrcit(dalsi: SpolupraceDokument) {
+      cizi = dalsi;
+    },
+  };
+}
+
+function existuje(mista: ReturnType<typeof pametMist>, id: string): boolean {
+  return mista.dokument()?.mista.some((misto) => misto.id === id) === true;
+}
+
+function zaznam(dokument: SpolupraceDokument | null, id: string) {
+  return dokument?.zaznamy.find((polozka) => polozka.mistoId === id) ?? null;
+}
+
+function zdroje(generace: string[], identifikatory: string[], cas = () => CAS) {
+  let g = 0;
+  let t = 0;
+  return {
+    generace: () => {
+      const dalsi = generace[g] ?? klic("a", g + 1);
+      g += 1;
+      return dalsi;
+    },
+    identifikator: () => {
+      const dalsi = identifikatory[t] ?? klic("c", t + 1);
+      t += 1;
+      return dalsi;
+    },
+    ted: cas,
+  };
+}
+
+function textSlozky(adresar: string): string {
+  let text = "";
+  for (const polozka of readdirSync(adresar, { withFileTypes: true })) {
+    const cesta = join(adresar, polozka.name);
+    if (polozka.isDirectory()) text += textSlozky(cesta);
+    else if (polozka.name.endsWith(".ts") || polozka.name.endsWith(".tsx")) {
+      text += readFileSync(cesta, "utf8");
+    }
+  }
+  return text;
+}
+
+function teloFunkce(zdroj: string, nazev: string): string {
+  const zacatek = zdroj.indexOf(`export async function ${nazev}`);
+  const dalsi = zdroj.indexOf("\nexport ", zacatek + 10);
+  return zdroj.slice(zacatek, dalsi === -1 ? undefined : dalsi);
+}
+
+async function hlavni(): Promise<void> {
+  const misto = sestavitMisto("fiktivni-hajenka", "Fiktivní hájenka");
+  const prejmenovane = { ...misto, nazev: "Fiktivní hájenka u hráze" };
+  const nahodaA = nahodnyKlic();
+  const nahodaB = nahodnyKlic();
+  overit(
+    "náhodný klíč má 32 bajtů a dvě volání se liší",
+    jeNahodnyKlic(nahodaA) && jeNahodnyKlic(nahodaB) && nahodaA.length === 64 && nahodaA !== nahodaB,
+  );
+
+  const mista = pametMist();
+  const spoluprace = pametSpoluprace();
+  const historie: NaKoleZaznamHistorie[] = [];
+  const zalozeni = await zalozitMistoSNovymZivotem(mista.io, spoluprace.io, misto, {
+    ...zdroje([G1, G2, G3], [T1, T2, T3]),
+    historie: {
+      async zaznamenat(zaznam) {
+        historie.push(zaznam);
+        return "zapsano";
+      },
+    },
+  });
+  overit(
+    "založení místa zapíše nový život a zastávku",
+    zalozeni.stav === "ulozeno" &&
+      existuje(mista, misto.id) &&
+      zaznam(spoluprace.dokument(), misto.id)?.generace === G1 &&
+      spoluprace.zapisu() === 1 &&
+      mista.zapisu() === 1,
+  );
+
+  const kontakt = await ulozitKontaktMista(
+    mista.io,
+    spoluprace.io,
+    misto.id,
+    { telefon: TELEFON, poznamka: POZNAMKA, overeniKontaktu: DATUM },
+    { generace: () => G3 },
+  );
+  const nactenyKontakt = await nacistSpolupraci(spoluprace.io);
+  const ulozenyKontakt = nactenyKontakt.stav === "platny" ? zaznam(nactenyKontakt.dokument, misto.id) : null;
+  overit(
+    "kontakt se uloží a znovu načte, generace zůstane",
+    kontakt.stav === "ulozeno" &&
+      ulozenyKontakt?.telefon === TELEFON &&
+      ulozenyKontakt.poznamka === POZNAMKA &&
+      ulozenyKontakt.overeniKontaktu === DATUM &&
+      ulozenyKontakt.generace === G1,
+  );
+  const zapisuPoKontaktu = spoluprace.zapisu();
+  const znovuKontakt = await nacistSpolupraci(spoluprace.io);
+  overit(
+    "opakované načtení kontaktu nezapisuje",
+    znovuKontakt.stav === "platny" && spoluprace.zapisu() === zapisuPoKontaktu,
+  );
+
+  const prvniOdkaz = await vytvoritIdentifikatorMista(
+    mista.io,
+    spoluprace.io,
+    misto.id,
+    zdroje([G3], [T1, T2, T3]),
+  );
+  const poPrvnim = await nacistSpolupraci(spoluprace.io);
+  const odkazPoPrvnim =
+    poPrvnim.stav === "platny" ? zaznam(poPrvnim.dokument, misto.id)?.odkazy[0] : undefined;
+  overit(
+    "identifikátor se vytvoří a opakovaně načte stejný",
+    prvniOdkaz.stav === "vytvoren" &&
+      prvniOdkaz.identifikator === T1 &&
+      odkazPoPrvnim?.identifikator === T1 &&
+      odkazPoPrvnim.stav === "platny" &&
+      odkazPoPrvnim.generace === G1,
+  );
+  const zapisuPoOdkazu = spoluprace.zapisu();
+  const cteniOdkazu = await nacistSpolupraci(spoluprace.io);
+  const stejny =
+    cteniOdkazu.stav === "platny" ? zaznam(cteniOdkazu.dokument, misto.id)?.odkazy[0]?.identifikator : null;
+  overit("druhé načtení vrátí stejný identifikátor a nezapisuje", stejny === T1 && spoluprace.zapisu() === zapisuPoOdkazu);
+  overit(
+    "platný odkaz projde serverovým ověřením",
+    cteniOdkazu.stav === "platny" &&
+      overitIdentifikator(cteniOdkazu.dokument, T1, () => true).stav === "platny",
+  );
+
+  const zruseni = await zneplatnitUlozenyIdentifikator(spoluprace.io, T1, () => CAS_DALSI);
+  const poZruseni = spoluprace.dokument();
+  const zruseny = zaznam(poZruseni, misto.id)?.odkazy[0];
+  overit(
+    "zneplatnění ponechá odkaz neplatný a zapíše čas",
+    zruseni.stav === "ulozeno" && zruseny?.stav === "neplatny" && zruseny.zruseno === CAS_DALSI,
+  );
+  const opakovaneZruseni = await zneplatnitUlozenyIdentifikator(spoluprace.io, T1, () => "2026-05-01T08:00:00.000Z");
+  overit(
+    "opakované zneplatnění odkaz znovu nezapne ani nepřepíše čas",
+    opakovaneZruseni.stav === "ulozeno" &&
+      opakovaneZruseni.bezeZmeny &&
+      zaznam(spoluprace.dokument(), misto.id)?.odkazy[0]?.zruseno === CAS_DALSI,
+  );
+  const pokusOZapnuti = rozhodnoutSpolupraci(spoluprace.dokument(), {
+    typ: "vytvoritOdkaz",
+    mistoId: misto.id,
+    generace: G1,
+    identifikator: T1,
+    cas: CAS_DALSI,
+  });
+  overit("příkaz neumí zneplatněný odkaz znovu zapnout", pokusOZapnuti.typ === "neplatne");
+
+  const druhyOdkaz = await vytvoritIdentifikatorMista(
+    mista.io,
+    spoluprace.io,
+    misto.id,
+    zdroje([G3], [T2]),
+  );
+  const odkazy = zaznam(spoluprace.dokument(), misto.id)?.odkazy ?? [];
+  overit(
+    "nový odkaz je jiný identifikátor a starý zůstane neplatný",
+    druhyOdkaz.stav === "vytvoren" &&
+      druhyOdkaz.identifikator === T2 &&
+      T2 !== T1 &&
+      odkazy[0]?.stav === "neplatny" &&
+      odkazy[1]?.identifikator === T2 &&
+      odkazy[1]?.stav === "platny",
+  );
+
+  const predUpravou = JSON.stringify(spoluprace.dokument());
+  const zapisuPredUpravou = spoluprace.zapisu();
+  const ulozenaPredUpravou = mista.dokument()?.mista[0];
+  if (!ulozenaPredUpravou) throw new Error("uložené místo chybí");
+  const uprava = await provestNaKolePrikaz(
+    mista.io,
+    prikazNahraditMisto(misto.id, ulozenaPredUpravou, prejmenovane),
+    klasifikace,
+  );
+  overit(
+    "přejmenování změní název, ne id ani spolupráci",
+    uprava.stav === "ulozeno" &&
+      mista.dokument()?.mista[0]?.nazev === prejmenovane.nazev &&
+      mista.dokument()?.mista[0]?.id === misto.id &&
+      JSON.stringify(spoluprace.dokument()) === predUpravou &&
+      spoluprace.zapisu() === zapisuPredUpravou,
+  );
+
+  const predSmazanim = zaznam(spoluprace.dokument(), misto.id);
+  const telefonPredSmazanim = predSmazanim?.telefon ?? null;
+  const ulozenaPoUprave = mista.dokument()?.mista[0];
+  if (!ulozenaPoUprave) throw new Error("upravené místo chybí");
+  const odstraneni = await odstranitMistoAZneplatnitOdkazy(
+    mista.io,
+    spoluprace.io,
+    ulozenaPoUprave,
+    { ted: () => CAS_DALSI },
+  );
+  overit(
+    "odstranění zneplatní odkazy a kontakt ponechá",
+    odstraneni.stav === "ulozeno" &&
+      !existuje(mista, misto.id) &&
+      zaznam(spoluprace.dokument(), misto.id)?.odkazy.every((odkaz) => odkaz.stav === "neplatny") === true &&
+      zaznam(spoluprace.dokument(), misto.id)?.telefon === telefonPredSmazanim,
+  );
+  const dokumentPoSmazani = spoluprace.dokument();
+  if (!dokumentPoSmazani || !mista) throw new Error("stav po smazání chybí");
+  overit(
+    "smazané místo ani jeho odkaz serverově neplatí",
+    overitIdentifikator(dokumentPoSmazani, T1, () => false).stav === "neplatny" &&
+      overitIdentifikator(dokumentPoSmazani, T2, () => false).stav === "neplatny",
+  );
+
+  const obnoveneMisto = dokumentZ([prejmenovane]);
+  mista.nastav(obnoveneMisto);
+  const poObnove = await nacistSpolupraci(spoluprace.io);
+  overit(
+    "obnova místa nezmění spolupráci a starý odkaz nezapne",
+    existuje(mista, misto.id) &&
+      poObnove.stav === "platny" &&
+      JSON.stringify(poObnove.dokument) === JSON.stringify(dokumentPoSmazani) &&
+      overitIdentifikator(poObnove.dokument, T2, (id) => id === misto.id).stav === "neplatny",
+  );
+
+  mista.nastav(null);
+  const rozdeleny = pametSpoluprace();
+  const rozdelenaMista = pametMist();
+  const zalozenyZivot = await provestPrikazSpoluprace(
+    rozdeleny.io,
+    { typ: "novyZivot", mistoId: misto.id, generace: G1, predchozi: null, cas: CAS },
+    klasifikace,
+  );
+  const vlozenyOdkaz = await provestPrikazSpoluprace(
+    rozdeleny.io,
+    { typ: "vytvoritOdkaz", mistoId: misto.id, generace: G1, identifikator: T1, cas: CAS },
+    klasifikace,
+  );
+  rozdelenaMista.nastav(dokumentZ([misto]));
+  const kontaktRozdeleny = await ulozitKontaktMista(
+    rozdelenaMista.io,
+    rozdeleny.io,
+    misto.id,
+    { telefon: TELEFON, poznamka: POZNAMKA, overeniKontaktu: DATUM },
+    { generace: () => G3 },
+  );
+  rozdelenaMista.nastav(null);
+  overit(
+    "příprava částečného selhání má platný odkaz bez místa",
+    zalozenyZivot.stav === "ulozeno" &&
+      vlozenyOdkaz.stav === "ulozeno" &&
+      kontaktRozdeleny.stav === "ulozeno" &&
+      zaznam(rozdeleny.dokument(), misto.id)?.odkazy[0]?.stav === "platny" &&
+      !existuje(rozdelenaMista, misto.id),
+  );
+  const znovuZalozeni = await zalozitMistoSNovymZivotem(
+    rozdelenaMista.io,
+    rozdeleny.io,
+    misto,
+    zdroje([G2], []),
+  );
+  const poNovemZivote = zaznam(rozdeleny.dokument(), misto.id);
+  overit(
+    "nové místo se stejným id nedostane starý odkaz, i když zneplatnění dřív selhalo",
+    znovuZalozeni.stav === "ulozeno" &&
+      existuje(rozdelenaMista, misto.id) &&
+      poNovemZivote?.generace === G2 &&
+      poNovemZivote.odkazy[0]?.stav === "neplatny" &&
+      poNovemZivote.telefon === TELEFON &&
+      overitIdentifikator(rozdeleny.dokument() as SpolupraceDokument, T1, () => true).stav === "neplatny",
+  );
+
+  const poZmene = pametSpoluprace();
+  const poZmeneMista = pametMist();
+  await provestPrikazSpoluprace(
+    poZmene.io,
+    { typ: "novyZivot", mistoId: misto.id, generace: G1, predchozi: null, cas: CAS },
+    klasifikace,
+  );
+  await provestPrikazSpoluprace(
+    poZmene.io,
+    { typ: "vytvoritOdkaz", mistoId: misto.id, generace: G1, identifikator: T3, cas: CAS },
+    klasifikace,
+  );
+  poZmeneMista.selhatPristi();
+  const mistoSeNeulozilo = await zalozitMistoSNovymZivotem(
+    poZmeneMista.io,
+    poZmene.io,
+    misto,
+    zdroje([G2], []),
+  );
+  overit(
+    "když se zastávka po novém životě neuloží, starý odkaz už neplatí",
+    mistoSeNeulozilo.stav === "nedostupne" &&
+      !existuje(poZmeneMista, misto.id) &&
+      zaznam(poZmene.dokument(), misto.id)?.generace === G2 &&
+      zaznam(poZmene.dokument(), misto.id)?.odkazy[0]?.stav === "neplatny" &&
+      overitIdentifikator(poZmene.dokument() as SpolupraceDokument, T3, () => true).stav === "neplatny",
+  );
+
+  const nesoulad = validovatSpolupraci({
+    verze: 1,
+    zaznamy: [
+      {
+        mistoId: misto.id,
+        generace: G2,
+        telefon: null,
+        poznamka: null,
+        overeniKontaktu: null,
+        odkazy: [
+          { identifikator: T3, generace: G1, stav: "platny", vytvoreno: CAS, zruseno: null },
+        ],
+      },
+    ],
+  });
+  overit(
+    "platný odkaz starší generace serverově neplatí",
+    nesoulad.ok && overitIdentifikator(nesoulad.dokument, T3, () => true).stav === "neplatny",
+  );
+
+  const selhaniSpoluprace = pametSpoluprace();
+  const selhaniMist = pametMist();
+  selhaniSpoluprace.hoditCteni(true);
+  const bezZivota = await zalozitMistoSNovymZivotem(selhaniMist.io, selhaniSpoluprace.io, misto, zdroje([G1], []));
+  overit(
+    "chyba čtení spolupráce místo nezaloží a nic nepřepíše",
+    bezZivota.stav === "nedostupne" && selhaniMist.zapisu() === 0 && selhaniSpoluprace.zapisu() === 0,
+  );
+
+  const ulozene = pametSpoluprace();
+  await provestPrikazSpoluprace(
+    ulozene.io,
+    { typ: "novyZivot", mistoId: misto.id, generace: G1, predchozi: null, cas: CAS },
+    klasifikace,
+  );
+  const predChybou = JSON.stringify(ulozene.dokument());
+  const zapisuPredChybou = ulozene.zapisu();
+  ulozene.hoditCteni(true);
+  const cteniSelhalo = await provestPrikazSpoluprace(
+    ulozene.io,
+    {
+      typ: "ulozitKontakt",
+      mistoId: misto.id,
+      generace: G1,
+      telefon: TELEFON,
+      poznamka: null,
+      overeniKontaktu: null,
+    },
+    klasifikace,
+  );
+  ulozene.hoditCteni(false);
+  overit(
+    "chyba čtení nepřepíše uloženou spolupráci",
+    cteniSelhalo.stav === "nedostupne" &&
+      ulozene.zapisu() === zapisuPredChybou &&
+      JSON.stringify(ulozene.dokument()) === predChybou,
+  );
+
+  ulozene.neplatneCteni(true);
+  const neplatneCteni = await provestPrikazSpoluprace(
+    ulozene.io,
+    { typ: "novyZivot", mistoId: misto.id, generace: G2, predchozi: G1, cas: CAS },
+    klasifikace,
+  );
+  ulozene.neplatneCteni(false);
+  overit(
+    "neplatný dokument se nepřepisuje",
+    neplatneCteni.stav === "neplatnyDokument" && JSON.stringify(ulozene.dokument()) === predChybou,
+  );
+  overit(
+    "neznámá verze a neznámý údaj jsou neplatný dokument",
+    !validovatSpolupraci({ verze: 2, zaznamy: [] }).ok &&
+      !validovatSpolupraci({ verze: 1, zaznamy: [], tajemstvi: "fiktivni" }).ok,
+  );
+
+  const soubeh = pametSpoluprace();
+  const ciziZivot = validovatSpolupraci({
+    verze: 1,
+    zaznamy: [
+      {
+        mistoId: misto.id,
+        generace: G2,
+        telefon: null,
+        poznamka: null,
+        overeniKontaktu: null,
+        odkazy: [],
+      },
+    ],
+  });
+  if (!ciziZivot.ok) throw new Error("souběžný dokument není platný");
+  soubeh.podstrcit(ciziZivot.dokument);
+  const staryPrikaz = await provestPrikazSpoluprace(
+    soubeh.io,
+    { typ: "novyZivot", mistoId: misto.id, generace: G1, predchozi: null, cas: CAS },
+    klasifikace,
+  );
+  overit(
+    "starší souběžný zápis nevrátí dřívější generaci",
+    staryPrikaz.stav === "ulozeno" &&
+      staryPrikaz.bezeZmeny &&
+      zaznam(soubeh.dokument(), misto.id)?.generace === G2,
+  );
+  const rozhodnutiZpatky = rozhodnoutSpolupraci(soubeh.dokument(), {
+    typ: "novyZivot",
+    mistoId: misto.id,
+    generace: G1,
+    predchozi: G3,
+    cas: CAS,
+  });
+  overit(
+    "rozhodnutí staršího života dokument nemění",
+    rozhodnutiZpatky.typ === "hotovo" && zaznam(rozhodnutiZpatky.dokument, misto.id)?.generace === G2,
+  );
+
+  const preruseni = pametSpoluprace();
+  preruseni.vyjimkaPoZapisu();
+  const potvrzeno = await provestPrikazSpoluprace(
+    preruseni.io,
+    { typ: "novyZivot", mistoId: misto.id, generace: G1, predchozi: null, cas: CAS },
+    klasifikace,
+  );
+  overit(
+    "zápis, jehož odpověď se ztratí, se potvrdí dalším čtením",
+    potvrzeno.stav === "ulozeno" && zaznam(preruseni.dokument(), misto.id)?.generace === G1,
+  );
+  const predSite = JSON.stringify(preruseni.dokument());
+  preruseni.selhatPristi();
+  const sitSelhala = await provestPrikazSpoluprace(
+    preruseni.io,
+    { typ: "novyZivot", mistoId: misto.id, generace: G2, predchozi: G1, cas: CAS_DALSI },
+    klasifikace,
+  );
+  overit(
+    "selhání zápisu ponechá předchozí dokument",
+    sitSelhala.stav === "nedostupne" && JSON.stringify(preruseni.dokument()) === predSite,
+  );
+
+  const bezMista = pametMist();
+  const bezZapisu = pametSpoluprace();
+  const kontaktBezMista = await ulozitKontaktMista(
+    bezMista.io,
+    bezZapisu.io,
+    misto.id,
+    { telefon: TELEFON, poznamka: null, overeniKontaktu: null },
+    { generace: () => G1 },
+  );
+  overit(
+    "kontakt bez existujícího místa se nezapíše",
+    kontaktBezMista.stav === "neplatne" && bezZapisu.zapisu() === 0,
+  );
+
+  const verejne = mista.dokument() ? verejnyPohledNaKole(mista.dokument() as NaKoleDokument) : null;
+  const textVerejny = JSON.stringify(verejne);
+  const textMista = JSON.stringify(mista.dokument());
+  const textHistorie = JSON.stringify(historie);
+  const textSpoluprace = JSON.stringify(spoluprace.dokument());
+  overit(
+    "veřejný výřez, dokument míst a Učení neobsahují kontakt ani identifikátor",
+    textVerejny !== undefined &&
+      !textVerejny.includes(TELEFON) &&
+      !textVerejny.includes(POZNAMKA) &&
+      !textVerejny.includes(T1) &&
+      !textVerejny.includes(T2) &&
+      !textMista.includes(TELEFON) &&
+      !textMista.includes(T1) &&
+      !textHistorie.includes(TELEFON) &&
+      !textHistorie.includes(POZNAMKA) &&
+      !textHistorie.includes(T1) &&
+      !textHistorie.includes(G1) &&
+      textSpoluprace.includes(TELEFON),
+  );
+  const mistoSTelefone = validovatNaKoleDokument({
+    verze: NA_KOLE_VERZE_DOKUMENTU,
+    mista: [{ ...misto, telefon: TELEFON }],
+  });
+  const historieSTelefone = parsovatNaKoleHistorii({
+    verze: 1,
+    zaznamy: [{ cas: CAS, typ: "ulozeni", id: misto.id, misto: { ...misto, telefon: TELEFON } }],
+  });
+  const spolupraceJakoMisto = validovatNaKoleDokument(spoluprace.dokument());
+  overit(
+    "kontakt nejde vložit do místa, Učení ani zálohy zastávek",
+    !mistoSTelefone.ok && historieSTelefone === null && !spolupraceJakoMisto.ok,
+  );
+
+  const koren = join(import.meta.dirname, "..");
+  const blob = readFileSync(join(koren, "src/lib/na-kole/spoluprace/blob.ts"), "utf8");
+  const sit = readFileSync(join(koren, "src/lib/na-kole/admin/mista-sit.ts"), "utf8");
+  const slozka = textSlozky(join(koren, "src/lib/na-kole/spoluprace"));
+  overit(
+    "blob spolupráce je soukromý, v testovacím úložišti a mimo dokument míst",
+    blob.includes('access: "private"') &&
+      !blob.includes('access: "public"') &&
+      blob.includes("vyzadovatTestovaciBeh") &&
+      blob.includes("SPOLUPRACE_CESTA") &&
+      !blob.includes("@vercel/blob") &&
+      !blob.includes("console.") &&
+      !slozka.includes("console.") &&
+      (SPOLUPRACE_CESTA as string) !== NA_KOLE_CESTA_DOKUMENTU &&
+      (SPOLUPRACE_CESTA as string) !== NA_KOLE_CESTA_HISTORIE &&
+      !(SPOLUPRACE_CESTA as string).startsWith(NA_KOLE_PREFIX_ZALOH) &&
+      !tykaSeFacebookoveKarty({ pathname: SPOLUPRACE_CESTA }),
+  );
+  overit(
+    "úprava místa spolupráci nevolá, založení a odstranění ano",
+    teloFunkce(sit, "ulozitUpravuMista").includes("prikazNahraditMisto") &&
+      !teloFunkce(sit, "ulozitUpravuMista").includes("Spoluprace") &&
+      teloFunkce(sit, "ulozitNoveMisto").includes("zalozitMistoSNovymZivotem") &&
+      teloFunkce(sit, "odstranitMisto").includes("odstranitMistoAZneplatnitOdkazy"),
+  );
+  const zakazane = ["src/lib/na-kole/historie", "src/lib/na-kole/zaloha", "src/components", "src/app/api", "src/lib/brana/analytika"];
+  overit(
+    "Učení, zálohy, komponenty, API a analytika spolupráci neimportují",
+    zakazane.every((adresar) => !textSlozky(join(koren, adresar)).includes("na-kole/spoluprace")),
+  );
+  overit(
+    "administrace spolupráce vyžaduje přihlášení a testovací běh",
+    readFileSync(join(koren, "src/lib/na-kole/spoluprace/sit.ts"), "utf8").includes("jenProSpravce") &&
+      readFileSync(join(koren, "src/lib/na-kole/spoluprace/sit.ts"), "utf8").includes("jeNaKoleTestovaciBeh"),
+  );
+
+  console.log("Spolupráce NA KOLE: vše prošlo.");
+}
+
+hlavni().catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : "Ověření spolupráce selhalo.");
+  process.exitCode = 1;
+});

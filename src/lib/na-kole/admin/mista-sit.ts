@@ -1,18 +1,21 @@
 import "server-only";
 
 import { jeAdminPrihlasen } from "@/lib/autentizace";
+import { zaznamenatNaKoleHistorii } from "@/lib/na-kole/historie/blob";
 import type { NaKoleMisto } from "@/lib/na-kole/model";
 import { jeNaKoleTestovaciBeh } from "@/lib/na-kole/pojistka-blob";
+import { nahodnyKlic } from "@/lib/na-kole/spoluprace/nahoda";
+import { vytvoritBlobSpoluprace } from "@/lib/na-kole/spoluprace/blob";
+import {
+  odstranitMistoAZneplatnitOdkazy,
+  zalozitMistoSNovymZivotem,
+} from "@/lib/na-kole/spoluprace/zivot-mista";
 import {
   nacistUlozenyNaKoleDokument,
   ulozitNaKolePrikaz,
+  vytvoritBlobUlozisteNaKole,
 } from "@/lib/na-kole/uloziste/blob";
-import {
-  prikazOdebratMisto,
-  prikazNahraditMisto,
-  prikazZalozitMisto,
-  prikazZmenitVyber,
-} from "@/lib/na-kole/uloziste/prikazy";
+import { prikazNahraditMisto, prikazZmenitVyber } from "@/lib/na-kole/uloziste/prikazy";
 import type { NaKoleAkceVyberu } from "@/lib/na-kole/vyber";
 import type {
   NacteniNaKoleDokumentu,
@@ -43,7 +46,13 @@ export async function nacistMistaProSpravu(): Promise<VysledekCteniMist> {
 export async function ulozitNoveMisto(
   misto: NaKoleMisto,
 ): Promise<VysledekNaKoleZapisu | OdmitnutyPristupAdmin | { stav: "nedostupne"; hlaska: string }> {
-  return vTestu(() => ulozitNaKolePrikaz(prikazZalozitMisto(misto)));
+  return vTestu(() =>
+    zalozitMistoSNovymZivotem(vytvoritBlobUlozisteNaKole(), vytvoritBlobSpoluprace(), misto, {
+      generace: nahodnyKlic,
+      ted: () => new Date().toISOString(),
+      historie: { zaznamenat: zaznamenatNaKoleHistorii },
+    }),
+  );
 }
 
 export async function ulozitUpravuMista(
@@ -63,5 +72,17 @@ export async function ulozitZmenuVyberu(
 export async function odstranitMisto(
   puvodni: NaKoleMisto,
 ): Promise<VysledekNaKoleZapisu | OdmitnutyPristupAdmin | { stav: "nedostupne"; hlaska: string }> {
-  return vTestu(() => ulozitNaKolePrikaz(prikazOdebratMisto(puvodni.id, puvodni)));
+  return vTestu(() =>
+    odstranitMistoAZneplatnitOdkazy(vytvoritBlobUlozisteNaKole(), vytvoritBlobSpoluprace(), puvodni, {
+      ted: () => new Date().toISOString(),
+      historie: { zaznamenat: zaznamenatNaKoleHistorii },
+    }),
+  );
 }
+
+export {
+  nacistSpolupraciProSpravu,
+  ulozitKontaktProSpravu,
+  vytvoritIdentifikatorProSpravu,
+  zneplatnitIdentifikatorProSpravu,
+} from "@/lib/na-kole/spoluprace/sit";
