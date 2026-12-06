@@ -4,7 +4,11 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { BranaDatum } from "@/lib/brana/cas";
 import { UpozorneniHistorie } from "@/components/na-kole/admin/UpozorneniHistorie";
-import { filtrovatMista, seraditMistaAbecedne } from "@/lib/na-kole/admin/mista";
+import {
+  filtrovatMista,
+  odkazZdrojeKOtevreni,
+  seraditMistaAbecedne,
+} from "@/lib/na-kole/admin/mista";
 import { naKoleAdminCesta } from "@/lib/na-kole/admin/sekce";
 import { NA_KOLE_POHLEDY, type NaKolePohled } from "@/lib/na-kole/pohledy";
 import type { NaKoleMisto } from "@/lib/na-kole/model";
@@ -44,6 +48,19 @@ function adresaPohledu(pohled: NaKolePohled, hledani: string): string {
 
 function adresaMista(id: string, hledani: string, pohled: NaKolePohled): string {
   return `${naKoleAdminCesta(`sprava/mista/${id}`)}?${parametryNavratu(hledani, pohled).toString()}`;
+}
+
+function otevreneZdroje(misto: NaKoleMisto): { id: string; nazev: string; odkaz: string }[] {
+  const vysledek: { id: string; nazev: string; odkaz: string }[] = [];
+  for (const zdroj of misto.zdroje) {
+    if (zdroj.odkaz === null) continue;
+    const odkaz = odkazZdrojeKOtevreni(zdroj.odkaz);
+    if (odkaz === null) continue;
+    const nazev = zdroj.nazev.trim();
+    if (nazev === "") continue;
+    vysledek.push({ id: zdroj.id, nazev, odkaz });
+  }
+  return vysledek;
 }
 
 export function SeznamMist({
@@ -105,47 +122,69 @@ export function SeznamMist({
         </p>
       ) : (
         <ul className="mt-2 w-full min-w-0 max-w-[600px] divide-y divide-text-velmiJemny/15">
-          {zobrazena.map((misto) => (
-            <li key={misto.id} id={`misto-${misto.id}`} className="scroll-mt-28">
-              <Link
-                href={adresaMista(misto.id, hledani, pohled)}
-                className={`flex min-h-11 min-w-0 items-center gap-2 py-1 ${
-                  misto.verejne ? "" : "text-text-jemny nk-misto-skryte"
-                }`}
-              >
-                <span
-                  className="inline-block h-2 w-2 shrink-0 rounded-full"
-                  style={{ backgroundColor: BARVY[misto.kategorieNarocnosti] }}
-                  aria-hidden
-                />
-                <span className="min-w-0 flex-1">
-                  <span className={`block truncate text-sm ${misto.verejne ? "text-text" : "text-text-jemny"}`}>
-                    {misto.vyber.zarazeno ? (
-                      <span aria-label="ve Výběru" className="mr-1">
-                        ★
+          {zobrazena.map((misto) => {
+            const zdroje = otevreneZdroje(misto);
+            return (
+              <li key={misto.id} id={`misto-${misto.id}`} className="scroll-mt-28">
+                <Link
+                  href={adresaMista(misto.id, hledani, pohled)}
+                  className={`flex min-h-11 min-w-0 items-center gap-2 py-1 ${
+                    misto.verejne ? "" : "text-text-jemny nk-misto-skryte"
+                  }`}
+                >
+                  <span
+                    className="inline-block h-2 w-2 shrink-0 rounded-full"
+                    style={{ backgroundColor: BARVY[misto.kategorieNarocnosti] }}
+                    aria-hidden
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className={`block truncate text-sm ${misto.verejne ? "text-text" : "text-text-jemny"}`}>
+                      {misto.vyber.zarazeno ? (
+                        <span aria-label="ve Výběru" className="mr-1">
+                          ★
+                        </span>
+                      ) : null}
+                      {misto.nazev}
+                      {misto.interniLokalita ? (
+                        <span className="font-light text-text-jemny"> · {misto.interniLokalita}</span>
+                      ) : null}
+                      <span className="sr-only">
+                        {`, náročnost ${misto.kategorieNarocnosti}, ${NAROCNOST[misto.kategorieNarocnosti]}`}
                       </span>
-                    ) : null}
-                    {misto.nazev}
-                    {misto.interniLokalita ? (
-                      <span className="font-light text-text-jemny"> · {misto.interniLokalita}</span>
-                    ) : null}
-                    <span className="sr-only">
-                      {`, náročnost ${misto.kategorieNarocnosti}, ${NAROCNOST[misto.kategorieNarocnosti]}`}
+                    </span>
+                    <span className="block text-sm text-text-jemny">
+                      {radkyPohledu(misto, pohled, dnes).join(" · ")}
                     </span>
                   </span>
-                  <span className="block text-sm text-text-jemny">
-                    {radkyPohledu(misto, pohled, dnes).join(" · ")}
+                  {misto.verejne ? null : (
+                    <span className="shrink-0 text-sm text-text-jemny">Skryté</span>
+                  )}
+                  <span className="shrink-0 text-sm text-text-velmiJemny" aria-hidden>
+                    ›
                   </span>
-                </span>
-                {misto.verejne ? null : (
-                  <span className="shrink-0 text-sm text-text-jemny">Skryté</span>
+                </Link>
+                {zdroje.length === 0 ? null : (
+                  <div
+                    className={
+                      misto.verejne ? "nk-misto-zdroje" : "nk-misto-zdroje nk-misto-skryte"
+                    }
+                  >
+                    {zdroje.map((zdroj) => (
+                      <a
+                        key={zdroj.id}
+                        href={zdroj.odkaz}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="nk-misto-zdroj"
+                      >
+                        {zdroj.nazev}
+                      </a>
+                    ))}
+                  </div>
                 )}
-                <span className="shrink-0 text-sm text-text-velmiJemny" aria-hidden>
-                  ›
-                </span>
-              </Link>
-            </li>
-          ))}
+              </li>
+            );
+          })}
         </ul>
       )}
     </section>
