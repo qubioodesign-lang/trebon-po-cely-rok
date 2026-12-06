@@ -1,3 +1,4 @@
+import { odeslatCekajiciAkce, zaznamenatAkciNaKole } from "./akce";
 import { jeBranaAnalytikaVyloucena } from "@/lib/brana/analytika/vylouceni-zarizeni";
 import { oznacitOdchodNaKole, type UlozisteNavstevy } from "./navsteva";
 import { novyDokladAnalytiky, odeslatTeloAnalytiky, panelNavstevy, zahajitNavstevu } from "./odeslani";
@@ -275,7 +276,15 @@ export function spustitMereniNaKole(pohled: PohledAnalytiky): () => void {
     zmeritProchazeni("scroll");
   };
 
+  const priKliknuti = (udalost: Event) => {
+    const cil = udalost.target;
+    if (!(cil instanceof Element) || !cil.closest(".na-kole-spendlik")) return;
+    void zaznamenatAkciNaKole("spendlik").catch(() => undefined);
+  };
+
   void zacit().catch(() => undefined);
+  void odeslatCekajiciAkce().catch(() => undefined);
+  document.addEventListener("click", priKliknuti);
   document.addEventListener("visibilitychange", priViditelnosti);
   window.addEventListener("blur", priRozmazani);
   window.addEventListener("focus", priFokusu);
@@ -286,6 +295,7 @@ export function spustitMereniNaKole(pohled: PohledAnalytiky): () => void {
   return () => {
     zruseno = true;
     window.clearInterval(casovac);
+    document.removeEventListener("click", priKliknuti);
     document.removeEventListener("visibilitychange", priViditelnosti);
     window.removeEventListener("blur", priRozmazani);
     window.removeEventListener("focus", priFokusu);

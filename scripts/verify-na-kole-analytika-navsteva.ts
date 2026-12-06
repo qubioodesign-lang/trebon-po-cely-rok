@@ -144,6 +144,8 @@ function ostatniJsouNula(den: DenAnalytiky): boolean {
     spusteni: { ikona: 0, prohlizec: 0 },
     zarizeni: { ...prazdny.zarizeni },
     oblast: { ...prazdny.oblast },
+    zdroje: { ...prazdny.zdroje },
+    qrDesktop: 0,
   };
   return JSON.stringify(kopie) === JSON.stringify(prazdny);
 }
@@ -267,7 +269,8 @@ function hlavni(): void {
   overit("zařízení v těle se odmítne", cistTeloNavstevy({ ...telo(), zarizeni: "android" }), null);
   overit("User-Agent v těle se odmítne", cistTeloNavstevy({ ...telo(), userAgent: HONOR }), null);
   overit("čas odesílatele se odmítne", cistTeloNavstevy({ ...telo(), okamzik: TED.toISOString() }), null);
-  overit("zdroj návštěvy se odmítne", cistTeloNavstevy({ ...telo(), zdroj: "qr" }), null);
+  overit("neznámý zdroj návštěvy se odmítne", cistTeloNavstevy({ ...telo(), zdroj: "facebook" }), null);
+  overit("QR jako zdroj návštěvy se přijme", cistTeloNavstevy({ ...telo(), zdroj: "qr" })?.zdroj, "qr");
   overit("jiná událost se odmítne", cistTeloNavstevy({ ...telo(), typ: "pohled" }), null);
   overit("krátký doklad se odmítne", cistTeloNavstevy({ ...telo(), doklad: "abc" }), null);
   overit("velké tělo se odmítne", teloPresahujeLimit("x".repeat(1025)));

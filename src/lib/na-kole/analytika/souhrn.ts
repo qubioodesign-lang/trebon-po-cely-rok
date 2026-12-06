@@ -17,7 +17,11 @@ export type SkupinaSouhrnu = {
   radky: RadekSouhrnu[];
 };
 
-/** Pohledy, scrollování a doba. Průměr je celočíselný podíl a při nule se nepočítá. */
+function podil(citatel: number, jmenovatel: number): number | string {
+  return jmenovatel > 0 ? Math.trunc(citatel / jmenovatel) : "není";
+}
+
+/** Pohledy, scrollování, doba a akce. Průměr je celočíselný podíl a při nule se nepočítá. */
 export function skupinyDnesnihoChovani(den: DenAnalytiky): SkupinaSouhrnu[] {
   return [
     {
@@ -41,8 +45,37 @@ export function skupinyDnesnihoChovani(den: DenAnalytiky): SkupinaSouhrnu[] {
         { nazev: "Návštěvy s dobou", hodnota: den.dobaSetrvaniPocet },
         {
           nazev: "Průměr (ms)",
-          hodnota: den.dobaSetrvaniPocet > 0 ? Math.trunc(den.dobaSetrvaniSoucetMs / den.dobaSetrvaniPocet) : "není",
+          hodnota: podil(den.dobaSetrvaniSoucetMs, den.dobaSetrvaniPocet),
         },
+      ],
+    },
+    {
+      nazev: "Špendlíky",
+      radky: [
+        { nazev: "Kliknutí", hodnota: den.spendlikKlik },
+        { nazev: "Průměr na návštěvu", hodnota: podil(den.spendlikKlik, den.navstevy) },
+      ],
+    },
+    {
+      nazev: "Nakouknout do Třeboně",
+      radky: [
+        { nazev: "Prokliky", hodnota: den.nakouknout },
+        { nazev: "Podíl k návštěvám", hodnota: podil(den.nakouknout, den.navstevy) },
+      ],
+    },
+    {
+      nazev: "Sdílení",
+      radky: [{ nazev: "Stisknutí tlačítka", hodnota: den.sdileniKlik }],
+    },
+    {
+      nazev: "Zdroje návštěv",
+      radky: [
+        { nazev: "QR", hodnota: den.zdroje.qr },
+        { nazev: "Desktopový QR", hodnota: den.qrDesktop },
+        { nazev: "Sdílený odkaz", hodnota: den.zdroje.sdileni },
+        { nazev: "trebondnes.cz", hodnota: den.zdroje.trebondnes },
+        { nazev: "Jiný rozpoznaný zdroj", hodnota: den.zdroje.ostatni },
+        { nazev: "Nerozpoznáno", hodnota: den.zdroje.nerozpoznano },
       ],
     },
   ];

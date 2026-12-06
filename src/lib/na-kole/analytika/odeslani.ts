@@ -9,6 +9,7 @@ import {
   zjistitSpusteni,
   type UlozisteNavstevy,
 } from "./navsteva";
+import { rozpoznatZdrojNavstevyNaKole, type ZdrojNavstevyNaKole } from "./zdroj";
 import { rozhodnoutOtevreniPohleduNaKole, vratitPohledNaKole } from "./pohled";
 import type { PohledAnalytiky } from "./typy";
 
@@ -74,6 +75,7 @@ function telo(
   doklad: string,
   druh: "novy" | "vracejici" | undefined,
   pohled?: { pohled: string; raz: "prvni" | "dalsi" },
+  zdroj?: ZdrojNavstevyNaKole | null,
 ): string {
   const zaklad: {
     typ: "navsteva";
@@ -82,6 +84,8 @@ function telo(
     navstevnik?: typeof druh;
     pohled?: string;
     raz?: "prvni" | "dalsi";
+    zdroj?: "qr" | "sdileni" | "trebondnes";
+    qrDesktop?: true;
   } = {
     typ: "navsteva",
     spusteni,
@@ -91,6 +95,10 @@ function telo(
   if (pohled) {
     zaklad.pohled = pohled.pohled;
     zaklad.raz = pohled.raz;
+  }
+  if (zdroj) {
+    zaklad.zdroj = zdroj.zdroj;
+    if (zdroj.zdroj === "qr" && zdroj.qrDesktop) zaklad.qrDesktop = true;
   }
   return JSON.stringify(zaklad);
 }
@@ -159,6 +167,12 @@ export async function zahajitNavstevu(ted: number, pohled: PohledAnalytiky): Pro
 
   const otevreni = rozhodnoutOtevreniPohleduNaKole(uloziste, pohled, true);
   const druh = nacistDruhNavstevnikaNaKole(trvale());
+  let zdroj: ZdrojNavstevyNaKole | null = null;
+  try {
+    zdroj = rozpoznatZdrojNavstevyNaKole(window.location.search);
+  } catch {
+    zdroj = null;
+  }
   const vysledek = await odeslatJednou(
     odeslat,
     telo(
@@ -166,6 +180,7 @@ export async function zahajitNavstevu(ted: number, pohled: PohledAnalytiky): Pro
       rozhodnuti.doklad,
       druh,
       otevreni ? { pohled: otevreni.pohled, raz: otevreni.raz } : undefined,
+      zdroj,
     ),
   );
   if (vysledek === "neautorizovano") {

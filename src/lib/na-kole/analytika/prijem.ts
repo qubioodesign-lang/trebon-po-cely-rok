@@ -15,6 +15,13 @@ export type TeloNavstevy = {
   doklad: string;
   pohled?: PohledAnalytiky;
   raz?: "prvni" | "dalsi";
+  zdroj?: "qr" | "sdileni" | "trebondnes";
+  qrDesktop?: true;
+};
+
+export type TeloAkce = {
+  typ: "spendlik" | "nakouknout" | "sdileni";
+  doklad: string;
 };
 
 export type TeloPohledu = {
@@ -38,7 +45,7 @@ export type TeloSetrvani = {
   doklad: string;
 };
 
-export type UdalostAnalytiky = TeloNavstevy | TeloPohledu | TeloProchazeni | TeloSetrvani;
+export type UdalostAnalytiky = TeloNavstevy | TeloPohledu | TeloProchazeni | TeloSetrvani | TeloAkce;
 
 function jePohled(hodnota: unknown): hodnota is PohledAnalytiky {
   return typeof hodnota === "string" && (ANALYTIKA_POHLEDY as readonly string[]).includes(hodnota);
@@ -56,11 +63,13 @@ export function cistTeloNavstevy(raw: unknown): TeloNavstevy | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const zdroj = raw as Record<string, unknown>;
   const klice = Object.keys(zdroj);
-  const povolene = ["typ", "spusteni", "navstevnik", "doklad", "pohled", "raz"];
+  const povolene = ["typ", "spusteni", "navstevnik", "doklad", "pohled", "raz", "zdroj", "qrDesktop"];
   if (!klice.includes("typ") || !klice.includes("spusteni") || !klice.includes("doklad")) return null;
   if (klice.some((klic) => !povolene.includes(klic))) return null;
   const maPohled = zdroj.pohled !== undefined || zdroj.raz !== undefined;
   if (maPohled && (!jePohled(zdroj.pohled) || !jeRaz(zdroj.raz))) return null;
+  const maZdroj = zdroj.zdroj !== undefined || zdroj.qrDesktop !== undefined;
+  if (maZdroj && !jeZdrojNavstevy(zdroj.zdroj, zdroj.qrDesktop)) return null;
   if (zdroj.typ !== "navsteva") return null;
   if (zdroj.spusteni !== "ikona" && zdroj.spusteni !== "prohlizec") return null;
   if (!jeDokladNavstevy(zdroj.doklad)) return null;
@@ -80,7 +89,20 @@ export function cistTeloNavstevy(raw: unknown): TeloNavstevy | null {
     telo.pohled = zdroj.pohled;
     telo.raz = zdroj.raz;
   }
+  if (jeZdrojNavstevy(zdroj.zdroj, zdroj.qrDesktop)) {
+    telo.zdroj = zdroj.zdroj;
+    if (zdroj.qrDesktop === true) telo.qrDesktop = true;
+  }
   return telo;
+}
+
+function jeZdrojNavstevy(
+  zdroj: unknown,
+  qrDesktop: unknown,
+): zdroj is "qr" | "sdileni" | "trebondnes" {
+  if (zdroj !== "qr" && zdroj !== "sdileni" && zdroj !== "trebondnes") return false;
+  if (qrDesktop === undefined) return true;
+  return zdroj === "qr" && qrDesktop === true;
 }
 
 export function cistUdalostAnalytiky(raw: unknown): UdalostAnalytiky | null {
@@ -90,7 +112,20 @@ export function cistUdalostAnalytiky(raw: unknown): UdalostAnalytiky | null {
   if (zdroj.typ === "pohled") return cistPohled(zdroj);
   if (zdroj.typ === "prochazeni") return cistProchazeni(zdroj);
   if (zdroj.typ === "setrvani") return cistSetrvani(zdroj);
+  if (jeAkce(zdroj.typ)) return cistAkci(zdroj);
   return null;
+}
+
+function jeAkce(hodnota: unknown): hodnota is TeloAkce["typ"] {
+  return hodnota === "spendlik" || hodnota === "nakouknout" || hodnota === "sdileni";
+}
+
+function cistAkci(zdroj: Record<string, unknown>): TeloAkce | null {
+  const klice = Object.keys(zdroj);
+  if (!["typ", "doklad"].every((klic) => klice.includes(klic))) return null;
+  if (klice.some((klic) => !["typ", "doklad"].includes(klic))) return null;
+  if (!jeAkce(zdroj.typ) || !jeDokladNavstevy(zdroj.doklad)) return null;
+  return { typ: zdroj.typ, doklad: zdroj.doklad };
 }
 
 function cistPohled(zdroj: Record<string, unknown>): TeloPohledu | null {
@@ -136,6 +171,8 @@ export function prirustekZNavstevy(
     zarizeni: { [zarizeni]: 1 },
     oblast: { [oblast]: 1 },
     pohledy: telo.pohled && telo.raz ? { [telo.pohled]: { [telo.raz]: 1 } } : undefined,
+    zdroje: telo.zdroj ? { [telo.zdroj]: 1 } : { nerozpoznano: 1 },
+    qrDesktop: telo.zdroj === "qr" && telo.qrDesktop ? 1 : 0,
   });
 }
 
@@ -156,8 +193,13 @@ export function prirustekZUdalosti(
       prochazeni: { [udalost.pohled]: { [udalost.metrika]: 1 } },
     });
   }
-  return sestavitPrirustek(okamzik, {
-    dobaSetrvaniSoucetMs: udalost.ms,
-    dobaSetrvaniPocet: udalost.pocet,
-  });
+  if (udalost.typ === "setrvani") {
+    return sestavitPrirustek(okamzik, {
+      dobaSetrvaniSoucetMs: udalost.ms,
+      dobaSetrvaniPocet: udalost.pocet,
+    });
+  }
+  if (udalost.typ === "spendlik") return sestavitPrirustek(okamzik, { spendlikKlik: 1 });
+  if (udalost.typ === "nakouknout") return sestavitPrirustek(okamzik, { nakouknout: 1 });
+  return sestavitPrirustek(okamzik, { sdileniKlik: 1 });
 }

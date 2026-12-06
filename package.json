@@ -35,7 +35,8 @@
     "test:na-kole-facebook": "npx tsx scripts/verify-na-kole-facebook.ts",
     "test:na-kole-analytika": "npx tsx scripts/verify-na-kole-analytika.ts",
     "test:na-kole-analytika-navsteva": "npx tsx scripts/verify-na-kole-analytika-navsteva.ts",
-    "test:na-kole-analytika-chovani": "npx tsx scripts/verify-na-kole-analytika-chovani.ts"
+    "test:na-kole-analytika-chovani": "npx tsx scripts/verify-na-kole-analytika-chovani.ts",
+    "test:na-kole-analytika-akce": "npx tsx scripts/verify-na-kole-analytika-akce.ts"
   },
   "dependencies": {
     "@vercel/blob": "^2.4.0",
