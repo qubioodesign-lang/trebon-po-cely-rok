@@ -12,9 +12,18 @@ export type TerminKontaktuNastaveni = {
   den: number;
 };
 
+export type StavSouhrnu = "rezervovano" | "odeslano";
+
+/** Evidence jednoho souhrnného slotu. Starší slot další termín neblokuje. */
+export type PosledniSouhrn = {
+  slot: string;
+  stav: StavSouhrnu;
+};
+
 export type UpozorneniDokument = {
   verze: typeof UPOZORNENI_VERZE;
   terminKontaktu: TerminKontaktuNastaveni;
+  posledniSouhrn?: PosledniSouhrn;
 };
 
 export const MESICE_KONTAKTU = [

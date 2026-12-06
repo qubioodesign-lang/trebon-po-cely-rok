@@ -9,7 +9,7 @@ import {
   HLASKA_TERMIN_POSKOZENY,
   type UpozorneniDokument,
 } from "./typy";
-import { dokumentTerminu, jePlatnyTerminKontaktu, stejnyTermin, validovatUpozorneni } from "./validace";
+import { jePlatnyTerminKontaktu, sestavitDokumentUpozorneni, stejnyDokument, validovatUpozorneni } from "./validace";
 
 /**
  * Čtyři výsledky čtení. Chybějící dokument zůstane chybějící.
@@ -68,8 +68,9 @@ function jeKonflikt(error: unknown): boolean {
 }
 
 /**
- * Jedna podmíněná výměna termínu. Poškozený dokument se nepřepisuje.
- * Jiná značka než ta, kterou redaktor viděl, zápis zastaví.
+ * Podmíněná výměna termínu. Evidenci souhrnu ponechá.
+ * Když se mezi čtením a zápisem změnila jen evidence, zkusí termín znovu.
+ * Poškozený dokument ani cizí termín se nepřepisuje.
  */
 export async function ulozitTermin(
   io: UpozorneniIo,
@@ -80,40 +81,66 @@ export async function ulozitTermin(
   if (!jePlatnyTerminKontaktu(mesic, den)) {
     return { stav: "neplatne", hlaska: HLASKA_TERMIN_NEPLATNY };
   }
-  const cteni = await bezpecneNacist(io);
-  if (cteni.stav === "nedostupne") return { stav: "nedostupne", hlaska: HLASKA_TERMIN_NEDOSTUPNE };
-  if (cteni.stav === "neplatny") return { stav: "neplatnyDokument", hlaska: HLASKA_TERMIN_POSKOZENY };
 
-  const cil = dokumentTerminu(mesic, den);
-  const overeno = validovatUpozorneni(cil);
-  if (!overeno.ok) return { stav: "neplatne", hlaska: HLASKA_TERMIN_NEPLATNY };
+  let ocekavany = ocekavanyEtag;
+  let puvodni: { mesic: number; den: number } | null | undefined;
 
-  if (cteni.stav === "platny" && stejnyTermin(cteni.dokument, cil)) {
-    return { stav: "ulozeno", dokument: cteni.dokument, etag: cteni.etag, bezeZmeny: true };
-  }
-  if (cteni.stav === "neexistuje" && ocekavanyEtag !== null) {
-    return { stav: "konflikt", hlaska: HLASKA_TERMIN_KONFLIKT };
-  }
-  if (cteni.stav === "platny" && cteni.etag !== ocekavanyEtag) {
-    return { stav: "konflikt", hlaska: HLASKA_TERMIN_KONFLIKT };
-  }
+  for (let pokus = 1; pokus <= 4; pokus += 1) {
+    const cteni = await bezpecneNacist(io);
+    if (cteni.stav === "nedostupne") return { stav: "nedostupne", hlaska: HLASKA_TERMIN_NEDOSTUPNE };
+    if (cteni.stav === "neplatny") return { stav: "neplatnyDokument", hlaska: HLASKA_TERMIN_POSKOZENY };
 
-  const etagZapisu = cteni.stav === "platny" ? cteni.etag : null;
-  try {
-    const zapsano = await io.ulozit(overeno.dokument, etagZapisu);
-    if (typeof zapsano.etag === "string" && zapsano.etag.trim() !== "") {
-      return { stav: "ulozeno", dokument: overeno.dokument, etag: zapsano.etag, bezeZmeny: false };
+    const souhrn = cteni.stav === "platny" ? cteni.dokument.posledniSouhrn : undefined;
+    const cil = sestavitDokumentUpozorneni(mesic, den, souhrn);
+    const overeno = validovatUpozorneni(cil);
+    if (!overeno.ok) return { stav: "neplatne", hlaska: HLASKA_TERMIN_NEPLATNY };
+
+    if (cteni.stav === "platny" && stejnyDokument(cteni.dokument, overeno.dokument)) {
+      return { stav: "ulozeno", dokument: cteni.dokument, etag: cteni.etag, bezeZmeny: true };
     }
-    return potvrditNebo(io, overeno.dokument, { stav: "nepotvrzeno", hlaska: HLASKA_TERMIN_NEPOTVRZENO });
-  } catch (error) {
-    const poChybe = await potvrditNebo(io, overeno.dokument, {
-      stav: "nedostupne",
-      hlaska: HLASKA_TERMIN_NEDOSTUPNE,
-    });
-    if (poChybe.stav === "ulozeno" || poChybe.stav === "neplatnyDokument") return poChybe;
-    if (jeKonflikt(error)) return { stav: "konflikt", hlaska: HLASKA_TERMIN_KONFLIKT };
-    return { stav: "nedostupne", hlaska: HLASKA_TERMIN_NEDOSTUPNE };
+    if (cteni.stav === "neexistuje" && ocekavany !== null) {
+      return { stav: "konflikt", hlaska: HLASKA_TERMIN_KONFLIKT };
+    }
+    if (cteni.stav === "platny" && cteni.etag !== ocekavany) {
+      const termin = cteni.dokument.terminKontaktu;
+      const uzJeCil = termin.mesic === mesic && termin.den === den;
+      const puvodniZustal =
+        puvodni !== undefined && puvodni !== null && termin.mesic === puvodni.mesic && termin.den === puvodni.den;
+      if (puvodniZustal) {
+        ocekavany = cteni.etag;
+      } else if (uzJeCil) {
+        return { stav: "ulozeno", dokument: cteni.dokument, etag: cteni.etag, bezeZmeny: true };
+      } else {
+        return { stav: "konflikt", hlaska: HLASKA_TERMIN_KONFLIKT };
+      }
+    }
+
+    if (puvodni === undefined) {
+      puvodni =
+        cteni.stav === "platny"
+          ? { mesic: cteni.dokument.terminKontaktu.mesic, den: cteni.dokument.terminKontaktu.den }
+          : null;
+    }
+
+    const etagZapisu = cteni.stav === "platny" ? cteni.etag : null;
+    try {
+      const zapsano = await io.ulozit(overeno.dokument, etagZapisu);
+      if (typeof zapsano.etag === "string" && zapsano.etag.trim() !== "") {
+        return { stav: "ulozeno", dokument: overeno.dokument, etag: zapsano.etag, bezeZmeny: false };
+      }
+      return potvrditNebo(io, overeno.dokument, { stav: "nepotvrzeno", hlaska: HLASKA_TERMIN_NEPOTVRZENO });
+    } catch (error) {
+      const poChybe = await potvrditNebo(io, overeno.dokument, {
+        stav: "nedostupne",
+        hlaska: HLASKA_TERMIN_NEDOSTUPNE,
+      });
+      if (poChybe.stav === "ulozeno" || poChybe.stav === "neplatnyDokument") return poChybe;
+      if (jeKonflikt(error)) continue;
+      return { stav: "nedostupne", hlaska: HLASKA_TERMIN_NEDOSTUPNE };
+    }
   }
+
+  return { stav: "konflikt", hlaska: HLASKA_TERMIN_KONFLIKT };
 }
 
 async function potvrditNebo(
@@ -122,7 +149,7 @@ async function potvrditNebo(
   jinak: VysledekUlozeniTerminu,
 ): Promise<VysledekUlozeniTerminu> {
   const kontrola = await bezpecneNacist(io);
-  if (kontrola.stav === "platny" && stejnyTermin(kontrola.dokument, cil)) {
+  if (kontrola.stav === "platny" && stejnyDokument(kontrola.dokument, cil)) {
     return { stav: "ulozeno", dokument: kontrola.dokument, etag: kontrola.etag, bezeZmeny: false };
   }
   if (kontrola.stav === "neplatny") return { stav: "neplatnyDokument", hlaska: HLASKA_TERMIN_POSKOZENY };
