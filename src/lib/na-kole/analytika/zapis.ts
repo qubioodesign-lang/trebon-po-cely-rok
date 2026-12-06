@@ -1,0 +1,219 @@
+import { BlobPreconditionFailedError } from "@/lib/blob-sit";
+import { priraditOkamzik } from "./prirazeni";
+import {
+  ANALYTIKA_POKUSU_ZAPISU,
+  prazdnyDenAnalytiky,
+  prazdnyMesicAnalytiky,
+  type DenAnalytiky,
+  type MesicAnalytiky,
+} from "./typy";
+import {
+  cistMesic,
+  jePrirustek,
+  pripocistDen,
+  prirustekJePrazdny,
+  type PrirustekDne,
+} from "./validace";
+
+/**
+ * Čtyři výsledky čtení jednoho měsíce.
+ * Chybějící soubor se při čtení nezakládá.
+ * Poškozený obsah se nepřepisuje prázdným ani novým souhrnem.
+ */
+export type CteniMesice =
+  | { stav: "neexistuje" }
+  | { stav: "platny"; dokument: MesicAnalytiky; etag: string }
+  | { stav: "neplatny"; etag: string | null }
+  | { stav: "nedostupne" };
+
+export type AnalytikaIo = {
+  nacist: (mesic: string) => Promise<CteniMesice>;
+  ulozit: (mesic: string, dokument: MesicAnalytiky, etag: string | null) => Promise<{ etag: string }>;
+};
+
+export type VysledekZapisu =
+  | {
+      stav: "ulozeno";
+      mesice: string[];
+      dny: string[];
+      opozdene: string[];
+      etagy: Record<string, string>;
+    }
+  | { stav: "odmitnuto"; duvod: "budoucnost" | "neplatny-okamzik" | "neplatny-prirustek" | "prazdny" }
+  | { stav: "neplatnyDokument"; mesic: string }
+  | { stav: "nedostupne"; mesic: string }
+  | { stav: "konflikt"; mesic: string }
+  | {
+      stav: "castecne";
+      ulozeno: string[];
+      opozdene: string[];
+      problemy: { mesic: string; stav: "neplatnyDokument" | "nedostupne" | "konflikt" | "odmitnuto" }[];
+    };
+
+type PripravenyDen = {
+  mesic: string;
+  den: string;
+  opozdene: boolean;
+  prirustek: DenAnalytiky;
+};
+
+type VysledekMesice =
+  | { stav: "ulozeno"; etag: string }
+  | { stav: "neplatnyDokument" }
+  | { stav: "nedostupne" }
+  | { stav: "konflikt" }
+  | { stav: "odmitnuto" };
+
+function jeKonflikt(error: unknown): boolean {
+  if (error instanceof BlobPreconditionFailedError) return true;
+  if (!(error instanceof Error)) return false;
+  const text = error.message.toLowerCase();
+  return text.includes("already exists") || text.includes("precondition failed");
+}
+
+function klonovatDen(den: DenAnalytiky): DenAnalytiky {
+  return JSON.parse(JSON.stringify(den)) as DenAnalytiky;
+}
+
+function seraditDny(dny: Record<string, DenAnalytiky>): Record<string, DenAnalytiky> {
+  const serazene: Record<string, DenAnalytiky> = {};
+  for (const klic of Object.keys(dny).sort()) {
+    const den = dny[klic];
+    if (den) serazene[klic] = den;
+  }
+  return serazene;
+}
+
+async function bezpecneNacist(io: AnalytikaIo, mesic: string): Promise<CteniMesice> {
+  try {
+    const cteni = await io.nacist(mesic);
+    if (cteni.stav === "platny" && cteni.etag.trim() === "") return { stav: "nedostupne" };
+    if (cteni.stav === "platny") {
+      const overeny = cistMesic(cteni.dokument, mesic);
+      if (!overeny) return { stav: "neplatny", etag: cteni.etag };
+      return { stav: "platny", dokument: overeny, etag: cteni.etag };
+    }
+    return cteni;
+  } catch {
+    return { stav: "nedostupne" };
+  }
+}
+
+function pripravit(polozky: readonly PrirustekDne[], ted: Date): PripravenyDen[] | VysledekZapisu {
+  if (polozky.length === 0) return { stav: "odmitnuto", duvod: "prazdny" };
+  const pripravene: PripravenyDen[] = [];
+  for (const polozka of polozky) {
+    if (!jePrirustek(polozka)) return { stav: "odmitnuto", duvod: "neplatny-prirustek" };
+    const { okamzik: _okamzik, ...prirustek } = polozka;
+    if (prirustekJePrazdny(prirustek)) return { stav: "odmitnuto", duvod: "neplatny-prirustek" };
+    const prirazeni = priraditOkamzik(polozka.okamzik, ted);
+    if (!prirazeni.ok) return { stav: "odmitnuto", duvod: prirazeni.duvod };
+    pripravene.push({
+      mesic: prirazeni.mesic,
+      den: prirazeni.den,
+      opozdene: prirazeni.opozdene,
+      prirustek,
+    });
+  }
+  return pripravene;
+}
+
+async function zapsatMesic(
+  io: AnalytikaIo,
+  mesic: string,
+  polozky: readonly PripravenyDen[],
+): Promise<VysledekMesice> {
+  for (let pokus = 1; pokus <= ANALYTIKA_POKUSU_ZAPISU; pokus += 1) {
+    const cteni = await bezpecneNacist(io, mesic);
+    if (cteni.stav === "nedostupne") return { stav: "nedostupne" };
+    if (cteni.stav === "neplatny") return { stav: "neplatnyDokument" };
+
+    const dokument =
+      cteni.stav === "platny"
+        ? { ...cteni.dokument, dny: { ...cteni.dokument.dny } }
+        : prazdnyMesicAnalytiky(mesic);
+
+    for (const polozka of polozky) {
+      const ulozeny = dokument.dny[polozka.den];
+      const zaklad = ulozeny ? klonovatDen(ulozeny) : prazdnyDenAnalytiky();
+      const soucet = pripocistDen(zaklad, polozka.prirustek);
+      if (!soucet) return { stav: "odmitnuto" };
+      dokument.dny[polozka.den] = soucet;
+    }
+    dokument.dny = seraditDny(dokument.dny);
+    const overeny = cistMesic(dokument, mesic);
+    if (!overeny) return { stav: "odmitnuto" };
+
+    try {
+      const ulozeno = await io.ulozit(mesic, overeny, cteni.stav === "platny" ? cteni.etag : null);
+      if (ulozeno.etag.trim() === "") return { stav: "nedostupne" };
+      return { stav: "ulozeno", etag: ulozeno.etag };
+    } catch (error) {
+      if (jeKonflikt(error)) continue;
+      return { stav: "nedostupne" };
+    }
+  }
+  return { stav: "konflikt" };
+}
+
+/**
+ * Zapíše denní přírůstky. Každý měsíc se čte a přepisuje zvlášť.
+ * Neplatná položka zastaví celou dávku dřív, než se otevře úložiště.
+ */
+export async function zapsatPrirustky(
+  io: AnalytikaIo,
+  polozky: readonly PrirustekDne[],
+  ted: Date,
+): Promise<VysledekZapisu> {
+  const pripravene = pripravit(polozky, ted);
+  if (!Array.isArray(pripravene)) return pripravene;
+
+  const podleMesice = new Map<string, PripravenyDen[]>();
+  for (const polozka of pripravene) {
+    const seznam = podleMesice.get(polozka.mesic) ?? [];
+    seznam.push(polozka);
+    podleMesice.set(polozka.mesic, seznam);
+  }
+
+  const mesice = [...podleMesice.keys()].sort();
+  const etagy: Record<string, string> = {};
+  const ulozeno: string[] = [];
+  const opozdene: string[] = [];
+  const problemy: {
+    mesic: string;
+    stav: "neplatnyDokument" | "nedostupne" | "konflikt" | "odmitnuto";
+  }[] = [];
+
+  for (const mesic of mesice) {
+    const vysledek = await zapsatMesic(io, mesic, podleMesice.get(mesic) ?? []);
+    if (vysledek.stav === "ulozeno") {
+      ulozeno.push(mesic);
+      etagy[mesic] = vysledek.etag;
+      for (const polozka of podleMesice.get(mesic) ?? []) {
+        if (polozka.opozdene) opozdene.push(polozka.den);
+      }
+      continue;
+    }
+    problemy.push({ mesic, stav: vysledek.stav });
+  }
+
+  const dny = pripravene.map((polozka) => polozka.den);
+  if (problemy.length === 0) {
+    return { stav: "ulozeno", mesice: ulozeno, dny, opozdene, etagy };
+  }
+  if (mesice.length === 1) {
+    const problem = problemy[0];
+    if (!problem) return { stav: "nedostupne", mesic: mesice[0] ?? "" };
+    if (problem.stav === "odmitnuto") return { stav: "odmitnuto", duvod: "neplatny-prirustek" };
+    return { stav: problem.stav, mesic: problem.mesic };
+  }
+  return { stav: "castecne", ulozeno, opozdene, problemy };
+}
+
+export async function zapsatPrirustek(
+  io: AnalytikaIo,
+  prirustek: PrirustekDne,
+  ted: Date,
+): Promise<VysledekZapisu> {
+  return zapsatPrirustky(io, [prirustek], ted);
+}

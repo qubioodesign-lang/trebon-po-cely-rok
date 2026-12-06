@@ -1,0 +1,358 @@
+import {
+  ANALYTIKA_CAST,
+  ANALYTIKA_OBLASTI,
+  ANALYTIKA_PASMO,
+  ANALYTIKA_POHLEDY,
+  ANALYTIKA_VERZE,
+  ANALYTIKA_ZARIZENI,
+  ANALYTIKA_ZDROJE,
+  prazdnyDenAnalytiky,
+  type DenAnalytiky,
+  type DvojicePohledu,
+  type MesicAnalytiky,
+  type OblastAnalytiky,
+  type PohledAnalytiky,
+  type PruchodPohledu,
+  type ZarizeniAnalytiky,
+  type ZdrojAnalytiky,
+} from "./typy";
+import { jeKalendarniMesic, mesicDne } from "./prirazeni";
+
+export type CastecnyDen = {
+  navstevy?: number;
+  novi?: number;
+  vracejici?: number;
+  spusteni?: { ikona?: number; prohlizec?: number };
+  zarizeni?: Partial<Record<ZarizeniAnalytiky, number>>;
+  oblast?: Partial<Record<OblastAnalytiky, number>>;
+  pohledy?: Partial<Record<PohledAnalytiky, Partial<DvojicePohledu>>>;
+  prochazeni?: Partial<Record<PohledAnalytiky, Partial<PruchodPohledu>>>;
+  dobaSetrvaniSoucetMs?: number;
+  dobaSetrvaniPocet?: number;
+  sdileniKlik?: number;
+  zdroje?: Partial<Record<ZdrojAnalytiky, number>>;
+  qrDesktop?: number;
+  spendlikKlik?: number;
+  nakouknout?: number;
+  plochaZobrazeni?: number;
+  plochaKlik?: number;
+  plochaZavreni?: number;
+};
+
+export type PrirustekDne = DenAnalytiky & { okamzik: Date };
+
+function nezaporne(hodnota: unknown): hodnota is number {
+  return typeof hodnota === "number" && Number.isSafeInteger(hodnota) && hodnota >= 0;
+}
+
+function stejneKlice(objekt: object, klice: readonly string[]): boolean {
+  const nalezene = Object.keys(objekt);
+  return nalezene.length === klice.length && klice.every((klic) => nalezene.includes(klic));
+}
+
+function secist(puvodni: number, prirustek: number): number | null {
+  const soucet = puvodni + prirustek;
+  if (!Number.isSafeInteger(soucet) || soucet < 0) return null;
+  return soucet;
+}
+
+function soucetHodnot(zaznam: Record<string, number>): number {
+  return Object.values(zaznam).reduce((soucet, hodnota) => soucet + hodnota, 0);
+}
+
+export function denDavaSmysl(den: DenAnalytiky): boolean {
+  if (den.novi + den.vracejici > den.navstevy) return false;
+  if (den.spusteni.ikona + den.spusteni.prohlizec > den.navstevy) return false;
+  if (soucetHodnot(den.zarizeni) > den.navstevy) return false;
+  if (soucetHodnot(den.oblast) > den.navstevy) return false;
+  if (soucetHodnot(den.zdroje) > den.navstevy) return false;
+  if (den.qrDesktop > den.zdroje.qr) return false;
+  for (const pohled of ANALYTIKA_POHLEDY) {
+    if (den.prochazeni[pohled].konec > den.prochazeni[pohled].delsi) return false;
+  }
+  return true;
+}
+
+function cistDvojici(raw: unknown): DvojicePohledu | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const zdroj = raw as Record<string, unknown>;
+  if (!stejneKlice(zdroj, ["prvni", "dalsi"])) return null;
+  if (!nezaporne(zdroj.prvni) || !nezaporne(zdroj.dalsi)) return null;
+  return { prvni: zdroj.prvni, dalsi: zdroj.dalsi };
+}
+
+function cistPruchod(raw: unknown): PruchodPohledu | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const zdroj = raw as Record<string, unknown>;
+  if (!stejneKlice(zdroj, ["delsi", "konec"])) return null;
+  if (!nezaporne(zdroj.delsi) || !nezaporne(zdroj.konec)) return null;
+  return { delsi: zdroj.delsi, konec: zdroj.konec };
+}
+
+function cistMapu<T extends string>(
+  raw: unknown,
+  klice: readonly T[],
+): Record<T, number> | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const zdroj = raw as Record<string, unknown>;
+  if (!stejneKlice(zdroj, klice)) return null;
+  const vysledek = {} as Record<T, number>;
+  for (const klic of klice) {
+    if (!nezaporne(zdroj[klic])) return null;
+    vysledek[klic] = zdroj[klic] as number;
+  }
+  return vysledek;
+}
+
+export function cistDen(raw: unknown): DenAnalytiky | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const zdroj = raw as Record<string, unknown>;
+  const klice = [
+    "navstevy",
+    "novi",
+    "vracejici",
+    "spusteni",
+    "zarizeni",
+    "oblast",
+    "pohledy",
+    "prochazeni",
+    "dobaSetrvaniSoucetMs",
+    "dobaSetrvaniPocet",
+    "sdileniKlik",
+    "zdroje",
+    "qrDesktop",
+    "spendlikKlik",
+    "nakouknout",
+    "plochaZobrazeni",
+    "plochaKlik",
+    "plochaZavreni",
+  ];
+  if (!stejneKlice(zdroj, klice)) return null;
+  if (
+    !nezaporne(zdroj.navstevy) ||
+    !nezaporne(zdroj.novi) ||
+    !nezaporne(zdroj.vracejici) ||
+    !nezaporne(zdroj.dobaSetrvaniSoucetMs) ||
+    !nezaporne(zdroj.dobaSetrvaniPocet) ||
+    !nezaporne(zdroj.sdileniKlik) ||
+    !nezaporne(zdroj.qrDesktop) ||
+    !nezaporne(zdroj.spendlikKlik) ||
+    !nezaporne(zdroj.nakouknout) ||
+    !nezaporne(zdroj.plochaZobrazeni) ||
+    !nezaporne(zdroj.plochaKlik) ||
+    !nezaporne(zdroj.plochaZavreni)
+  ) {
+    return null;
+  }
+
+  if (!zdroj.spusteni || typeof zdroj.spusteni !== "object" || Array.isArray(zdroj.spusteni)) {
+    return null;
+  }
+  const spusteni = zdroj.spusteni as Record<string, unknown>;
+  if (!stejneKlice(spusteni, ["ikona", "prohlizec"])) return null;
+  if (!nezaporne(spusteni.ikona) || !nezaporne(spusteni.prohlizec)) return null;
+
+  const zarizeni = cistMapu(zdroj.zarizeni, ANALYTIKA_ZARIZENI);
+  const oblast = cistMapu(zdroj.oblast, ANALYTIKA_OBLASTI);
+  const zdroje = cistMapu(zdroj.zdroje, ANALYTIKA_ZDROJE);
+  if (!zarizeni || !oblast || !zdroje) return null;
+  if (!zdroj.pohledy || typeof zdroj.pohledy !== "object" || Array.isArray(zdroj.pohledy)) {
+    return null;
+  }
+  if (!zdroj.prochazeni || typeof zdroj.prochazeni !== "object" || Array.isArray(zdroj.prochazeni)) {
+    return null;
+  }
+  const pohledyZdroj = zdroj.pohledy as Record<string, unknown>;
+  const prochazeniZdroj = zdroj.prochazeni as Record<string, unknown>;
+  if (!stejneKlice(pohledyZdroj, ANALYTIKA_POHLEDY) || !stejneKlice(prochazeniZdroj, ANALYTIKA_POHLEDY)) {
+    return null;
+  }
+
+  const pohledy = {} as Record<PohledAnalytiky, DvojicePohledu>;
+  const prochazeni = {} as Record<PohledAnalytiky, PruchodPohledu>;
+  for (const pohled of ANALYTIKA_POHLEDY) {
+    const dvojice = cistDvojici(pohledyZdroj[pohled]);
+    const pruchod = cistPruchod(prochazeniZdroj[pohled]);
+    if (!dvojice || !pruchod) return null;
+    pohledy[pohled] = dvojice;
+    prochazeni[pohled] = pruchod;
+  }
+
+  const den: DenAnalytiky = {
+    navstevy: zdroj.navstevy,
+    novi: zdroj.novi,
+    vracejici: zdroj.vracejici,
+    spusteni: { ikona: spusteni.ikona, prohlizec: spusteni.prohlizec },
+    zarizeni,
+    oblast,
+    pohledy,
+    prochazeni,
+    dobaSetrvaniSoucetMs: zdroj.dobaSetrvaniSoucetMs,
+    dobaSetrvaniPocet: zdroj.dobaSetrvaniPocet,
+    sdileniKlik: zdroj.sdileniKlik,
+    zdroje,
+    qrDesktop: zdroj.qrDesktop,
+    spendlikKlik: zdroj.spendlikKlik,
+    nakouknout: zdroj.nakouknout,
+    plochaZobrazeni: zdroj.plochaZobrazeni,
+    plochaKlik: zdroj.plochaKlik,
+    plochaZavreni: zdroj.plochaZavreni,
+  };
+  return denDavaSmysl(den) ? den : null;
+}
+
+export function cistMesic(raw: unknown, ocekavanyMesic?: string): MesicAnalytiky | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const zdroj = raw as Record<string, unknown>;
+  if (!stejneKlice(zdroj, ["verze", "cast", "casovePasmo", "mesic", "dny"])) return null;
+  if (zdroj.verze !== ANALYTIKA_VERZE || zdroj.cast !== ANALYTIKA_CAST) return null;
+  if (zdroj.casovePasmo !== ANALYTIKA_PASMO || typeof zdroj.mesic !== "string") return null;
+  if (!jeKalendarniMesic(zdroj.mesic)) return null;
+  if (ocekavanyMesic !== undefined && zdroj.mesic !== ocekavanyMesic) return null;
+  if (!zdroj.dny || typeof zdroj.dny !== "object" || Array.isArray(zdroj.dny)) return null;
+
+  const dnyZdroj = zdroj.dny as Record<string, unknown>;
+  const klice = Object.keys(dnyZdroj);
+  if (klice.length === 0) return null;
+  const dny: Record<string, DenAnalytiky> = {};
+  for (const klic of klice.sort()) {
+    if (mesicDne(klic) !== zdroj.mesic) return null;
+    const den = cistDen(dnyZdroj[klic]);
+    if (!den) return null;
+    dny[klic] = den;
+  }
+
+  return {
+    verze: ANALYTIKA_VERZE,
+    cast: ANALYTIKA_CAST,
+    casovePasmo: ANALYTIKA_PASMO,
+    mesic: zdroj.mesic,
+    dny,
+  };
+}
+
+export function prirustekJePrazdny(den: DenAnalytiky): boolean {
+  return JSON.stringify(den) === JSON.stringify(prazdnyDenAnalytiky());
+}
+
+export function sestavitPrirustek(okamzik: Date, zmeny: CastecnyDen = {}): PrirustekDne {
+  const den = prazdnyDenAnalytiky();
+  if (zmeny.navstevy !== undefined) den.navstevy = zmeny.navstevy;
+  if (zmeny.novi !== undefined) den.novi = zmeny.novi;
+  if (zmeny.vracejici !== undefined) den.vracejici = zmeny.vracejici;
+  if (zmeny.spusteni?.ikona !== undefined) den.spusteni.ikona = zmeny.spusteni.ikona;
+  if (zmeny.spusteni?.prohlizec !== undefined) den.spusteni.prohlizec = zmeny.spusteni.prohlizec;
+  for (const klic of ANALYTIKA_ZARIZENI) {
+    const hodnota = zmeny.zarizeni?.[klic];
+    if (hodnota !== undefined) den.zarizeni[klic] = hodnota;
+  }
+  for (const klic of ANALYTIKA_OBLASTI) {
+    const hodnota = zmeny.oblast?.[klic];
+    if (hodnota !== undefined) den.oblast[klic] = hodnota;
+  }
+  for (const pohled of ANALYTIKA_POHLEDY) {
+    const dvojice = zmeny.pohledy?.[pohled];
+    if (dvojice?.prvni !== undefined) den.pohledy[pohled].prvni = dvojice.prvni;
+    if (dvojice?.dalsi !== undefined) den.pohledy[pohled].dalsi = dvojice.dalsi;
+    const pruchod = zmeny.prochazeni?.[pohled];
+    if (pruchod?.delsi !== undefined) den.prochazeni[pohled].delsi = pruchod.delsi;
+    if (pruchod?.konec !== undefined) den.prochazeni[pohled].konec = pruchod.konec;
+  }
+  if (zmeny.dobaSetrvaniSoucetMs !== undefined) den.dobaSetrvaniSoucetMs = zmeny.dobaSetrvaniSoucetMs;
+  if (zmeny.dobaSetrvaniPocet !== undefined) den.dobaSetrvaniPocet = zmeny.dobaSetrvaniPocet;
+  if (zmeny.sdileniKlik !== undefined) den.sdileniKlik = zmeny.sdileniKlik;
+  for (const klic of ANALYTIKA_ZDROJE) {
+    const hodnota = zmeny.zdroje?.[klic];
+    if (hodnota !== undefined) den.zdroje[klic] = hodnota;
+  }
+  if (zmeny.qrDesktop !== undefined) den.qrDesktop = zmeny.qrDesktop;
+  if (zmeny.spendlikKlik !== undefined) den.spendlikKlik = zmeny.spendlikKlik;
+  if (zmeny.nakouknout !== undefined) den.nakouknout = zmeny.nakouknout;
+  if (zmeny.plochaZobrazeni !== undefined) den.plochaZobrazeni = zmeny.plochaZobrazeni;
+  if (zmeny.plochaKlik !== undefined) den.plochaKlik = zmeny.plochaKlik;
+  if (zmeny.plochaZavreni !== undefined) den.plochaZavreni = zmeny.plochaZavreni;
+  return { okamzik, ...den };
+}
+
+export function jePrirustek(hodnota: PrirustekDne): boolean {
+  if (!(hodnota.okamzik instanceof Date) || Number.isNaN(hodnota.okamzik.getTime())) return false;
+  const { okamzik: _okamzik, ...den } = hodnota;
+  return cistDen(den) !== null;
+}
+
+export function pripocistDen(zaklad: DenAnalytiky, prirustek: DenAnalytiky): DenAnalytiky | null {
+  const dalsi = prazdnyDenAnalytiky();
+  const navstevy = secist(zaklad.navstevy, prirustek.navstevy);
+  const novi = secist(zaklad.novi, prirustek.novi);
+  const vracejici = secist(zaklad.vracejici, prirustek.vracejici);
+  const ikona = secist(zaklad.spusteni.ikona, prirustek.spusteni.ikona);
+  const prohlizec = secist(zaklad.spusteni.prohlizec, prirustek.spusteni.prohlizec);
+  const doba = secist(zaklad.dobaSetrvaniSoucetMs, prirustek.dobaSetrvaniSoucetMs);
+  const dobaPocet = secist(zaklad.dobaSetrvaniPocet, prirustek.dobaSetrvaniPocet);
+  const sdileni = secist(zaklad.sdileniKlik, prirustek.sdileniKlik);
+  const qrDesktop = secist(zaklad.qrDesktop, prirustek.qrDesktop);
+  const spendlik = secist(zaklad.spendlikKlik, prirustek.spendlikKlik);
+  const nakouknout = secist(zaklad.nakouknout, prirustek.nakouknout);
+  const plochaZobrazeni = secist(zaklad.plochaZobrazeni, prirustek.plochaZobrazeni);
+  const plochaKlik = secist(zaklad.plochaKlik, prirustek.plochaKlik);
+  const plochaZavreni = secist(zaklad.plochaZavreni, prirustek.plochaZavreni);
+  if (
+    navstevy === null ||
+    novi === null ||
+    vracejici === null ||
+    ikona === null ||
+    prohlizec === null ||
+    doba === null ||
+    dobaPocet === null ||
+    sdileni === null ||
+    qrDesktop === null ||
+    spendlik === null ||
+    nakouknout === null ||
+    plochaZobrazeni === null ||
+    plochaKlik === null ||
+    plochaZavreni === null
+  ) {
+    return null;
+  }
+
+  dalsi.navstevy = navstevy;
+  dalsi.novi = novi;
+  dalsi.vracejici = vracejici;
+  dalsi.spusteni = { ikona, prohlizec };
+  dalsi.dobaSetrvaniSoucetMs = doba;
+  dalsi.dobaSetrvaniPocet = dobaPocet;
+  dalsi.sdileniKlik = sdileni;
+  dalsi.qrDesktop = qrDesktop;
+  dalsi.spendlikKlik = spendlik;
+  dalsi.nakouknout = nakouknout;
+  dalsi.plochaZobrazeni = plochaZobrazeni;
+  dalsi.plochaKlik = plochaKlik;
+  dalsi.plochaZavreni = plochaZavreni;
+
+  for (const klic of ANALYTIKA_ZARIZENI) {
+    const hodnota = secist(zaklad.zarizeni[klic], prirustek.zarizeni[klic]);
+    if (hodnota === null) return null;
+    dalsi.zarizeni[klic] = hodnota;
+  }
+  for (const klic of ANALYTIKA_OBLASTI) {
+    const hodnota = secist(zaklad.oblast[klic], prirustek.oblast[klic]);
+    if (hodnota === null) return null;
+    dalsi.oblast[klic] = hodnota;
+  }
+  for (const klic of ANALYTIKA_ZDROJE) {
+    const hodnota = secist(zaklad.zdroje[klic], prirustek.zdroje[klic]);
+    if (hodnota === null) return null;
+    dalsi.zdroje[klic] = hodnota;
+  }
+  for (const pohled of ANALYTIKA_POHLEDY) {
+    const prvni = secist(zaklad.pohledy[pohled].prvni, prirustek.pohledy[pohled].prvni);
+    const dalsiPohled = secist(zaklad.pohledy[pohled].dalsi, prirustek.pohledy[pohled].dalsi);
+    const delsi = secist(zaklad.prochazeni[pohled].delsi, prirustek.prochazeni[pohled].delsi);
+    const konec = secist(zaklad.prochazeni[pohled].konec, prirustek.prochazeni[pohled].konec);
+    if (prvni === null || dalsiPohled === null || delsi === null || konec === null) return null;
+    dalsi.pohledy[pohled] = { prvni, dalsi: dalsiPohled };
+    dalsi.prochazeni[pohled] = { delsi, konec };
+  }
+
+  return denDavaSmysl(dalsi) ? dalsi : null;
+}

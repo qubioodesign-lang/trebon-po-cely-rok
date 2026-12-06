@@ -32,7 +32,8 @@
     "test:na-kole-spoluprace-admin": "npx tsx scripts/verify-na-kole-spoluprace-admin.ts",
     "test:na-kole-vzkaz-identifikace": "npx tsx scripts/verify-na-kole-vzkaz-identifikace.ts",
     "test:na-kole-vzkaz-schranka": "npx tsx scripts/verify-na-kole-vzkaz-schranka.ts",
-    "test:na-kole-facebook": "npx tsx scripts/verify-na-kole-facebook.ts"
+    "test:na-kole-facebook": "npx tsx scripts/verify-na-kole-facebook.ts",
+    "test:na-kole-analytika": "npx tsx scripts/verify-na-kole-analytika.ts"
   },
   "dependencies": {
     "@vercel/blob": "^2.4.0",
