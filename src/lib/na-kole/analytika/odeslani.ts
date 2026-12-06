@@ -2,7 +2,6 @@ import { jeBranaAnalytikaVyloucena } from "@/lib/brana/analytika/vylouceni-zariz
 import {
   KLIC_DOKLADU_NA_KOLE,
   nacistDruhNavstevnikaNaKole,
-  oznacitOdchodNaKole,
   oznacitPrijatouNavstevuNaKole,
   dokladProDalsiPokus,
   rozhodnoutNavstevuNaKole,
@@ -10,6 +9,8 @@ import {
   zjistitSpusteni,
   type UlozisteNavstevy,
 } from "./navsteva";
+import { rozhodnoutOtevreniPohleduNaKole, vratitPohledNaKole } from "./pohled";
+import type { PohledAnalytiky } from "./typy";
 
 export const CESTA_NAVSTEVY_NA_KOLE = "/api/na-kole/analytika";
 
@@ -34,6 +35,10 @@ export type OdesilacNavstevy = (
   },
 ) => Promise<Odpoved | void>;
 
+export function panelNavstevy(): UlozisteNavstevy | null {
+  return panel();
+}
+
 function panel(): UlozisteNavstevy | null {
   try {
     return window.sessionStorage;
@@ -50,6 +55,10 @@ function trvale(): UlozisteNavstevy | null {
   }
 }
 
+export function novyDokladAnalytiky(): string | null {
+  return novyDoklad();
+}
+
 function novyDoklad(): string | null {
   try {
     const bajty = new Uint8Array(8);
@@ -60,17 +69,40 @@ function novyDoklad(): string | null {
   }
 }
 
-function telo(spusteni: "ikona" | "prohlizec", doklad: string, druh: "novy" | "vracejici" | undefined): string {
-  const zaklad: { typ: "navsteva"; spusteni: typeof spusteni; doklad: string; navstevnik?: typeof druh } = {
+function telo(
+  spusteni: "ikona" | "prohlizec",
+  doklad: string,
+  druh: "novy" | "vracejici" | undefined,
+  pohled?: { pohled: string; raz: "prvni" | "dalsi" },
+): string {
+  const zaklad: {
+    typ: "navsteva";
+    spusteni: typeof spusteni;
+    doklad: string;
+    navstevnik?: typeof druh;
+    pohled?: string;
+    raz?: "prvni" | "dalsi";
+  } = {
     typ: "navsteva",
     spusteni,
     doklad,
   };
   if (druh) zaklad.navstevnik = druh;
+  if (pohled) {
+    zaklad.pohled = pohled.pohled;
+    zaklad.raz = pohled.raz;
+  }
   return JSON.stringify(zaklad);
 }
 
-async function odeslatJednou(
+export type VysledekOdeslani = "prijato" | "neautorizovano" | "selhalo";
+
+export async function odeslatTeloAnalytiky(body: string): Promise<VysledekOdeslani> {
+  const odeslat: OdesilacNavstevy = (url, pozadavek) => fetch(url, pozadavek);
+  return odeslatJednou(odeslat, body);
+}
+
+export async function odeslatJednou(
   odeslat: OdesilacNavstevy,
   body: string,
 ): Promise<"prijato" | "neautorizovano" | "selhalo"> {
@@ -98,51 +130,50 @@ async function odeslatJednou(
   return neautorizovano ? "neautorizovano" : "selhalo";
 }
 
-async function zkusitOdeslat(odeslat: OdesilacNavstevy, ted: number): Promise<void> {
+export type VysledekNavstevy =
+  | { stav: "mimo" | "stejna" }
+  | { stav: "nova"; odeslani: VysledekOdeslani };
+
+/**
+ * Nová návštěva nese i první pohled, aby se obojí počítalo jedním dokladem.
+ * Obnovení stejné návštěvy pohled samo nezakládá.
+ */
+export async function zahajitNavstevu(ted: number, pohled: PohledAnalytiky): Promise<VysledekNavstevy> {
+  const odeslat: OdesilacNavstevy = (url, pozadavek) => fetch(url, pozadavek);
   try {
-    if (document.visibilityState === "hidden") return;
-    if (jeBranaAnalytikaVyloucena()) return;
+    if (document.visibilityState === "hidden") return { stav: "mimo" };
+    if (jeBranaAnalytikaVyloucena()) return { stav: "mimo" };
   } catch {
-    return;
+    return { stav: "mimo" };
   }
 
   const uloziste = panel();
   const doklad = dokladProDalsiPokus(uloziste) ?? novyDoklad();
-  if (!doklad) return;
+  if (!doklad) return { stav: "mimo" };
   const spusteni = zjistitSpusteni({
     matchMedia: (dotaz) => window.matchMedia(dotaz),
     navigator: { standalone: (window.navigator as { standalone?: boolean }).standalone },
   });
   const rozhodnuti = rozhodnoutNavstevuNaKole({ uloziste, ted, spusteni, doklad });
-  if (!rozhodnuti.zaznamenat) return;
+  if (!rozhodnuti.zaznamenat) return { stav: "stejna" };
 
+  const otevreni = rozhodnoutOtevreniPohleduNaKole(uloziste, pohled, true);
   const druh = nacistDruhNavstevnikaNaKole(trvale());
-  const vysledek = await odeslatJednou(odeslat, telo(rozhodnuti.spusteni, rozhodnuti.doklad, druh));
-  if (vysledek === "neautorizovano") uvolnitNavstevuPoNeautorizaci(uloziste);
+  const vysledek = await odeslatJednou(
+    odeslat,
+    telo(
+      rozhodnuti.spusteni,
+      rozhodnuti.doklad,
+      druh,
+      otevreni ? { pohled: otevreni.pohled, raz: otevreni.raz } : undefined,
+    ),
+  );
+  if (vysledek === "neautorizovano") {
+    uvolnitNavstevuPoNeautorizaci(uloziste);
+    if (otevreni) vratitPohledNaKole(uloziste, otevreni.predchozi);
+  }
   if (maSeOznacitNavstevnika(vysledek === "prijato", druh)) oznacitPrijatouNavstevuNaKole(trvale());
-}
-
-/**
- * Po vykreslení. Neúspěch se spolkne a stránku nezastaví.
- * Vyloučené zařízení se ani neoznačí jako návštěva.
- */
-export function spustitMereniNavstevyNaKole(): () => void {
-  const odeslat: OdesilacNavstevy = (url, pozadavek) => fetch(url, pozadavek);
-  void zkusitOdeslat(odeslat, Date.now()).catch(() => undefined);
-
-  const priZmene = () => {
-    try {
-      if (document.visibilityState === "hidden") {
-        oznacitOdchodNaKole(panel(), Date.now());
-        return;
-      }
-      void zkusitOdeslat(odeslat, Date.now()).catch(() => undefined);
-    } catch {
-      /* Analytika nesmí ovlivnit přepnutí popředí. */
-    }
-  };
-  document.addEventListener("visibilitychange", priZmene);
-  return () => document.removeEventListener("visibilitychange", priZmene);
+  return { stav: "nova", odeslani: vysledek };
 }
 
 export function dokladVPanelu(): string | null {

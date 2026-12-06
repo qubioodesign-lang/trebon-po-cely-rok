@@ -1,4 +1,5 @@
-import type { OblastAnalytiky, ZarizeniAnalytiky } from "./typy";
+import { DOBA_SETRVANI_STROP_MS } from "./setrvani";
+import { ANALYTIKA_POHLEDY, type OblastAnalytiky, type PohledAnalytiky, type ZarizeniAnalytiky } from "./typy";
 import { jeDokladNavstevy, sestavitPrirustek, type PrirustekDne } from "./validace";
 
 export const MAX_TELA_NAVSTEVY_BAJTU = 1024;
@@ -12,7 +13,40 @@ export type TeloNavstevy = {
   spusteni: "ikona" | "prohlizec";
   navstevnik?: "novy" | "vracejici";
   doklad: string;
+  pohled?: PohledAnalytiky;
+  raz?: "prvni" | "dalsi";
 };
+
+export type TeloPohledu = {
+  typ: "pohled";
+  pohled: PohledAnalytiky;
+  raz: "prvni" | "dalsi";
+  doklad: string;
+};
+
+export type TeloProchazeni = {
+  typ: "prochazeni";
+  pohled: PohledAnalytiky;
+  metrika: "delsi" | "konec";
+  doklad: string;
+};
+
+export type TeloSetrvani = {
+  typ: "setrvani";
+  ms: number;
+  pocet: 0 | 1;
+  doklad: string;
+};
+
+export type UdalostAnalytiky = TeloNavstevy | TeloPohledu | TeloProchazeni | TeloSetrvani;
+
+function jePohled(hodnota: unknown): hodnota is PohledAnalytiky {
+  return typeof hodnota === "string" && (ANALYTIKA_POHLEDY as readonly string[]).includes(hodnota);
+}
+
+function jeRaz(hodnota: unknown): hodnota is "prvni" | "dalsi" {
+  return hodnota === "prvni" || hodnota === "dalsi";
+}
 
 /**
  * Přijme jen návštěvu. Zařízení, polohu ani User-Agent z těla nebere.
@@ -22,9 +56,11 @@ export function cistTeloNavstevy(raw: unknown): TeloNavstevy | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const zdroj = raw as Record<string, unknown>;
   const klice = Object.keys(zdroj);
-  const povolene = ["typ", "spusteni", "navstevnik", "doklad"];
+  const povolene = ["typ", "spusteni", "navstevnik", "doklad", "pohled", "raz"];
   if (!klice.includes("typ") || !klice.includes("spusteni") || !klice.includes("doklad")) return null;
   if (klice.some((klic) => !povolene.includes(klic))) return null;
+  const maPohled = zdroj.pohled !== undefined || zdroj.raz !== undefined;
+  if (maPohled && (!jePohled(zdroj.pohled) || !jeRaz(zdroj.raz))) return null;
   if (zdroj.typ !== "navsteva") return null;
   if (zdroj.spusteni !== "ikona" && zdroj.spusteni !== "prohlizec") return null;
   if (!jeDokladNavstevy(zdroj.doklad)) return null;
@@ -40,7 +76,50 @@ export function cistTeloNavstevy(raw: unknown): TeloNavstevy | null {
   if (zdroj.navstevnik === "novy" || zdroj.navstevnik === "vracejici") {
     telo.navstevnik = zdroj.navstevnik;
   }
+  if (jePohled(zdroj.pohled) && jeRaz(zdroj.raz)) {
+    telo.pohled = zdroj.pohled;
+    telo.raz = zdroj.raz;
+  }
   return telo;
+}
+
+export function cistUdalostAnalytiky(raw: unknown): UdalostAnalytiky | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const zdroj = raw as Record<string, unknown>;
+  if (zdroj.typ === "navsteva" || zdroj.typ === undefined) return cistTeloNavstevy(raw);
+  if (zdroj.typ === "pohled") return cistPohled(zdroj);
+  if (zdroj.typ === "prochazeni") return cistProchazeni(zdroj);
+  if (zdroj.typ === "setrvani") return cistSetrvani(zdroj);
+  return null;
+}
+
+function cistPohled(zdroj: Record<string, unknown>): TeloPohledu | null {
+  const klice = Object.keys(zdroj);
+  if (!["typ", "pohled", "raz", "doklad"].every((klic) => klice.includes(klic))) return null;
+  if (klice.some((klic) => !["typ", "pohled", "raz", "doklad"].includes(klic))) return null;
+  if (!jePohled(zdroj.pohled) || !jeRaz(zdroj.raz) || !jeDokladNavstevy(zdroj.doklad)) return null;
+  return { typ: "pohled", pohled: zdroj.pohled, raz: zdroj.raz, doklad: zdroj.doklad };
+}
+
+function cistProchazeni(zdroj: Record<string, unknown>): TeloProchazeni | null {
+  const klice = Object.keys(zdroj);
+  if (!["typ", "pohled", "metrika", "doklad"].every((klic) => klice.includes(klic))) return null;
+  if (klice.some((klic) => !["typ", "pohled", "metrika", "doklad"].includes(klic))) return null;
+  if (!jePohled(zdroj.pohled) || !jeDokladNavstevy(zdroj.doklad)) return null;
+  if (zdroj.metrika !== "delsi" && zdroj.metrika !== "konec") return null;
+  return { typ: "prochazeni", pohled: zdroj.pohled, metrika: zdroj.metrika, doklad: zdroj.doklad };
+}
+
+function cistSetrvani(zdroj: Record<string, unknown>): TeloSetrvani | null {
+  const klice = Object.keys(zdroj);
+  if (!["typ", "ms", "pocet", "doklad"].every((klic) => klice.includes(klic))) return null;
+  if (klice.some((klic) => !["typ", "ms", "pocet", "doklad"].includes(klic))) return null;
+  if (!jeDokladNavstevy(zdroj.doklad)) return null;
+  if (typeof zdroj.ms !== "number" || !Number.isSafeInteger(zdroj.ms) || zdroj.ms < 1 || zdroj.ms > DOBA_SETRVANI_STROP_MS) {
+    return null;
+  }
+  if (zdroj.pocet !== 0 && zdroj.pocet !== 1) return null;
+  return { typ: "setrvani", ms: zdroj.ms, pocet: zdroj.pocet, doklad: zdroj.doklad };
 }
 
 export function prirustekZNavstevy(
@@ -56,5 +135,29 @@ export function prirustekZNavstevy(
     spusteni: telo.spusteni === "ikona" ? { ikona: 1 } : { prohlizec: 1 },
     zarizeni: { [zarizeni]: 1 },
     oblast: { [oblast]: 1 },
+    pohledy: telo.pohled && telo.raz ? { [telo.pohled]: { [telo.raz]: 1 } } : undefined,
+  });
+}
+
+export function prirustekZUdalosti(
+  udalost: UdalostAnalytiky,
+  zarizeni: ZarizeniAnalytiky,
+  oblast: OblastAnalytiky,
+  okamzik: Date,
+): PrirustekDne {
+  if (udalost.typ === "navsteva") return prirustekZNavstevy(udalost, zarizeni, oblast, okamzik);
+  if (udalost.typ === "pohled") {
+    return sestavitPrirustek(okamzik, {
+      pohledy: { [udalost.pohled]: { [udalost.raz]: 1 } },
+    });
+  }
+  if (udalost.typ === "prochazeni") {
+    return sestavitPrirustek(okamzik, {
+      prochazeni: { [udalost.pohled]: { [udalost.metrika]: 1 } },
+    });
+  }
+  return sestavitPrirustek(okamzik, {
+    dobaSetrvaniSoucetMs: udalost.ms,
+    dobaSetrvaniPocet: udalost.pocet,
   });
 }

@@ -209,7 +209,7 @@ export function NaKoleObrazovka({
   return (
     <BranaAktualizaceProvider>
     <div className="na-kole-root" data-na-kole-vzhled={nocRezim ? "noc" : "den"}>
-      {mereni ? <NaKoleRozpoznaniNavstevy /> : null}
+      {mereni ? <NaKoleRozpoznaniNavstevy pohled={pohled} /> : null}
       <NaKolePozadi nocRezim={nocRezim} />
       <div className="na-kole-obrazovka">
         <div className="na-kole-horni-celek">

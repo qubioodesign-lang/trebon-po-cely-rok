@@ -3,7 +3,7 @@ import { jeAdminPrihlasen } from "@/lib/autentizace";
 import { dnesVPraze } from "@/lib/brana/cas/cas";
 import { vytvoritBlobAnalytiky } from "@/lib/na-kole/analytika/blob";
 import { textDne, textMesice } from "@/lib/na-kole/analytika/prirazeni";
-import { radkyDnesnihoSouhrnu } from "@/lib/na-kole/analytika/souhrn";
+import { radkyDnesnihoSouhrnu, skupinyDnesnihoChovani } from "@/lib/na-kole/analytika/souhrn";
 import { prazdnyDenAnalytiky, type DenAnalytiky } from "@/lib/na-kole/analytika/typy";
 import { jeNaKoleTestovaciBeh } from "@/lib/na-kole/pojistka-blob";
 
@@ -40,6 +40,7 @@ export default async function StrankaNaKoleAnalytika() {
   }
 
   const radky = den ? radkyDnesnihoSouhrnu(den) : [];
+  const skupiny = den ? skupinyDnesnihoChovani(den) : [];
 
   return (
     <NaKoleAdminObal aktivniCast="analytika">
@@ -59,6 +60,19 @@ export default async function StrankaNaKoleAnalytika() {
             ))}
           </ul>
         ) : null}
+        {skupiny.map((skupina) => (
+          <section key={skupina.nazev} className="nk-souhrn-skupina" aria-label={skupina.nazev}>
+            <h3 className="nk-souhrn-nazev">{skupina.nazev}</h3>
+            <ul className="nk-souhrn">
+              {skupina.radky.map((radek) => (
+                <li key={radek.nazev}>
+                  <span>{radek.nazev}</span>
+                  <span>{radek.hodnota}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
       </section>
     </NaKoleAdminObal>
   );

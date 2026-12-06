@@ -493,7 +493,8 @@ function zdroje(): void {
   overit("endpoint není kulturní analytika", !route.includes("/api/brana/analytika") && !route.includes("data/brana-analytika"));
   overit("společný celek se nepočítá", !route.includes("ve-meste"));
   overit("odeslání čte vyloučení a nenastavuje ho", odeslani.includes("jeBranaAnalytikaVyloucena()") && !odeslani.includes("nastavitBranaVylouceni"));
-  const odeslaniBeh = odeslani.slice(odeslani.indexOf("async function zkusitOdeslat"));
+  const odeslaniBeh = odeslani.slice(odeslani.indexOf("async function zahajitNavstevu"));
+  const mereni = cist("src/lib/na-kole/analytika/mereni.ts");
   overit(
     "vyloučení je dřív než založení návštěvy",
     odeslaniBeh.indexOf("jeBranaAnalytikaVyloucena()") < odeslaniBeh.indexOf("rozhodnoutNavstevuNaKole"),
@@ -501,8 +502,8 @@ function zdroje(): void {
   overit("požadavek nese cookie náhledu", odeslani.includes('credentials: "same-origin"') && !odeslani.includes('credentials: "omit"'));
   overit("401 uvolní návštěvu k opakování", odeslani.includes("status === 401") && odeslani.includes("uvolnitNavstevuPoNeautorizaci"));
   overit("kulturní odeslání zůstalo beze změny režimu", branaOdeslani.includes('credentials: "omit"'));
-  overit("návrat do popředí se znovu posoudí", odeslani.includes("visibilitychange") && odeslani.includes("oznacitOdchodNaKole"));
-  overit("selhání odeslání se spolkne", odeslani.includes(".catch(() => undefined)"));
+  overit("návrat do popředí se znovu posoudí", mereni.includes("visibilitychange") && mereni.includes("oznacitOdchodNaKole"));
+  overit("selhání odeslání se spolkne", mereni.includes(".catch(() => undefined)"));
   overit("rozpoznání nic nevykresluje a nečeká na obsah", rozpoznani.includes("useEffect") && rozpoznani.includes("return null"));
   overit("obrazovka nemá vlastní značku návštěvy", obrazovka.includes("mereni ?") && !obrazovka.includes("sessionStorage"));
   overit("měření je zapnuté jen v testovacím běhu", stranka.includes("mereni={jeNaKoleTestovaciBeh()}"));

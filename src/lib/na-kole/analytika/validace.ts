@@ -105,7 +105,7 @@ function cistMapu<T extends string>(
   return vysledek;
 }
 
-export function cistDen(raw: unknown): DenAnalytiky | null {
+export function cistDen(raw: unknown, povolitPozdejsiKonec = false): DenAnalytiky | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const zdroj = raw as Record<string, unknown>;
   const klice = [
@@ -199,7 +199,20 @@ export function cistDen(raw: unknown): DenAnalytiky | null {
     plochaKlik: zdroj.plochaKlik,
     plochaZavreni: zdroj.plochaZavreni,
   };
-  return denDavaSmysl(den) ? den : null;
+  if (denDavaSmysl(den)) return den;
+  // Konec scrollování přichází až po delším seznamu. Přírůstek sám
+  // poměr nesplní; součet uloženého dne ho dál odmítne, když delší seznam chybí.
+  if (!povolitPozdejsiKonec) return null;
+  const bezKonce: DenAnalytiky = {
+    ...den,
+    prochazeni: {
+      dnes: { delsi: den.prochazeni.dnes.delsi, konec: 0 },
+      zitra: { delsi: den.prochazeni.zitra.delsi, konec: 0 },
+      vikend: { delsi: den.prochazeni.vikend.delsi, konec: 0 },
+      tyden: { delsi: den.prochazeni.tyden.delsi, konec: 0 },
+    },
+  };
+  return denDavaSmysl(bezKonce) ? den : null;
 }
 
 export function jeDokladNavstevy(hodnota: unknown): hodnota is string {
@@ -301,7 +314,7 @@ export function sestavitPrirustek(okamzik: Date, zmeny: CastecnyDen = {}): Priru
 export function jePrirustek(hodnota: PrirustekDne): boolean {
   if (!(hodnota.okamzik instanceof Date) || Number.isNaN(hodnota.okamzik.getTime())) return false;
   const { okamzik: _okamzik, ...den } = hodnota;
-  return cistDen(den) !== null;
+  return cistDen(den, true) !== null;
 }
 
 export function pripocistDen(zaklad: DenAnalytiky, prirustek: DenAnalytiky): DenAnalytiky | null {

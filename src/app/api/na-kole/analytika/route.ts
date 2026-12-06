@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { klasifikovatOblastZHlavicek } from "@/lib/brana/analytika/vercel-geo";
 import { klasifikovatZarizeniZUserAgent } from "@/lib/brana/analytika/zarizeni";
 import { vytvoritBlobAnalytiky } from "@/lib/na-kole/analytika/blob";
-import { cistTeloNavstevy, prirustekZNavstevy, teloPresahujeLimit } from "@/lib/na-kole/analytika/prijem";
+import { cistUdalostAnalytiky, prirustekZUdalosti, teloPresahujeLimit } from "@/lib/na-kole/analytika/prijem";
 import { zapsatPrirustek } from "@/lib/na-kole/analytika/zapis";
 import { jeNaKoleTestovaciBeh } from "@/lib/na-kole/pojistka-blob";
 
@@ -35,11 +35,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ chyba: "Neplatná dávka." }, { status: 400 });
     }
 
-    const telo = cistTeloNavstevy(teloSurove);
+    const telo = cistUdalostAnalytiky(teloSurove);
     if (!telo) return NextResponse.json({ chyba: "Neplatná dávka." }, { status: 400 });
 
     const ted = new Date();
-    const prirustek = prirustekZNavstevy(
+    const prirustek = prirustekZUdalosti(
       telo,
       klasifikovatZarizeniZUserAgent(request.headers.get("user-agent")),
       klasifikovatOblastZHlavicek(request.headers),
