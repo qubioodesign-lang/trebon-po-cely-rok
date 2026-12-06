@@ -4,7 +4,9 @@ import {
   nacistDruhNavstevnikaNaKole,
   oznacitOdchodNaKole,
   oznacitPrijatouNavstevuNaKole,
+  dokladProDalsiPokus,
   rozhodnoutNavstevuNaKole,
+  uvolnitNavstevuPoNeautorizaci,
   zjistitSpusteni,
   type UlozisteNavstevy,
 } from "./navsteva";
@@ -27,7 +29,7 @@ export type OdesilacNavstevy = (
     method: "POST";
     headers: { "Content-Type": "application/json" };
     body: string;
-    credentials: "omit";
+    credentials: "same-origin";
     keepalive: true;
   },
 ) => Promise<Odpoved | void>;
@@ -71,24 +73,29 @@ function telo(spusteni: "ikona" | "prohlizec", doklad: string, druh: "novy" | "v
 async function odeslatJednou(
   odeslat: OdesilacNavstevy,
   body: string,
-): Promise<boolean> {
+): Promise<"prijato" | "neautorizovano" | "selhalo"> {
+  let neautorizovano = false;
   for (let pokus = 1; pokus <= 2; pokus += 1) {
     try {
       const odpoved = await odeslat(CESTA_NAVSTEVY_NA_KOLE, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body,
-        credentials: "omit",
+        credentials: "same-origin",
         keepalive: true,
       });
-      if (odpoved?.ok === true) return true;
+      if (odpoved?.ok === true) return "prijato";
       const status = odpoved?.status;
-      if (status === 400 || status === 404 || status === 405) return false;
+      if (status === 401) {
+        neautorizovano = true;
+        continue;
+      }
+      if (status === 400 || status === 404 || status === 405) return "selhalo";
     } catch {
       /* Druhý pokus nese stejné tělo, server duplicitu nepřičte. */
     }
   }
-  return false;
+  return neautorizovano ? "neautorizovano" : "selhalo";
 }
 
 async function zkusitOdeslat(odeslat: OdesilacNavstevy, ted: number): Promise<void> {
@@ -100,7 +107,7 @@ async function zkusitOdeslat(odeslat: OdesilacNavstevy, ted: number): Promise<vo
   }
 
   const uloziste = panel();
-  const doklad = novyDoklad();
+  const doklad = dokladProDalsiPokus(uloziste) ?? novyDoklad();
   if (!doklad) return;
   const spusteni = zjistitSpusteni({
     matchMedia: (dotaz) => window.matchMedia(dotaz),
@@ -110,8 +117,9 @@ async function zkusitOdeslat(odeslat: OdesilacNavstevy, ted: number): Promise<vo
   if (!rozhodnuti.zaznamenat) return;
 
   const druh = nacistDruhNavstevnikaNaKole(trvale());
-  const prijato = await odeslatJednou(odeslat, telo(rozhodnuti.spusteni, rozhodnuti.doklad, druh));
-  if (maSeOznacitNavstevnika(prijato, druh)) oznacitPrijatouNavstevuNaKole(trvale());
+  const vysledek = await odeslatJednou(odeslat, telo(rozhodnuti.spusteni, rozhodnuti.doklad, druh));
+  if (vysledek === "neautorizovano") uvolnitNavstevuPoNeautorizaci(uloziste);
+  if (maSeOznacitNavstevnika(vysledek === "prijato", druh)) oznacitPrijatouNavstevuNaKole(trvale());
 }
 
 /**

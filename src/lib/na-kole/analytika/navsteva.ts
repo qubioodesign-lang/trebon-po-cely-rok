@@ -52,6 +52,32 @@ export function oznacitPrijatouNavstevuNaKole(uloziste: UlozisteNavstevy | null)
   }
 }
 
+/**
+ * 401 znamená, že požadavek k aplikaci nedorazil.
+ * Značka běhu se smaže, aby obnovení stránky mohlo tutéž návštěvu poslat znovu.
+ * Přijatá návštěva značku nechá a obnovení se znovu nepočítá.
+ */
+export function uvolnitNavstevuPoNeautorizaci(uloziste: UlozisteNavstevy | null): void {
+  if (!uloziste) return;
+  try {
+    uloziste.removeItem(KLIC_NAVSTEVY_NA_KOLE);
+  } catch {
+    /* Úložiště nesmí shodit stránku. */
+  }
+}
+
+/** Doklad neúspěšné 401 zůstane, aby opakování po obnovení nezaložilo druhý záznam. */
+export function dokladProDalsiPokus(uloziste: UlozisteNavstevy | null): string | null {
+  if (!uloziste) return null;
+  try {
+    if (uloziste.getItem(KLIC_NAVSTEVY_NA_KOLE) !== null) return null;
+    const ulozeny = uloziste.getItem(KLIC_DOKLADU_NA_KOLE);
+    return typeof ulozeny === "string" && /^[a-f0-9]{16}$/.test(ulozeny) ? ulozeny : null;
+  } catch {
+    return null;
+  }
+}
+
 export function oznacitOdchodNaKole(uloziste: UlozisteNavstevy | null, ted: number): void {
   if (!uloziste || !Number.isFinite(ted)) return;
   try {

@@ -31,9 +31,11 @@ import {
   KLIC_NAVSTEVY_NA_KOLE,
   KLIC_SKRYTI_NA_KOLE,
   nacistDruhNavstevnikaNaKole,
+  dokladProDalsiPokus,
   oznacitOdchodNaKole,
   oznacitPrijatouNavstevuNaKole,
   rozhodnoutNavstevuNaKole,
+  uvolnitNavstevuPoNeautorizaci,
   type UlozisteNavstevy,
 } from "../src/lib/na-kole/analytika/navsteva";
 import {
@@ -159,6 +161,12 @@ function hlavni(): void {
   overit("značka běhu se zapíše před odesláním", sezeni.data.get(KLIC_NAVSTEVY_NA_KOLE), "1");
   overit("trvalá značka se při rozhodnutí nezapíše", sezeni.data.has(KLIC_NAVSTEVNIKA_NA_KOLE), false);
   overit("obnovení stránky novou návštěvu nezaloží", rozhodnout(sezeni, 2_000).zaznamenat, false);
+  overit("běžící návštěva si doklad znovu nepůjčuje", dokladProDalsiPokus(sezeni), null);
+  uvolnitNavstevuPoNeautorizaci(sezeni);
+  overit("po 401 zůstane doklad pro opakování", dokladProDalsiPokus(sezeni), DOKLAD);
+  const poNeautorizaci = rozhodnout(sezeni, 4_000, dokladProDalsiPokus(sezeni) ?? DALSI);
+  overit("obnovení po 401 návštěvu odešle znovu", poNeautorizaci.zaznamenat === true && poNeautorizaci.doklad, DOKLAD);
+  overit("opakování po 401 se podruhé nepočítá", rozhodnout(sezeni, 5_000).zaznamenat, false);
   overit("další pohled novou návštěvu nezaloží", rozhodnout(sezeni, 3_000, DALSI).zaznamenat, false);
 
   const odchod = 10_000;
@@ -473,6 +481,7 @@ function zdroje(): void {
   const route = cist("src/app/api/na-kole/analytika/route.ts");
   const post = route.slice(route.indexOf("export async function POST"));
   const odeslani = cist("src/lib/na-kole/analytika/odeslani.ts");
+  const branaOdeslani = cist("src/lib/brana/analytika/odeslani-navstevy.ts");
   const rozpoznani = cist("src/components/na-kole/NaKoleRozpoznaniNavstevy.tsx");
   const obrazovka = cist("src/components/na-kole/NaKoleObrazovka.tsx");
   const stranka = cist("src/components/na-kole/NaKoleStranka.tsx");
@@ -484,6 +493,14 @@ function zdroje(): void {
   overit("endpoint není kulturní analytika", !route.includes("/api/brana/analytika") && !route.includes("data/brana-analytika"));
   overit("společný celek se nepočítá", !route.includes("ve-meste"));
   overit("odeslání čte vyloučení a nenastavuje ho", odeslani.includes("jeBranaAnalytikaVyloucena()") && !odeslani.includes("nastavitBranaVylouceni"));
+  const odeslaniBeh = odeslani.slice(odeslani.indexOf("async function zkusitOdeslat"));
+  overit(
+    "vyloučení je dřív než založení návštěvy",
+    odeslaniBeh.indexOf("jeBranaAnalytikaVyloucena()") < odeslaniBeh.indexOf("rozhodnoutNavstevuNaKole"),
+  );
+  overit("požadavek nese cookie náhledu", odeslani.includes('credentials: "same-origin"') && !odeslani.includes('credentials: "omit"'));
+  overit("401 uvolní návštěvu k opakování", odeslani.includes("status === 401") && odeslani.includes("uvolnitNavstevuPoNeautorizaci"));
+  overit("kulturní odeslání zůstalo beze změny režimu", branaOdeslani.includes('credentials: "omit"'));
   overit("návrat do popředí se znovu posoudí", odeslani.includes("visibilitychange") && odeslani.includes("oznacitOdchodNaKole"));
   overit("selhání odeslání se spolkne", odeslani.includes(".catch(() => undefined)"));
   overit("rozpoznání nic nevykresluje a nečeká na obsah", rozpoznani.includes("useEffect") && rozpoznani.includes("return null"));
