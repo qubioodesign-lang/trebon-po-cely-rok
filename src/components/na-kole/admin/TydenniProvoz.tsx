@@ -197,7 +197,7 @@ export function RadekDne({
  * Další klepnutí ve stejném poli nechá kurzor na zvolené číslici.
  * Klepnutí hodnotu nemaže.
  */
-function useOznaceniHodnoty() {
+export function useOznaceniHodnoty() {
   const poVstupu = useRef(false);
   const casovac = useRef<ReturnType<typeof setTimeout> | null>(null);
 

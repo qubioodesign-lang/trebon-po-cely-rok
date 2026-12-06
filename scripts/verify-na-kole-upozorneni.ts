@@ -219,6 +219,16 @@ function overitZdroje() {
       slozka.includes("březen"),
     true,
   );
+  const denPole = formular.slice(formular.indexOf("<input"), formular.indexOf("<select"));
+  stejne(
+    "den používá stejné označení celé hodnoty jako ostatní číselná pole",
+    formular.includes("useOznaceniHodnoty") &&
+      denPole.includes("onFocus={oznaceniDne.onFocus}") &&
+      denPole.includes("onMouseUp={oznaceniDne.onMouseUp}") &&
+      denPole.includes("onBlur={oznaceniDne.onBlur}") &&
+      !formular.slice(formular.indexOf("<select")).includes("useOznaceniHodnoty"),
+    true,
+  );
   stejne("stránka říká pražské datum", stranka.includes("Europe/Prague"), true);
   stejne("pozornost dostává uložený termín", pozornost.includes("nastaveni.termin"), true);
   stejne("výpočet se nemění o zápis", vypocet.includes("ulozit"), false);

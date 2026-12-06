@@ -2,6 +2,7 @@
 
 import React, { useRef, useState } from "react";
 import { ulozitTerminKontaktuAkce } from "@/app/na-kole/admin/sprava/upozorneni/actions";
+import { useOznaceniHodnoty } from "@/components/na-kole/admin/TydenniProvoz";
 import { MESICE_KONTAKTU } from "@/lib/na-kole/upozorneni/typy";
 
 export function FormularTerminKontaktu({
@@ -20,6 +21,7 @@ export function FormularTerminKontaktu({
   const [chyba, setChyba] = useState<string | null>(null);
   const [probiha, setProbiha] = useState(false);
   const bezi = useRef(false);
+  const oznaceniDne = useOznaceniHodnoty();
 
   async function ulozit() {
     if (bezi.current) return;
@@ -65,6 +67,9 @@ export function FormularTerminKontaktu({
               value={denText}
               disabled={probiha}
               onChange={(udalost) => setDenText(udalost.target.value)}
+              onFocus={oznaceniDne.onFocus}
+              onMouseUp={oznaceniDne.onMouseUp}
+              onBlur={oznaceniDne.onBlur}
             />
           </label>
           <label className="nk-pole-obal nk-termin-mesic">
