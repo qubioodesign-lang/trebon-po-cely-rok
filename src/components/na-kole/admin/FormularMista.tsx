@@ -79,6 +79,7 @@ type FormularMistaProps = {
   pocatecniCast?: string | null;
   pocatecniUpozorneni?: string | null;
   navratZPozornosti?: boolean;
+  otevritSpolupraci?: boolean;
   spoluprace: SpolupraceVychozi;
 };
 
@@ -101,6 +102,13 @@ function adresaSeznamu(
   if (historieSelhala) parametry.set("historie", "selhala");
   const kotva = id ? `#misto-${id}` : "";
   return `${naKoleAdminCesta("sprava/mista")}?${parametry.toString()}${kotva}`;
+}
+
+function adresaPoUlozeniZPozornosti(id: string, historieSelhala: boolean): string {
+  const parametry = new URLSearchParams();
+  parametry.set("ulozeno", "1");
+  if (historieSelhala) parametry.set("historie", "selhala");
+  return `${naKoleAdminCesta("sprava/pozornost")}?${parametry.toString()}#misto-${id}`;
 }
 
 function adresaZpet(
@@ -185,6 +193,7 @@ export function FormularMista({
   pocatecniCast = null,
   pocatecniUpozorneni = null,
   navratZPozornosti = false,
+  otevritSpolupraci = false,
   spoluprace,
 }: FormularMistaProps) {
   const router = useRouter();
@@ -204,9 +213,11 @@ export function FormularMista({
   const [jeChyba, setJeChyba] = useState(false);
   const [probiha, setProbiha] = useState(false);
   const [potvrzeni, setPotvrzeni] = useState(false);
-  const [otevrene, setOtevrene] = useState<Set<CastDetailu>>(
-    () => new Set(pocatecniOtevreneCasti(rezim, pocatecniCast)),
-  );
+  const [otevrene, setOtevrene] = useState<Set<CastDetailu>>(() => {
+    const casti = new Set<CastDetailu>(pocatecniOtevreneCasti(rezim, pocatecniCast));
+    if (otevritSpolupraci && rezim === "uprava") casti.add("spoluprace");
+    return casti;
+  });
   const [rozbaleneZdroje, setRozbaleneZdroje] = useState<Set<string>>(() => new Set());
   const [rozbaleneSezony, setRozbaleneSezony] = useState<Set<string>>(() => new Set());
   const [rozbaleneVyjimky, setRozbaleneVyjimky] = useState<Set<string>>(() => new Set());
@@ -325,7 +336,11 @@ export function FormularMista({
         router.refresh();
         return;
       }
-      router.push(adresaSeznamu(hledani, pohled, "ulozeno", vysledek.id, Boolean(vysledek.upozorneni)));
+      router.push(
+        navratZPozornosti
+          ? adresaPoUlozeniZPozornosti(vysledek.id, Boolean(vysledek.upozorneni))
+          : adresaSeznamu(hledani, pohled, "ulozeno", vysledek.id, Boolean(vysledek.upozorneni)),
+      );
       router.refresh();
     } catch {
       nastavitHlaseni("Údaje se nepodařilo uložit. Rozpracované údaje zůstávají.", true);

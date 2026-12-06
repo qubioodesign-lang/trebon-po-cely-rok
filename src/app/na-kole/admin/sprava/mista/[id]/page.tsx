@@ -41,6 +41,7 @@ export default async function StrankaMista({
           pocatecniHlaska={null}
           pocatecniCast={dotaz.cast === "provoz" ? "provoz" : null}
           navratZPozornosti={dotaz.navrat === "pozornost"}
+          otevritSpolupraci={dotaz.navrat === "pozornost" && dotaz.cast === "spoluprace"}
           spoluprace={spoluprace ?? { nacteno: false, telefon: "", poznamka: "", overeniKontaktu: "", url: null, maPlatnyOdkaz: false }}
         />
       ) : (

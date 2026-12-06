@@ -245,6 +245,60 @@ a.nk-tlacitko {
   inset: -4px;
 }
 
+/* Rychlé úkony Pozornosti. Stejný nízký rámeček jako zdroj, vlastní řádek. */
+.nk-pozornost-ukony {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  max-width: 100%;
+  margin: 4px 0;
+  padding-left: 16px;
+  column-gap: 8px;
+  row-gap: 8px;
+}
+
+.nk-misto-zdroje + .nk-pozornost-ukony {
+  margin-top: 8px;
+}
+
+.nk-pozornost-ukon {
+  position: relative;
+  display: inline-flex;
+  box-sizing: border-box;
+  align-items: center;
+  min-height: 20px;
+  max-width: 100%;
+  padding: 0 4px;
+  border: 1px solid #d5d1cb;
+  border-radius: 2px;
+  background: transparent;
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 18px;
+  color: #2f2f2f;
+  text-decoration: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nk-pozornost-ukon:disabled {
+  opacity: 0.45;
+}
+
+.nk-pozornost-ukon::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+}
+
+.nk-pozornost-datum {
+  min-width: 0;
+  max-width: 600px;
+  margin-top: 8px;
+}
+
 .nk-akce {
   display: flex;
   flex-wrap: wrap;

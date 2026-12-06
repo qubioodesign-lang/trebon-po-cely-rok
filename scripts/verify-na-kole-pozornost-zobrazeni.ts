@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { SeznamPozornosti } from "@/components/na-kole/admin/SeznamPozornosti";
+import type { VysledekRychleKontroly } from "@/lib/na-kole/pozornost/ukony";
 import {
   NA_KOLE_DNY,
   type NaKoleMisto,
@@ -57,8 +58,20 @@ function misto(id: string, nazev: string, cast: Partial<NaKoleMisto> = {}): NaKo
   };
 }
 
+const bezZapisu = async (): Promise<VysledekRychleKontroly> => ({
+  stav: "neulozeno",
+  hlaska: "Test nezapisuje.",
+});
+
 function html(radky: readonly RadekPozornosti[]): string {
-  return renderToStaticMarkup(createElement(SeznamPozornosti, { radky }));
+  return renderToStaticMarkup(
+    createElement(SeznamPozornosti, {
+      radky,
+      dnes: DNES,
+      overit: bezZapisu,
+      odlozit: bezZapisu,
+    }),
+  );
 }
 
 const prazdne = html([]);
@@ -124,6 +137,18 @@ const konecDetailu = dokument.indexOf("</a>", odkazDetailu);
 const prvniZdroj = dokument.indexOf('href="https://example.com/web"');
 overit("více důvodů je na samostatných řádcích", (radky.find((radek) => radek.id === "vice")?.duvody.length ?? 0) === 3);
 overit(
+  "úkony se vykreslí jen u odpovídajících důvodů",
+  dokument.includes("Ověřeno – beze změny") &&
+    dokument.includes("Odložit kontrolu") &&
+    dokument.includes("Upravit provoz") &&
+    dokument.includes("Ověřit kontakt") &&
+    dokument.includes("navrat=pozornost&amp;cast=provoz") &&
+    dokument.includes("navrat=pozornost&amp;cast=spoluprace") &&
+    htmlJednoho.includes("Upravit provoz") &&
+    !htmlJednoho.includes("Ověřeno") &&
+    !htmlJednoho.includes("Ověřit kontakt"),
+);
+overit(
   "zdroje jsou mimo odkaz detailu a otevírají se bezpečně",
   odkazDetailu >= 0 &&
     konecDetailu > odkazDetailu &&
@@ -158,10 +183,18 @@ const css = readFileSync(join(root, "src/app/na-kole/admin/na-kole-admin.css"), 
 const layout = readFileSync(join(root, "src/app/na-kole/admin/layout.tsx"), "utf8");
 const vypocet = readFileSync(join(root, "src/lib/na-kole/pozornost/vypocet.ts"), "utf8");
 overit(
-  "seznam pozornosti nepřebírá nové barvy ani rychlé úkony",
-  !seznam.includes("Ověřeno") &&
-    !seznam.includes("Odložit") &&
-    !seznam.includes("cast=provoz") &&
+  "rychlé úkony jsou u svých důvodů a nepřidávají novou barvu",
+  seznam.includes("Ověřeno – beze změny") &&
+    seznam.includes("Odložit kontrolu") &&
+    seznam.includes("Upravit provoz") &&
+    seznam.includes("Ověřit kontakt") &&
+    seznam.includes('adresaDetailu(radek.id, "provoz")') &&
+    seznam.includes('adresaDetailu(radek.id, "spoluprace")') &&
+    seznam.includes("typy.includes(\"kontrola\")") &&
+    seznam.includes("typy.includes(\"platnost\")") &&
+    seznam.includes("typy.includes(\"kontakt\")") &&
+    seznam.includes("if (bezi.current) return") &&
+    seznam.includes("Zrušit") &&
     !seznam.includes("#b91c1c") &&
     !seznam.includes("#B91C1C") &&
     seznam.includes("max-w-[600px]") &&
@@ -185,7 +218,7 @@ overit(
   "návrat z detailu vede na kotvu v pozornosti",
   formular.includes('naKoleAdminCesta("sprava/pozornost")}#misto-${id}') &&
     detail.includes('navratZPozornosti={dotaz.navrat === "pozornost"}') &&
-    seznam.includes("navrat=pozornost") &&
+    seznam.includes('parametry.set("navrat", "pozornost")') &&
     seznam.includes("`misto-${radek.id}`"),
 );
 overit(

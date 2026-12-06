@@ -1,11 +1,14 @@
 import { SeznamPozornosti } from "@/components/na-kole/admin/SeznamPozornosti";
+import { UpozorneniHistorie } from "@/components/na-kole/admin/UpozorneniHistorie";
 import { NaKoleAdminObal } from "@/components/na-kole/admin/NaKoleAdminObal";
 import { jeAdminPrihlasen } from "@/lib/autentizace";
 import { dnesVPraze } from "@/lib/brana/cas";
 import { jeChybaNacteni } from "@/lib/na-kole/admin/mista";
 import { nacistMistaProSpravu } from "@/lib/na-kole/admin/mista-sit";
+import { NA_KOLE_HLASKA_HISTORIE_ULOZENI } from "@/lib/na-kole/historie/archiv";
 import { sestavitRadkyPozornosti } from "@/lib/na-kole/pozornost/zobrazeni";
 import type { PodkladSpolupracePozornosti } from "@/lib/na-kole/pozornost/vypocet";
+import { odlozitKontroluAkce, overitKontroluBezeZmenyAkce } from "./actions";
 import { nacistSpolupraciProSpravu } from "@/lib/na-kole/spoluprace/sit";
 
 export const dynamic = "force-dynamic";
@@ -23,8 +26,14 @@ function textChybyMist(nacteni: { stav: string; hlaska?: string }): string {
   return nacteni.hlaska ?? "Úložiště je nedostupné. Seznam se nenačetl.";
 }
 
-export default async function StrankaPozornost() {
+export default async function StrankaPozornost({
+  searchParams,
+}: {
+  searchParams: Promise<{ ulozeno?: string; historie?: string }>;
+}) {
   if (!(await jeAdminPrihlasen())) return null;
+  const dotaz = await searchParams;
+  const dnes = dnesVPraze();
 
   const [mista, spoluprace] = await Promise.all([
     nacistMistaProSpravu(),
@@ -73,8 +82,15 @@ export default async function StrankaPozornost() {
 
   return (
     <NaKoleAdminObal aktivniCast="sprava" aktivniSpravaSekce="pozornost">
+      <UpozorneniHistorie
+        text={dotaz.historie === "selhala" ? NA_KOLE_HLASKA_HISTORIE_ULOZENI : null}
+      />
       <SeznamPozornosti
-        radky={sestavitRadkyPozornosti(mista.dokument.mista, podklady, dnesVPraze())}
+        radky={sestavitRadkyPozornosti(mista.dokument.mista, podklady, dnes)}
+        dnes={dnes}
+        overit={overitKontroluBezeZmenyAkce}
+        odlozit={odlozitKontroluAkce}
+        ulozeno={dotaz.ulozeno === "1"}
       />
     </NaKoleAdminObal>
   );

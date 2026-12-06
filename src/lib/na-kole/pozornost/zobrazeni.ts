@@ -19,6 +19,8 @@ export type RadekPozornosti = {
   kategorieNarocnosti: NaKoleMisto["kategorieNarocnosti"];
   veVyberu: boolean;
   duvody: readonly string[];
+  typy: readonly ("platnost" | "kontrola" | "kontakt")[];
+  misto: NaKoleMisto;
   zdroje: readonly { id: string; nazev: string; odkaz: string }[];
 };
 
@@ -53,6 +55,8 @@ export function sestavitRadkyPozornosti(
       kategorieNarocnosti: misto.kategorieNarocnosti,
       veVyberu: misto.vyber.zarazeno,
       duvody: polozka.duvody.map((duvod) => textRadkuPozornosti(misto, duvod, dnes)),
+      typy: polozka.duvody.map((duvod) => duvod.typ),
+      misto,
       zdroje: otevreneZdroje(misto),
     });
   }
