@@ -1,6 +1,7 @@
 import { BlobPreconditionFailedError } from "@/lib/blob-sit";
 import { priraditOkamzik } from "./prirazeni";
 import {
+  ANALYTIKA_MAX_DOKLADU,
   ANALYTIKA_POKUSU_ZAPISU,
   prazdnyDenAnalytiky,
   prazdnyMesicAnalytiky,
@@ -9,6 +10,7 @@ import {
 } from "./typy";
 import {
   cistMesic,
+  jeDokladNavstevy,
   jePrirustek,
   pripocistDen,
   prirustekJePrazdny,
@@ -38,6 +40,7 @@ export type VysledekZapisu =
       dny: string[];
       opozdene: string[];
       etagy: Record<string, string>;
+      uzPrijato?: true;
     }
   | { stav: "odmitnuto"; duvod: "budoucnost" | "neplatny-okamzik" | "neplatny-prirustek" | "prazdny" }
   | { stav: "neplatnyDokument"; mesic: string }
@@ -58,7 +61,7 @@ type PripravenyDen = {
 };
 
 type VysledekMesice =
-  | { stav: "ulozeno"; etag: string }
+  | { stav: "ulozeno"; etag: string; uzPrijato?: true }
   | { stav: "neplatnyDokument" }
   | { stav: "nedostupne" }
   | { stav: "konflikt" }
@@ -118,19 +121,43 @@ function pripravit(polozky: readonly PrirustekDne[], ted: Date): PripravenyDen[]
   return pripravene;
 }
 
+function doplnitDoklad(dokument: MesicAnalytiky, doklad: string | undefined): boolean {
+  if (!doklad) return true;
+  const seznam = dokument.prijateDoklady ?? [];
+  if (seznam.includes(doklad)) return false;
+  const dalsi = [...seznam, doklad];
+  while (dalsi.length > ANALYTIKA_MAX_DOKLADU) dalsi.shift();
+  dokument.prijateDoklady = dalsi;
+  return true;
+}
+
 async function zapsatMesic(
   io: AnalytikaIo,
   mesic: string,
   polozky: readonly PripravenyDen[],
+  doklad?: string,
 ): Promise<VysledekMesice> {
   for (let pokus = 1; pokus <= ANALYTIKA_POKUSU_ZAPISU; pokus += 1) {
     const cteni = await bezpecneNacist(io, mesic);
     if (cteni.stav === "nedostupne") return { stav: "nedostupne" };
     if (cteni.stav === "neplatny") return { stav: "neplatnyDokument" };
+    if (
+      doklad &&
+      cteni.stav === "platny" &&
+      (cteni.dokument.prijateDoklady ?? []).includes(doklad)
+    ) {
+      return { stav: "ulozeno", etag: cteni.etag, uzPrijato: true };
+    }
 
     const dokument =
       cteni.stav === "platny"
-        ? { ...cteni.dokument, dny: { ...cteni.dokument.dny } }
+        ? {
+            ...cteni.dokument,
+            dny: { ...cteni.dokument.dny },
+            ...(cteni.dokument.prijateDoklady
+              ? { prijateDoklady: [...cteni.dokument.prijateDoklady] }
+              : {}),
+          }
         : prazdnyMesicAnalytiky(mesic);
 
     for (const polozka of polozky) {
@@ -140,6 +167,7 @@ async function zapsatMesic(
       if (!soucet) return { stav: "odmitnuto" };
       dokument.dny[polozka.den] = soucet;
     }
+    if (!doplnitDoklad(dokument, doklad)) return { stav: "odmitnuto" };
     dokument.dny = seraditDny(dokument.dny);
     const overeny = cistMesic(dokument, mesic);
     if (!overeny) return { stav: "odmitnuto" };
@@ -164,7 +192,11 @@ export async function zapsatPrirustky(
   io: AnalytikaIo,
   polozky: readonly PrirustekDne[],
   ted: Date,
+  doklad?: string,
 ): Promise<VysledekZapisu> {
+  if (doklad !== undefined && (!jeDokladNavstevy(doklad) || polozky.length !== 1)) {
+    return { stav: "odmitnuto", duvod: "neplatny-prirustek" };
+  }
   const pripravene = pripravit(polozky, ted);
   if (!Array.isArray(pripravene)) return pripravene;
 
@@ -185,10 +217,25 @@ export async function zapsatPrirustky(
   }[] = [];
 
   for (const mesic of mesice) {
-    const vysledek = await zapsatMesic(io, mesic, podleMesice.get(mesic) ?? []);
+    const vysledek = await zapsatMesic(
+      io,
+      mesic,
+      podleMesice.get(mesic) ?? [],
+      doklad,
+    );
     if (vysledek.stav === "ulozeno") {
       ulozeno.push(mesic);
       etagy[mesic] = vysledek.etag;
+      if (vysledek.uzPrijato) {
+        return {
+          stav: "ulozeno",
+          mesice: ulozeno,
+          dny: pripravene.map((polozka) => polozka.den),
+          opozdene,
+          etagy,
+          uzPrijato: true,
+        };
+      }
       for (const polozka of podleMesice.get(mesic) ?? []) {
         if (polozka.opozdene) opozdene.push(polozka.den);
       }
@@ -214,6 +261,7 @@ export async function zapsatPrirustek(
   io: AnalytikaIo,
   prirustek: PrirustekDne,
   ted: Date,
+  doklad?: string,
 ): Promise<VysledekZapisu> {
-  return zapsatPrirustky(io, [prirustek], ted);
+  return zapsatPrirustky(io, [prirustek], ted, doklad);
 }

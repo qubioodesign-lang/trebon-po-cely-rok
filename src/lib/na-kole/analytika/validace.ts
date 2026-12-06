@@ -1,5 +1,6 @@
 import {
   ANALYTIKA_CAST,
+  ANALYTIKA_MAX_DOKLADU,
   ANALYTIKA_OBLASTI,
   ANALYTIKA_PASMO,
   ANALYTIKA_POHLEDY,
@@ -201,10 +202,29 @@ export function cistDen(raw: unknown): DenAnalytiky | null {
   return denDavaSmysl(den) ? den : null;
 }
 
+export function jeDokladNavstevy(hodnota: unknown): hodnota is string {
+  return typeof hodnota === "string" && /^[a-f0-9]{16}$/.test(hodnota);
+}
+
+function cistDoklady(raw: unknown): string[] | null {
+  if (!Array.isArray(raw) || raw.length > ANALYTIKA_MAX_DOKLADU) return null;
+  const doklady: string[] = [];
+  for (const polozka of raw) {
+    if (!jeDokladNavstevy(polozka) || doklady.includes(polozka)) return null;
+    doklady.push(polozka);
+  }
+  return doklady;
+}
+
 export function cistMesic(raw: unknown, ocekavanyMesic?: string): MesicAnalytiky | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const zdroj = raw as Record<string, unknown>;
-  if (!stejneKlice(zdroj, ["verze", "cast", "casovePasmo", "mesic", "dny"])) return null;
+  const povolene = ["verze", "cast", "casovePasmo", "mesic", "dny", "prijateDoklady"];
+  const nalezene = Object.keys(zdroj);
+  if (!["verze", "cast", "casovePasmo", "mesic", "dny"].every((klic) => nalezene.includes(klic))) {
+    return null;
+  }
+  if (nalezene.some((klic) => !povolene.includes(klic))) return null;
   if (zdroj.verze !== ANALYTIKA_VERZE || zdroj.cast !== ANALYTIKA_CAST) return null;
   if (zdroj.casovePasmo !== ANALYTIKA_PASMO || typeof zdroj.mesic !== "string") return null;
   if (!jeKalendarniMesic(zdroj.mesic)) return null;
@@ -222,12 +242,16 @@ export function cistMesic(raw: unknown, ocekavanyMesic?: string): MesicAnalytiky
     dny[klic] = den;
   }
 
+  const doklady = zdroj.prijateDoklady === undefined ? undefined : cistDoklady(zdroj.prijateDoklady);
+  if (zdroj.prijateDoklady !== undefined && !doklady) return null;
+
   return {
     verze: ANALYTIKA_VERZE,
     cast: ANALYTIKA_CAST,
     casovePasmo: ANALYTIKA_PASMO,
     mesic: zdroj.mesic,
     dny,
+    ...(doklady && doklady.length > 0 ? { prijateDoklady: doklady } : {}),
   };
 }
 

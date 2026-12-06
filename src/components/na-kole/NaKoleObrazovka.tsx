@@ -25,6 +25,7 @@ import {
   type NaKoleRazeni,
 } from "@/lib/na-kole/razeni";
 import { NA_KOLE_UVOD_DODATEK, NA_KOLE_UVOD_RADEK } from "@/lib/na-kole/ukazkova-data";
+import { NaKoleRozpoznaniNavstevy } from "./NaKoleRozpoznaniNavstevy";
 import {
   NaKoleIkonaJidlo,
   NaKoleIkonaKava,
@@ -49,6 +50,7 @@ type NaKoleObrazovkaProps = {
   pocetSrdci: string | null;
   prolnuti: string | null;
   odkazVzkazu: string;
+  mereni?: boolean;
 };
 
 function IkonaAbecedy() {
@@ -168,6 +170,7 @@ export function NaKoleObrazovka({
   pocetSrdci,
   prolnuti,
   odkazVzkazu,
+  mereni = false,
 }: NaKoleObrazovkaProps) {
   const [nocRezim, setNocRezim] = useState(vychoziNoc);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -206,6 +209,7 @@ export function NaKoleObrazovka({
   return (
     <BranaAktualizaceProvider>
     <div className="na-kole-root" data-na-kole-vzhled={nocRezim ? "noc" : "den"}>
+      {mereni ? <NaKoleRozpoznaniNavstevy /> : null}
       <NaKolePozadi nocRezim={nocRezim} />
       <div className="na-kole-obrazovka">
         <div className="na-kole-horni-celek">

@@ -21,6 +21,9 @@ export const SKLUZ_PRIRAZENI_MS = 2 * 60 * 1000;
 
 export const ANALYTIKA_POKUSU_ZAPISU = 8;
 
+/** Krátké doklady proti opakovanému započtení téhož odeslání. Není to osoba. */
+export const ANALYTIKA_MAX_DOKLADU = 64;
+
 export const ANALYTIKA_POHLEDY = ["dnes", "zitra", "vikend", "tyden"] as const;
 
 export const ANALYTIKA_ZARIZENI = ["android", "ios", "pocitac", "ostatni"] as const;
@@ -93,7 +96,15 @@ export type MesicAnalytiky = {
   casovePasmo: typeof ANALYTIKA_PASMO;
   mesic: string;
   dny: Record<string, DenAnalytiky>;
+  /**
+   * Poslední přijaté doklady odeslání. Otáčejí se.
+   * Neidentifikují osobu a nejsou analytický ukazatel.
+   */
+  prijateDoklady?: string[];
 };
+
+export const POZNAMKA_DOKLADU =
+  "Pole prijateDoklady v měsíci je seznam posledních dokladů odeslání, aby se totéž doručení nezapočítalo dvakrát. Není to identifikátor osoby, nepopisuje chování a při záloze se nepoužívá jako ukazatel.";
 
 export type UkazatelAnalytiky = {
   klic: string;
@@ -356,6 +367,7 @@ export type ZalohaAnalytiky = {
   vztahKBudoucimuCelku: string;
   porovnavani: string;
   vylouceniVlastnichZarizeni: string;
+  poznamkaDokladu: string;
   stavDat: "prazdna" | "sMezerami" | "souvisla";
   rozsah: { od: string; do: string } | null;
   chybejiciMesice: string[];

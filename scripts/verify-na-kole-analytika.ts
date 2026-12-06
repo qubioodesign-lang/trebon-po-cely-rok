@@ -364,14 +364,24 @@ async function hlavni(): Promise<void> {
   const textSlozky = soubory(slozka).map((cesta) => readFileSync(cesta, "utf8")).join("\n");
   const blob = readFileSync(join(slozka, "blob.ts"), "utf8");
   const aplikace = soubory(join(root, "src/app")).concat(soubory(join(root, "src/components")));
+  const povoleneNapojeni = new Set([
+    "src/app/api/na-kole/analytika/route.ts",
+    "src/app/na-kole/admin/analytika/page.tsx",
+    "src/components/na-kole/NaKoleRozpoznaniNavstevy.tsx",
+  ]);
   const napojene = aplikace.filter((cesta) => readFileSync(cesta, "utf8").includes("na-kole/analytika"));
+  const navic = napojene
+    .map((cesta) => cesta.slice(root.length).replaceAll("\\", "/").replace(/^\//, ""))
+    .filter((cesta) => !povoleneNapojeni.has(cesta));
   overit(
-    "modul nesahá na kulturní analytiku ani na veřejný sběr",
+    "modul nezapisuje kulturní analytiku",
     !textSlozky.includes("data/brana-analytika") &&
-      !textSlozky.includes("brana/analytika") &&
+      !textSlozky.includes("/api/brana/analytika") &&
+      !textSlozky.includes("zaznamenatBranaAnalytiku") &&
+      !textSlozky.includes("nastavitBranaVylouceni") &&
       !textSlozky.includes("na-kole/uloziste") &&
       !textSlozky.includes("web-push") &&
-      napojene.length === 0,
+      navic.length === 0,
   );
   overit(
     "síťový zápis je podmíněný a jen v testovacím běhu",

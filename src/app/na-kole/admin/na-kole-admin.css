@@ -340,3 +340,22 @@ fieldset.nk-pole-obal {
   line-height: 1.25;
   color: #b91c1c;
 }
+
+.nk-souhrn {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 600px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nk-souhrn li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.875rem;
+  line-height: 1.25;
+  color: #2f2f2f;
+}
