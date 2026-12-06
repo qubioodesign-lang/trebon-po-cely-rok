@@ -1339,6 +1339,23 @@ overit(
     plan.includes("Napojení na AI API tam není"),
 );
 
+const vstupAdmin = readFileSync(join(root, "src/app/na-kole/admin/page.tsx"), "utf8");
+const vstupSpravy = readFileSync(join(root, "src/app/na-kole/admin/sprava/page.tsx"), "utf8");
+const sekceAdmin = readFileSync(join(root, "src/lib/na-kole/admin/sekce.ts"), "utf8");
+const navratyMist = readFileSync(join(root, "src/components/na-kole/admin/FormularMista.tsx"), "utf8");
+overit(
+  "výchozí stránka správy je Pozornost",
+  vstupAdmin.includes('naKoleAdminCesta("sprava/pozornost")') &&
+    !vstupAdmin.includes("sprava/mista") &&
+    vstupSpravy.includes('naKoleAdminCesta("sprava/pozornost")') &&
+    !vstupSpravy.includes("sprava/mista") &&
+    sekceAdmin.includes('{ id: "sprava", label: "Správa", segment: "sprava/pozornost" }') &&
+    sekceAdmin.includes('{ id: "mista", label: "Místa", segment: "sprava/mista" }') &&
+    sekceAdmin.includes('{ id: "pozornost", label: "Pozornost", segment: "sprava/pozornost" }') &&
+    navratyMist.includes('naKoleAdminCesta("sprava/mista")') &&
+    navratyMist.includes('naKoleAdminCesta("sprava/pozornost")'),
+);
+
 if (selhani > 0) {
   console.error(`Ověření administrace selhalo: ${selhani}`);
   process.exit(1);

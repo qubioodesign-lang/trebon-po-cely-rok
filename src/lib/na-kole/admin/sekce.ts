@@ -14,7 +14,7 @@ export type NaKoleAdminSpravaSekce =
   | "facebook";
 
 export const NA_KOLE_ADMIN_HLAVNI_CASTI = [
-  { id: "sprava", label: "Správa", segment: "sprava/mista" },
+  { id: "sprava", label: "Správa", segment: "sprava/pozornost" },
   { id: "analytika", label: "Analytika", segment: "analytika" },
 ] as const satisfies ReadonlyArray<{
   id: NaKoleAdminHlavniCast;
@@ -23,8 +23,8 @@ export const NA_KOLE_ADMIN_HLAVNI_CASTI = [
 }>;
 
 /**
- * Pořadí je definitivní. Než bude hotová Pozornost,
- * vstupní stránka správy vede do Míst.
+ * Pořadí je definitivní. Vstup do Správy vede na Pozornost.
+ * Přímé odkazy sekcí zůstávají na svých adresách.
  */
 export const NA_KOLE_ADMIN_SPRAVA_SEKCE = [
   { id: "pozornost", label: "Pozornost", segment: "sprava/pozornost" },
