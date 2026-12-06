@@ -230,7 +230,10 @@ overit(
     css.includes("padding: 0 4px") &&
     css.includes("column-gap: 8px") &&
     css.slice(css.indexOf(".nk-pozornost-ukony {"), css.indexOf(".nk-misto-zdroje + .nk-pozornost-ukony")).includes("column-gap: 24px") &&
+    css.slice(css.indexOf(".nk-pozornost-ukony {"), css.indexOf(".nk-misto-zdroje + .nk-pozornost-ukony")).includes("row-gap: 12px") &&
+    css.slice(css.indexOf(".nk-misto-zdroje + .nk-pozornost-ukony {"), css.indexOf(".nk-pozornost-ukon {")).includes("margin-top: 12px") &&
     css.slice(css.indexOf(".nk-misto-zdroje {"), css.indexOf(".nk-misto-zdroj {")).includes("column-gap: 8px") &&
+    css.slice(css.indexOf(".nk-misto-zdroje {"), css.indexOf(".nk-misto-zdroj {")).includes("row-gap: 8px") &&
     css.includes("inset: -4px") &&
     css.includes("margin: 4px 0") &&
     css.includes("background: transparent") &&

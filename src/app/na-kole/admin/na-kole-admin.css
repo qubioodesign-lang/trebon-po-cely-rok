@@ -254,11 +254,11 @@ a.nk-tlacitko {
   margin: 4px 0;
   padding-left: 16px;
   column-gap: 24px;
-  row-gap: 8px;
+  row-gap: 12px;
 }
 
 .nk-misto-zdroje + .nk-pozornost-ukony {
-  margin-top: 8px;
+  margin-top: 12px;
 }
 
 .nk-pozornost-ukon {
