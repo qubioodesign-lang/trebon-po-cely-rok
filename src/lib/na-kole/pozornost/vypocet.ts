@@ -141,6 +141,58 @@ export function sestavitPozornost(
   return polozky;
 }
 
+/**
+ * Datum posledního krytého dne před první automatickou mezerou v předstihu.
+ * Stejné hledání mezery jako důvod Platnost. Sestavení seznamu nemění.
+ */
+function konecSouvislePlatnosti(
+  misto: NaKoleMisto,
+  dnes: BranaDatum,
+): { iso: string; uzSkoncila: boolean } | "bez-predchoziho-kryti" | null {
+  let mezera: BranaDatum | null = null;
+  for (let offset = 0; offset <= PREDSTIH_PLATNOSTI_DNU + 1; offset += 1) {
+    const den = pridatDny(dnes, offset);
+    if (jeAutomatickaMezera(misto, den)) {
+      mezera = den;
+      break;
+    }
+  }
+  if (mezera === null) return null;
+  let den = pridatDny(mezera, -1);
+  for (let i = 0; i < 366 * 8; i += 1) {
+    if (!jeAutomatickaMezera(misto, den)) {
+      const iso = isoZDatumu(den);
+      return { iso, uzSkoncila: iso < isoZDatumu(dnes) };
+    }
+    den = pridatDny(den, -1);
+  }
+  return "bez-predchoziho-kryti";
+}
+
+export function textKratkehoData(iso: string): string {
+  return `${Number(iso.slice(8, 10))}. ${Number(iso.slice(5, 7))}.`;
+}
+
+/** Srozumitelný řádek už zjištěného důvodu. Nový důvod nepřidává. */
+export function textRadkuPozornosti(
+  misto: NaKoleMisto,
+  duvod: DuvodPozornosti,
+  dnes: BranaDatum,
+): string {
+  if (duvod.typ === "platnost") {
+    const konec = konecSouvislePlatnosti(misto, dnes);
+    if (konec === null) return "Platnost";
+    if (konec === "bez-predchoziho-kryti") return "Platnost není pokrytá";
+    const datum = textKratkehoData(konec.iso);
+    return konec.uzSkoncila ? `Platnost skončila ${datum}` : `Platnost končí ${datum}`;
+  }
+  if (duvod.typ === "kontakt") return "Ověřit kontakt";
+  if (duvod.termin === "nestanoven") return TEXT_KONTROLA_BEZ_TERMINU;
+  const termin = misto.kontrola.nejblizsiKontrola;
+  if (termin === null || !VZOR_DATA.test(termin)) return TEXT_KONTROLA_BEZ_TERMINU;
+  return `Kontrola od ${textKratkehoData(termin)}`;
+}
+
 /** Zveřejněné zastávky, jejichž dnešní provoz je Nezjištěno. Pohled administrace nečte. */
 export function pocetNezjistenoDnes(
   mista: readonly NaKoleMisto[],

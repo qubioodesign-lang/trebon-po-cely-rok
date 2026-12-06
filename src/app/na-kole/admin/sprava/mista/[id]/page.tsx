@@ -14,7 +14,7 @@ export default async function StrankaMista({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ q?: string; pohled?: string; cast?: string }>;
+  searchParams: Promise<{ q?: string; pohled?: string; cast?: string; navrat?: string }>;
 }) {
   if (!(await jeAdminPrihlasen())) return null;
   const { id } = await params;
@@ -40,6 +40,7 @@ export default async function StrankaMista({
           dnes={dnesVPraze()}
           pocatecniHlaska={null}
           pocatecniCast={dotaz.cast === "provoz" ? "provoz" : null}
+          navratZPozornosti={dotaz.navrat === "pozornost"}
           spoluprace={spoluprace ?? { nacteno: false, telefon: "", poznamka: "", overeniKontaktu: "", url: null, maPlatnyOdkaz: false }}
         />
       ) : (

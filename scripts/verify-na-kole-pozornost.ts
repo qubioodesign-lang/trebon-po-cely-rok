@@ -18,6 +18,7 @@ import {
   pocetNezjistenoDnes,
   sestavitPozornost,
   textDuvoduPozornosti,
+  textRadkuPozornosti,
   TEXT_KONTROLA_BEZ_TERMINU,
   type PodkladSpolupracePozornosti,
 } from "@/lib/na-kole/pozornost/vypocet";
@@ -88,6 +89,15 @@ function kontakt(
     odkazy: [],
     ...cast,
   };
+}
+
+function radkyDuvodu(
+  zastavka: NaKoleMisto,
+  dnes = DNES,
+  spoluprace: readonly PodkladSpolupracePozornosti[] = [],
+) {
+  const polozka = sestavitPozornost([zastavka], spoluprace, dnes)[0];
+  return polozka?.duvody.map((duvod) => textRadkuPozornosti(zastavka, duvod, dnes)) ?? [];
 }
 
 function texty(zastavky: readonly NaKoleMisto[], dnes = DNES, spoluprace: readonly PodkladSpolupracePozornosti[] = []) {
@@ -393,6 +403,61 @@ stejne(
   "16. dubna je důvod Platnost",
   texty([duben], datum(2026, 4, 16)),
   [{ id: "duben", nazev: "Duben", duvody: ["Platnost"] }],
+);
+stejne(
+  "konec za 7 dní zní Platnost končí",
+  radkyDuvodu(misto("sedm", "Sedm", { bezny: omezena(konecZa7) })),
+  ["Platnost končí 8. 4."],
+);
+stejne(
+  "poslední den zní Platnost končí",
+  radkyDuvodu(misto("dnes", "Dnes", { bezny: omezena(iso(DNES)) })),
+  ["Platnost končí 1. 4."],
+);
+stejne(
+  "den po konci zní Platnost skončila",
+  radkyDuvodu(misto("po", "Po", { bezny: omezena("2026-03-31") })),
+  ["Platnost skončila 31. 3."],
+);
+stejne(
+  "mezera mezi obdobími zní končí posledním krytým dnem",
+  radkyDuvodu(mezera),
+  ["Platnost končí 3. 4."],
+);
+stejne(
+  "ještě nezačatá platnost nemá vymyšlené datum konce",
+  radkyDuvodu(
+    misto("budouci", "Budoucí", {
+      bezny: {
+        platnost: { typ: "omezena", od: "2026-05-01", do: "2026-05-31" },
+        tyden: tyden(ZAVRENO),
+      },
+    }),
+  ),
+  ["Platnost není pokrytá"],
+);
+stejne(
+  "kontrola dnes zní od dnešního data",
+  radkyDuvodu(
+    misto("dnes-kontrola", "Dnes kontrola", {
+      kontrola: { posledniOvereni: null, nejblizsiKontrola: iso(DNES), pravidelnost: 14 },
+    }),
+  ),
+  ["Kontrola od 1. 4."],
+);
+stejne(
+  "kontrola po termínu zní od původního data",
+  radkyDuvodu(
+    misto("po-terminu", "Po termínu", {
+      kontrola: { posledniOvereni: "2026-03-01", nejblizsiKontrola: "2026-03-31", pravidelnost: 30 },
+    }),
+  ),
+  ["Kontrola od 31. 3."],
+);
+stejne(
+  "více důvodů má vlastní řádky ve schváleném pořadí",
+  radkyDuvodu(vice, DNES, [kontakt("vice", { telefon: "777000222" })]),
+  ["Platnost skončila 31. 3.", "Kontrola od 20. 3.", "Ověřit kontakt"],
 );
 
 const vstup = [duben];

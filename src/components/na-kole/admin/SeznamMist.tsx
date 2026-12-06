@@ -12,6 +12,7 @@ import {
 import { naKoleAdminCesta } from "@/lib/na-kole/admin/sekce";
 import { NA_KOLE_POHLEDY, type NaKolePohled } from "@/lib/na-kole/pohledy";
 import type { NaKoleMisto } from "@/lib/na-kole/model";
+import { pocetNezjistenoDnes } from "@/lib/na-kole/pozornost/vypocet";
 import { radkyPohledu } from "@/lib/na-kole/vyhodnoceni";
 
 const BARVY = {
@@ -78,6 +79,7 @@ export function SeznamMist({
     [serazena, hledani],
   );
   const noveHref = `${naKoleAdminCesta("sprava/mista/nove")}?${parametryNavratu(hledani, pohled).toString()}`;
+  const nezjisteno = pocetNezjistenoDnes(mista, dnes);
 
   return (
     <section className="min-w-0" aria-labelledby="na-kole-admin-mista">
@@ -85,6 +87,7 @@ export function SeznamMist({
         <h2 id="na-kole-admin-mista" className="brana-nadpis-sekce">
           Místa
           <span className="ml-2 font-light text-text-jemny">{mista.length}</span>
+          <span className="ml-3 text-xs font-normal text-text-velmiJemny">Nezjištěno {nezjisteno}</span>
         </h2>
         <Link href={noveHref} className="nk-tlacitko">
           Přidat místo

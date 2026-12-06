@@ -78,6 +78,7 @@ type FormularMistaProps = {
   pocatecniHlaska: string | null;
   pocatecniCast?: string | null;
   pocatecniUpozorneni?: string | null;
+  navratZPozornosti?: boolean;
   spoluprace: SpolupraceVychozi;
 };
 
@@ -102,7 +103,15 @@ function adresaSeznamu(
   return `${naKoleAdminCesta("sprava/mista")}?${parametry.toString()}${kotva}`;
 }
 
-function adresaZpet(hledani: string, pohled: NaKolePohled, id: string | null): string {
+function adresaZpet(
+  hledani: string,
+  pohled: NaKolePohled,
+  id: string | null,
+  navratZPozornosti: boolean,
+): string {
+  if (navratZPozornosti && id) {
+    return `${naKoleAdminCesta("sprava/pozornost")}#misto-${id}`;
+  }
   const parametry = parametryNavratu(hledani, pohled);
   const kotva = id ? `#misto-${id}` : "";
   return `${naKoleAdminCesta("sprava/mista")}?${parametry.toString()}${kotva}`;
@@ -175,6 +184,7 @@ export function FormularMista({
   pocatecniHlaska,
   pocatecniCast = null,
   pocatecniUpozorneni = null,
+  navratZPozornosti = false,
   spoluprace,
 }: FormularMistaProps) {
   const router = useRouter();
@@ -203,7 +213,7 @@ export function FormularMista({
   const [vzorySezon, setVzorySezon] = useState<Record<string, DenFormulare>>({});
   const [vzor, setVzor] = useState<DenFormulare>(() => prazdnyDen("otevreno"));
 
-  const zpet = adresaZpet(hledani, pohled, zaklad?.id ?? null);
+  const zpet = adresaZpet(hledani, pohled, zaklad?.id ?? null, navratZPozornosti);
   const telefonSpojeni = normalizovatTelefon(kontakt.telefon);
   const e164 = telefonSpojeni.stav === "platny" ? telefonSpojeni.e164 : null;
   const whatsapp = telefonSpojeni.stav === "platny" ? telefonSpojeni.whatsapp : null;
