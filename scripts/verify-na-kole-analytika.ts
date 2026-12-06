@@ -366,7 +366,9 @@ async function hlavni(): Promise<void> {
   const aplikace = soubory(join(root, "src/app")).concat(soubory(join(root, "src/components")));
   const povoleneNapojeni = new Set([
     "src/app/api/na-kole/analytika/route.ts",
+    "src/app/api/na-kole/analytika/stahnout/route.ts",
     "src/app/na-kole/admin/analytika/page.tsx",
+    "src/components/na-kole/admin/NaKoleAdminAnalytikaGrafy.tsx",
     "src/components/na-kole/NaKoleRozpoznaniNavstevy.tsx",
   ]);
   const napojene = aplikace.filter((cesta) => readFileSync(cesta, "utf8").includes("na-kole/analytika"));

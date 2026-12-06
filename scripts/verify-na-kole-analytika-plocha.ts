@@ -250,7 +250,7 @@ function soubory(): void {
       !teloZapisu.includes("await zaznamenatAkciNaKole"),
   );
   overit("vyloučení akce je před dokladem", zaznamAkce.indexOf("jeBranaAnalytikaVyloucena()") < zaznamAkce.indexOf("novyDokladAnalytiky"));
-  overit("správa jen čte souhrn", sprava.includes("skupinyDnesnihoChovani") && !sprava.includes("<button") && !sprava.includes("zapsatPrirustek"));
+  overit("správa jen čte souhrn", sprava.includes("NaKoleAdminAnalytikaGrafy") && !sprava.includes("zapsatPrirustek") && !sprava.includes("ulozit"));
   overit("zbývající integrace plochy je zapsaná", ZBYVAJICI_INTEGRACE_PLOCHY_NA_KOLE.length, 3);
   overit(
     "veřejné cesty zapisovač nevolají",

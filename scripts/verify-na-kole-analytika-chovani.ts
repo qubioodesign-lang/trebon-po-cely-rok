@@ -301,7 +301,7 @@ function zdroje(): void {
   overit("kulturní princip scrollu zůstal nedotčený", brana.includes("brana_analytika_prochazeni") && !brana.includes("na_kole_analytika"));
   overit("klik i gesto mění stejný pohled", obrazovka.includes("pohled={pohled}") && obrazovka.includes("onClick") && swipe.includes("router.push"));
   overit("odchod do pozadí, rozmazání a pagehide dobu zastaví", mereni.includes("visibilitychange") && mereni.includes("blur") && mereni.includes("pagehide") && mereni.includes("hasFocus"));
-  overit("správa ukazuje nové počítadla a nezapisuje", sprava.includes("skupinyDnesnihoChovani") && !sprava.includes("zapsatPrirustek") && !sprava.includes("<button"));
+  overit("správa kreslí grafy a nezapisuje", sprava.includes("NaKoleAdminAnalytikaGrafy") && !sprava.includes("zapsatPrirustek") && !sprava.includes("ulozit"));
 }
 
 async function beh(): Promise<void> {

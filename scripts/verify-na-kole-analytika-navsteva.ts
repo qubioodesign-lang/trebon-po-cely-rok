@@ -510,8 +510,8 @@ function zdroje(): void {
   overit("rozpoznání nic nevykresluje a nečeká na obsah", rozpoznani.includes("useEffect") && rozpoznani.includes("return null"));
   overit("obrazovka nemá vlastní značku návštěvy", obrazovka.includes("mereni ?") && !obrazovka.includes("sessionStorage"));
   overit("měření je zapnuté jen v testovacím běhu", stranka.includes("mereni={jeNaKoleTestovaciBeh()}"));
-  overit("správa jen čte dnešní souhrn", sprava.includes("radkyDnesnihoSouhrnu") && sprava.includes("nacist(") && !sprava.includes("zapsatPrirustek"));
-  overit("správa neukazuje graf", !sprava.includes("graf") && !sprava.includes("<button"));
+  overit("správa jen čte podklady grafů", sprava.includes("nacistPodkladyGrafuNaKole") && !sprava.includes("zapsatPrirustek") && !sprava.includes("ulozit"));
+  overit("správa má stažení historie", sprava.includes("StazeniHistorie"));
 }
 
 async function beh(): Promise<void> {
