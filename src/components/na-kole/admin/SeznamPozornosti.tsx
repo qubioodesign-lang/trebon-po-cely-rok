@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useRef, useState } from "react";
 import Link from "next/link";
 import { PoleData } from "@/components/na-kole/admin/TydenniProvoz";
+import { UpozorneniHistorie } from "@/components/na-kole/admin/UpozorneniHistorie";
 import { naKoleAdminCesta } from "@/lib/na-kole/admin/sekce";
 import type { BranaDatum } from "@/lib/brana/cas";
 import type { NaKoleMisto } from "@/lib/na-kole/model";
@@ -20,8 +21,6 @@ const BARVY = {
   3: "#cf9168",
 } as const;
 
-const KLIC_POSUNU = "nk-pozornost-scroll";
-
 type Zadani = null | { id: string; druh: "overeni" | "odklad"; text: string };
 
 function adresaDetailu(id: string, cast?: "provoz" | "spoluprace"): string {
@@ -29,13 +28,6 @@ function adresaDetailu(id: string, cast?: "provoz" | "spoluprace"): string {
   parametry.set("navrat", "pozornost");
   if (cast) parametry.set("cast", cast);
   return `${naKoleAdminCesta(`sprava/mista/${id}`)}?${parametry.toString()}`;
-}
-
-function adresaPoUlozeni(id: string, upozorneni: string | null): string {
-  const parametry = new URLSearchParams();
-  parametry.set("ulozeno", "1");
-  if (upozorneni) parametry.set("historie", "selhala");
-  return `${naKoleAdminCesta("sprava/pozornost")}?${parametry.toString()}#misto-${id}`;
 }
 
 export function SeznamPozornosti({
@@ -53,16 +45,10 @@ export function SeznamPozornosti({
 }) {
   const [zadani, setZadani] = useState<Zadani>(null);
   const [chyba, setChyba] = useState<{ id: string; text: string } | null>(null);
+  const [hlaseni, setHlaseni] = useState<string | null>(null);
+  const [upozorneniHistorie, setUpozorneniHistorie] = useState<string | null>(null);
   const [probiha, setProbiha] = useState(false);
   const bezi = useRef(false);
-
-  useEffect(() => {
-    const hash = window.location.hash;
-    if (!hash.startsWith("#misto-")) return;
-    if (document.getElementById(hash.slice(1))) return;
-    const y = window.sessionStorage.getItem(KLIC_POSUNU);
-    if (y) window.scrollTo(0, Number(y));
-  }, [radky]);
 
   async function zapsat(
     misto: NaKoleMisto,
@@ -78,8 +64,9 @@ export function SeznamPozornosti({
         setChyba({ id: misto.id, text: vysledek.hlaska });
         return;
       }
-      window.sessionStorage.setItem(KLIC_POSUNU, String(window.scrollY));
-      window.location.assign(adresaPoUlozeni(misto.id, vysledek.upozorneni));
+      setHlaseni("Uloženo.");
+      setUpozorneniHistorie(vysledek.upozorneni);
+      setZadani(null);
     } catch {
       setChyba({ id: misto.id, text: "Údaje se nepodařilo uložit. Nic nebylo přepsáno." });
     } finally {
@@ -135,11 +122,12 @@ export function SeznamPozornosti({
 
   return (
     <section className="min-w-0" aria-labelledby="na-kole-admin-pozornost">
+      <UpozorneniHistorie text={upozorneniHistorie} />
       <h2 id="na-kole-admin-pozornost" className="brana-nadpis-sekce">
         Pozornost
         <span className="ml-2 font-light text-text-jemny">{radky.length}</span>
       </h2>
-      {ulozeno ? <p className="mt-1 text-sm text-text">Uloženo.</p> : null}
+      {ulozeno || hlaseni ? <p className="mt-1 text-sm text-text">Uloženo.</p> : null}
 
       {radky.length === 0 ? (
         <p className="mt-3 text-sm text-text-jemny">Nic nevyžaduje pozornost.</p>

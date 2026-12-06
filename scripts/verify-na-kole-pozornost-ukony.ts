@@ -302,6 +302,8 @@ overit(
     !kontakt.includes("otevritSpolupraci") &&
     !kontakt.includes("dnes"),
 );
+const zapis = akce.slice(akce.indexOf("async function zapsatKontrolu"), akce.indexOf("export async function overit"));
+const mistoRevalidace = zapis.indexOf('revalidatePath("/na-kole/admin/sprava/pozornost")');
 overit(
   "zápis kontroly používá uložení místa a nezakládá vlastní historii",
   akce.includes("ulozitUpravuMista") &&
@@ -310,6 +312,17 @@ overit(
     !akce.includes("zaznamenatNaKoleHistorii") &&
     !akce.includes("pozornost.json") &&
     seznam.includes("stav !== \"ulozeno\""),
+);
+overit(
+  "po potvrzeném uložení se přepočítá jen Pozornost a seznam nečeká na nové načtení adresy",
+  zapis.indexOf("ulozitUpravuMista") !== -1 &&
+    zapis.indexOf('vysledek.stav === "ulozeno"') !== -1 &&
+    mistoRevalidace > zapis.indexOf('vysledek.stav === "ulozeno"') &&
+    zapis.indexOf("revalidatePath") === mistoRevalidace &&
+    zapis.split("revalidatePath").length === 2 &&
+    !seznam.includes("window.location.assign") &&
+    seznam.includes('setHlaseni("Uloženo.")') &&
+    seznam.includes("vysledek.upozorneni"),
 );
 
 if (process.exitCode) {

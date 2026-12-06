@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { dnesVPraze } from "@/lib/brana/cas";
 import { ulozitUpravuMista } from "@/lib/na-kole/admin/mista-sit";
 import { NA_KOLE_VERZE_DOKUMENTU, validovatNaKoleDokument, type NaKoleMisto } from "@/lib/na-kole/model";
@@ -35,6 +36,7 @@ async function zapsatKontrolu(
   }
   const vysledek = await ulozitUpravuMista(puvodni, nove);
   if (vysledek.stav === "ulozeno") {
+    revalidatePath("/na-kole/admin/sprava/pozornost");
     return {
       stav: "ulozeno",
       id: puvodni.id,
