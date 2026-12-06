@@ -5,7 +5,14 @@ import type { UlozisteNavstevy } from "./navsteva";
 /** Čekající kliknutí. Doklad brání dvojímu započtení téhož odeslání. */
 export const KLIC_AKCI_NA_KOLE = "na_kole_analytika_akce";
 
-export const AKCE_NA_KOLE = ["spendlik", "nakouknout", "sdileni"] as const;
+export const AKCE_NA_KOLE = [
+  "spendlik",
+  "nakouknout",
+  "sdileni",
+  "plochaZobrazeni",
+  "plochaKlik",
+  "plochaZavreni",
+] as const;
 
 export type AkceNaKole = (typeof AKCE_NA_KOLE)[number];
 

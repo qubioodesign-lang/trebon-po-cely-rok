@@ -20,7 +20,7 @@ export type TeloNavstevy = {
 };
 
 export type TeloAkce = {
-  typ: "spendlik" | "nakouknout" | "sdileni";
+  typ: "spendlik" | "nakouknout" | "sdileni" | "plochaZobrazeni" | "plochaKlik" | "plochaZavreni";
   doklad: string;
 };
 
@@ -117,7 +117,14 @@ export function cistUdalostAnalytiky(raw: unknown): UdalostAnalytiky | null {
 }
 
 function jeAkce(hodnota: unknown): hodnota is TeloAkce["typ"] {
-  return hodnota === "spendlik" || hodnota === "nakouknout" || hodnota === "sdileni";
+  return (
+    hodnota === "spendlik" ||
+    hodnota === "nakouknout" ||
+    hodnota === "sdileni" ||
+    hodnota === "plochaZobrazeni" ||
+    hodnota === "plochaKlik" ||
+    hodnota === "plochaZavreni"
+  );
 }
 
 function cistAkci(zdroj: Record<string, unknown>): TeloAkce | null {
@@ -201,5 +208,8 @@ export function prirustekZUdalosti(
   }
   if (udalost.typ === "spendlik") return sestavitPrirustek(okamzik, { spendlikKlik: 1 });
   if (udalost.typ === "nakouknout") return sestavitPrirustek(okamzik, { nakouknout: 1 });
-  return sestavitPrirustek(okamzik, { sdileniKlik: 1 });
+  if (udalost.typ === "sdileni") return sestavitPrirustek(okamzik, { sdileniKlik: 1 });
+  if (udalost.typ === "plochaZobrazeni") return sestavitPrirustek(okamzik, { plochaZobrazeni: 1 });
+  if (udalost.typ === "plochaKlik") return sestavitPrirustek(okamzik, { plochaKlik: 1 });
+  return sestavitPrirustek(okamzik, { plochaZavreni: 1 });
 }

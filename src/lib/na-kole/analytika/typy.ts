@@ -346,6 +346,15 @@ export const ODVOZENE_UKAZATELE: readonly OdvozenyUkazatel[] = [
     vzorec: "nakouknout / navstevy",
     ukladaSe: false,
   },
+  {
+    klic: "podilPlochyNaNavstevy",
+    nazev: "Podíl klepnutí na Přidat",
+    vyznam:
+      "Sto násobek klepnutí na Přidat dělený návštěvami téhož období. Klepnutí není instalace. Nula návštěv znamená, že podíl není.",
+    jednotka: "procento",
+    vzorec: "(100 * plochaKlik) / navstevy",
+    ukladaSe: false,
+  },
 ];
 
 export const POZNAMKA_VYLOUCENI =

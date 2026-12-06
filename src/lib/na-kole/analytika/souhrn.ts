@@ -1,3 +1,4 @@
+import { podilPlochyZaStejneObdobi, textPodiluPlochy } from "./plocha-pomer";
 import { ANALYTIKA_POHLEDY, type DenAnalytiky, type PohledAnalytiky } from "./typy";
 
 export type RadekSouhrnu = {
@@ -66,6 +67,18 @@ export function skupinyDnesnihoChovani(den: DenAnalytiky): SkupinaSouhrnu[] {
     {
       nazev: "Sdílení",
       radky: [{ nazev: "Stisknutí tlačítka", hodnota: den.sdileniKlik }],
+    },
+    {
+      nazev: "Přidat na plochu",
+      radky: [
+        { nazev: "Zobrazení nabídky", hodnota: den.plochaZobrazeni },
+        { nazev: "Klepnutí na Přidat", hodnota: den.plochaKlik },
+        { nazev: "Zavření nabídky", hodnota: den.plochaZavreni },
+        {
+          nazev: "Kliknutí / návštěvy",
+          hodnota: textPodiluPlochy(podilPlochyZaStejneObdobi([den])),
+        },
+      ],
     },
     {
       nazev: "Zdroje návštěv",
