@@ -7,8 +7,10 @@ import { odkazZdrojeKOtevreni } from "@/lib/na-kole/admin/mista";
 import type { NaKoleMisto } from "@/lib/na-kole/model";
 import {
   sestavitPozornost,
+  VYCHOZI_TERMIN_KONTAKTU,
   textRadkuPozornosti,
   type PodkladSpolupracePozornosti,
+  type TerminKontaktu,
 } from "@/lib/na-kole/pozornost/vypocet";
 
 export type RadekPozornosti = {
@@ -41,10 +43,11 @@ export function sestavitRadkyPozornosti(
   mista: readonly NaKoleMisto[],
   spoluprace: readonly PodkladSpolupracePozornosti[],
   dnes: BranaDatum,
+  terminKontaktu: TerminKontaktu = VYCHOZI_TERMIN_KONTAKTU,
 ): RadekPozornosti[] {
   const podleId = new Map(mista.map((misto) => [misto.id, misto]));
   const radky: RadekPozornosti[] = [];
-  for (const polozka of sestavitPozornost(mista, spoluprace, dnes)) {
+  for (const polozka of sestavitPozornost(mista, spoluprace, dnes, terminKontaktu)) {
     const misto = podleId.get(polozka.id);
     if (!misto) continue;
     radky.push({

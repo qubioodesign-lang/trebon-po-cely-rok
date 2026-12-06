@@ -25,6 +25,7 @@
     "test:na-kole-pozornost": "npx tsx scripts/verify-na-kole-pozornost.ts",
     "test:na-kole-pozornost-zobrazeni": "npx tsx scripts/verify-na-kole-pozornost-zobrazeni.ts",
     "test:na-kole-pozornost-ukony": "npx tsx scripts/verify-na-kole-pozornost-ukony.ts",
+    "test:na-kole-upozorneni": "npx tsx scripts/verify-na-kole-upozorneni.ts",
     "test:na-kole-historie": "npx tsx scripts/verify-na-kole-historie.ts",
     "test:na-kole-spoluprace": "npx tsx scripts/verify-na-kole-spoluprace.ts",
     "test:na-kole-spoluprace-admin": "npx tsx scripts/verify-na-kole-spoluprace-admin.ts",

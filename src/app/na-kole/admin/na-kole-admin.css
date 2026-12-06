@@ -299,6 +299,34 @@ a.nk-tlacitko {
   margin-top: 8px;
 }
 
+fieldset.nk-pole-obal {
+  margin: 0;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+}
+
+.nk-termin-rada {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-end;
+  gap: 8px;
+  width: 100%;
+  max-width: 600px;
+  min-width: 0;
+}
+
+.nk-termin-den {
+  width: 5.5rem;
+  flex: 0 0 5.5rem;
+}
+
+.nk-termin-mesic {
+  width: auto;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .nk-akce {
   display: flex;
   flex-wrap: wrap;
