@@ -742,12 +742,15 @@ async function overitSpravuZivota(misto: NaKoleMisto): Promise<void> {
         },
       },
     );
+    const idNahleduZapisu = nahledPamet.uloziste;
+    const zapisyJenTestovaci = idNahleduZapisu.every((id) => id === NA_KOLE_TESTOVACI_ULOZISTE);
+    const zapisyBezProdukce = !idNahleduZapisu.some((id) => id === NA_KOLE_PRODUKCNI_ULOZISTE);
     overit(
       "náhled zapíše jen testovací úložiště",
       nahledZalozeni.stav === "ulozeno" &&
-        nahledPamet.uloziste.length > 0 &&
-        nahledPamet.uloziste.every((id) => id === NA_KOLE_TESTOVACI_ULOZISTE) &&
-        !nahledPamet.uloziste.includes(NA_KOLE_PRODUKCNI_ULOZISTE) &&
+        idNahleduZapisu.length > 0 &&
+        zapisyJenTestovaci &&
+        zapisyBezProdukce &&
         !nahledPamet.kulturni(),
     );
 
@@ -1274,11 +1277,14 @@ async function overitSpravuZivota(misto: NaKoleMisto): Promise<void> {
       { telefon, poznamka: null, overeniKontaktu: null },
       { generace: () => nahodnyKlic() },
     );
+    const idNahleduKontaktu = nahledKontaktu.uloziste;
+    const kontaktyJenTestovaci = idNahleduKontaktu.every((id) => id === NA_KOLE_TESTOVACI_ULOZISTE);
+    const kontaktyBezProdukce = !idNahleduKontaktu.some((id) => id === NA_KOLE_PRODUKCNI_ULOZISTE);
     overit(
       "kontakt v náhledu zůstane v testovacím úložišti",
       kontaktNahledu.stav === "ulozeno" &&
-        nahledKontaktu.uloziste.every((id) => id === NA_KOLE_TESTOVACI_ULOZISTE) &&
-        !nahledKontaktu.uloziste.includes(NA_KOLE_PRODUKCNI_ULOZISTE) &&
+        kontaktyJenTestovaci &&
+        kontaktyBezProdukce &&
         !nahledKontaktu.kulturni(),
     );
   } finally {

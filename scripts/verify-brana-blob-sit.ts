@@ -7,14 +7,15 @@ import path from "node:path";
 import tls from "node:tls";
 import { register } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import {
-  NA_KOLE_FACEBOOK_PRODUKCNI_ULOZISTE,
-  NA_KOLE_PRODUKCNI_ULOZISTE,
-  PojistkaBlobChyba,
-  prostrediNaKole,
-  volbySoukromehoUlozisteNaKole,
-  volbyVerejnehoUlozisteFacebookNaKole,
-} from "../src/lib/na-kole/pojistka-blob.ts";
+
+type PojistkaModul = typeof import("../src/lib/na-kole/pojistka-blob");
+
+let PojistkaBlobChyba: PojistkaModul["PojistkaBlobChyba"] | undefined;
+let prostrediNaKole: PojistkaModul["prostrediNaKole"];
+let volbySoukromehoUlozisteNaKole: PojistkaModul["volbySoukromehoUlozisteNaKole"];
+let volbyVerejnehoUlozisteFacebookNaKole: PojistkaModul["volbyVerejnehoUlozisteFacebookNaKole"];
+let PROD_STORE: string;
+let PROD_FB: string;
 
 const PRISTUPOVE = [
   "BLOB_READ_WRITE_TOKEN",
@@ -42,8 +43,6 @@ const TOKEN = "vercel_blob_rw_8l4CDeJsxUEt11AJ_napodobenina";
 const STORE = "8l4CDeJsxUEt11AJ";
 const TEST_STORE = "aNXcTSnOsEWevAfz";
 const FB_STORE = "rCL560uhXrerQtte";
-const PROD_STORE = NA_KOLE_PRODUKCNI_ULOZISTE;
-const PROD_FB = NA_KOLE_FACEBOOK_PRODUKCNI_ULOZISTE;
 const TOKEN_PROD = "vercel_blob_rw_MsIyrK94snfpwwMl_napodobenina";
 const TOKEN_FB = "vercel_blob_rw_F18ecwq6QfxVTXm5_napodobenina";
 const OIDC = "oidc-napodobenina";
@@ -100,21 +99,72 @@ function najdiPristup(): string | null {
   return null;
 }
 
+function jeObjekt(hodnota: unknown): hodnota is object {
+  return typeof hodnota === "object" && hodnota !== null;
+}
+
+function jePojistkaModul(hodnota: object): hodnota is PojistkaModul {
+  return (
+    "PojistkaBlobChyba" in hodnota &&
+    typeof hodnota.PojistkaBlobChyba === "function" &&
+    "prostrediNaKole" in hodnota &&
+    typeof hodnota.prostrediNaKole === "function" &&
+    "volbySoukromehoUlozisteNaKole" in hodnota &&
+    typeof hodnota.volbySoukromehoUlozisteNaKole === "function" &&
+    "volbyVerejnehoUlozisteFacebookNaKole" in hodnota &&
+    typeof hodnota.volbyVerejnehoUlozisteFacebookNaKole === "function" &&
+    "NA_KOLE_PRODUKCNI_ULOZISTE" in hodnota &&
+    typeof hodnota.NA_KOLE_PRODUKCNI_ULOZISTE === "string" &&
+    "NA_KOLE_FACEBOOK_PRODUKCNI_ULOZISTE" in hodnota &&
+    typeof hodnota.NA_KOLE_FACEBOOK_PRODUKCNI_ULOZISTE === "string"
+  );
+}
+
+function jeNapodobeninaSdk(hodnota: object): hodnota is Sdk {
+  return (
+    "jeNapodobenina" in hodnota &&
+    hodnota.jeNapodobenina === true &&
+    "nastav" in hodnota &&
+    typeof hodnota.nastav === "function" &&
+    "vycisti" in hodnota &&
+    typeof hodnota.vycisti === "function" &&
+    "precti" in hodnota &&
+    typeof hodnota.precti === "function" &&
+    "fetch" in hodnota &&
+    typeof hodnota.fetch === "function"
+  );
+}
+
+function jeSit(hodnota: object): hodnota is Sit {
+  return (
+    "put" in hodnota &&
+    typeof hodnota.put === "function" &&
+    "get" in hodnota &&
+    typeof hodnota.get === "function" &&
+    "head" in hodnota &&
+    typeof hodnota.head === "function" &&
+    "del" in hodnota &&
+    typeof hodnota.del === "function" &&
+    "list" in hodnota &&
+    typeof hodnota.list === "function"
+  );
+}
+
 function bezpecnost(duvod: string): never {
   console.log("BEZPECNOST-NEOVERENA " + duvod);
   process.exit(2);
 }
 
-function nainstalujSocket(): { connect: () => void; pocet: () => number } {
+function nainstalujSocket(): { connect: typeof net.Socket.prototype.connect; pocet: () => number } {
   let pocet = 0;
-  const zablokuj = () => {
+  const zablokuj = (): never => {
     pocet += 1;
     throw new Error("SIT-SOCKET");
   };
-  const connect = () => {
-    zablokuj();
+  const connect: typeof net.Socket.prototype.connect = function connect(this: net.Socket): never {
+    return zablokuj();
   };
-  net.Socket.prototype.connect = connect as typeof net.Socket.prototype.connect;
+  net.Socket.prototype.connect = connect;
   net.connect = zablokuj as typeof net.connect;
   net.createConnection = zablokuj as typeof net.createConnection;
   tls.connect = zablokuj as typeof tls.connect;
@@ -135,11 +185,11 @@ function nainstalujSocket(): { connect: () => void; pocet: () => number } {
   return { connect, pocet: () => pocet };
 }
 
-function overSocket(pojistka: { connect: () => void; pocet: () => number }): void {
-  if (net.Socket.prototype.connect !== (pojistka.connect as typeof net.Socket.prototype.connect)) bezpecnost("socket-identita");
+function overSocket(pojistka: { connect: typeof net.Socket.prototype.connect; pocet: () => number }): void {
+  if (net.Socket.prototype.connect !== pojistka.connect) bezpecnost("socket-identita");
   const socket = new net.Socket();
   try {
-    if (socket.connect !== (pojistka.connect as typeof socket.connect)) bezpecnost("socket-instance");
+    if (socket.connect !== pojistka.connect) bezpecnost("socket-instance");
     socket.connect(9, "0.0.0.0");
     bezpecnost("socket-nevyhodil");
   } catch (chyba) {
@@ -192,6 +242,7 @@ function prefixKulturni(cesta: string): string {
 }
 
 function ocekavejPojistku(nazev: string, akce: () => unknown, sdk: Sdk): void {
+  if (!PojistkaBlobChyba) bezpecnost("pojistka-nenactena");
   sdk.vycisti();
   try {
     akce();
@@ -410,8 +461,21 @@ async function hlavni(): Promise<void> {
 
   await register(new URL("./verify-brana-blob-sit-loader.mjs", import.meta.url).href, import.meta.url);
 
-  const sdk = (await import("@vercel/blob")) as Sdk;
-  if (sdk.jeNapodobenina !== true) bezpecnost("napodobenina");
+  const nactenaPojistka: unknown = await import(
+    pathToFileURL(path.join(korenRepo(), "src", "lib", "na-kole", "pojistka-blob.ts")).href
+  );
+  if (!jeObjekt(nactenaPojistka) || !jePojistkaModul(nactenaPojistka)) bezpecnost("pojistka-tvar");
+  const pojistka = nactenaPojistka;
+  PojistkaBlobChyba = pojistka.PojistkaBlobChyba;
+  prostrediNaKole = pojistka.prostrediNaKole;
+  volbySoukromehoUlozisteNaKole = pojistka.volbySoukromehoUlozisteNaKole;
+  volbyVerejnehoUlozisteFacebookNaKole = pojistka.volbyVerejnehoUlozisteFacebookNaKole;
+  PROD_STORE = pojistka.NA_KOLE_PRODUKCNI_ULOZISTE;
+  PROD_FB = pojistka.NA_KOLE_FACEBOOK_PRODUKCNI_ULOZISTE;
+
+  const nacteneSdk: unknown = await import("@vercel/blob");
+  if (!jeObjekt(nacteneSdk) || !jeNapodobeninaSdk(nacteneSdk)) bezpecnost("napodobenina");
+  const sdk = nacteneSdk;
   if ((svet.__BRANA_PRED_TESTEM ?? 0) !== 0) bezpecnost("volani-pred-testem");
 
   try {
@@ -426,7 +490,7 @@ async function hlavni(): Promise<void> {
 
   const undici = (await import("undici")) as { jeNapodobenina?: boolean };
   if (undici.jeNapodobenina !== true) bezpecnost("undici");
-  if (net.Socket.prototype.connect !== (socketPojistka.connect as typeof net.Socket.prototype.connect)) {
+  if (net.Socket.prototype.connect !== socketPojistka.connect) {
     bezpecnost("socket-obnoven");
   }
 
@@ -450,7 +514,11 @@ async function hlavni(): Promise<void> {
   if (socketPojistka.pocet() !== socketPred) bezpecnost("undici-socket");
   console.log("POJISTKA-UNDICI=1");
 
-  const sit = (await import("../src/lib/blob-sit.ts")) as Sit;
+  const nactenaSit: unknown = await import(
+    pathToFileURL(path.join(korenRepo(), "src", "lib", "blob-sit.ts")).href
+  );
+  if (!jeObjekt(nactenaSit) || !jeSit(nactenaSit)) bezpecnost("sit-tvar");
+  const sit = nactenaSit;
   if (najdiPristup()) bezpecnost("pristup-po-nacteni");
   svet.__BRANA_TEST_POVOLEN = true;
 
@@ -629,6 +697,7 @@ async function hlavni(): Promise<void> {
   );
 
   function zastavVyber(nazev: string, akce: () => void): void {
+    if (!PojistkaBlobChyba) bezpecnost("pojistka-nenactena");
     sdk.vycisti();
     let padlo = false;
     try {

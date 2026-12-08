@@ -7,7 +7,11 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { BranaDatum } from "@/lib/brana/cas";
-import { jenProSpravce, NA_KOLE_ADMIN_ODMITNUTI } from "@/lib/na-kole/admin/pristup";
+import {
+  jenProSpravce,
+  NA_KOLE_ADMIN_ODMITNUTI,
+  type OdmitnutyPristupAdmin,
+} from "@/lib/na-kole/admin/pristup";
 import { NA_KOLE_DNY, type NaKoleMisto, type NaKoleStavDne, type NaKoleTyden } from "@/lib/na-kole/model";
 import {
   NA_KOLE_PRODUKCNI_ULOZISTE,
@@ -374,6 +378,12 @@ const TOKEN_PRODUKCE = `vercel_blob_rw_${NA_KOLE_PRODUKCNI_ULOZISTE}_pouzeProTes
 const TOKEN_KULTURNI = "vercel_blob_rw_8l4CDeJsxUEt11AJ_pouzeProTest";
 const KULTURNI_ID = "8l4CDeJsxUEt11AJ";
 
+function jeOdmitnutyPristup(
+  vysledek: string | OdmitnutyPristupAdmin,
+): vysledek is OdmitnutyPristupAdmin {
+  return typeof vysledek !== "string";
+}
+
 function souboryZdroju(adresar: string, vysledek: string[] = []): string[] {
   for (const nazev of readdirSync(adresar)) {
     const cesta = join(adresar, nazev);
@@ -403,8 +413,10 @@ async function overitVolbyAPrihlaseni() {
   );
   stejne(
     "nepřihlášený správce termín nečte ani nezapisuje",
-    neprihlaseny.stav === "odmitnuto" &&
+    jeOdmitnutyPristup(neprihlaseny) &&
+      neprihlaseny.stav === "odmitnuto" &&
       neprihlaseny.hlaska === NA_KOLE_ADMIN_ODMITNUTI &&
+      jeOdmitnutyPristup(chybaPrihlaseni) &&
       chybaPrihlaseni.stav === "odmitnuto" &&
       volani === 0,
     true,

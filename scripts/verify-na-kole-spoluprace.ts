@@ -21,7 +21,11 @@ import {
   type NaKoleStavDne,
 } from "../src/lib/na-kole/model";
 import { tykaSeFacebookoveKarty } from "../src/lib/na-kole/pojistka-blob";
-import { jenProSpravce, NA_KOLE_ADMIN_ODMITNUTI } from "../src/lib/na-kole/admin/pristup";
+import {
+  jenProSpravce,
+  NA_KOLE_ADMIN_ODMITNUTI,
+  type OdmitnutyPristupAdmin,
+} from "../src/lib/na-kole/admin/pristup";
 import { jeNahodnyKlic, nahodnyKlic } from "../src/lib/na-kole/spoluprace/nahoda";
 import { podkladyZCteni } from "../src/lib/na-kole/spoluprace/rozliseni";
 import { overitIdentifikator } from "../src/lib/na-kole/spoluprace/overeni";
@@ -63,6 +67,12 @@ const T1 = "c".repeat(64);
 const T2 = "d".repeat(64);
 const T3 = "e".repeat(64);
 const zavreno: NaKoleStavDne = { stav: "zavreno" };
+
+function jeOdmitnutyPristup(
+  vysledek: string | OdmitnutyPristupAdmin,
+): vysledek is OdmitnutyPristupAdmin {
+  return typeof vysledek !== "string";
+}
 
 function overit(nazev: string, podminka: boolean): void {
   if (!podminka) throw new Error(nazev);
@@ -1111,8 +1121,10 @@ async function hlavni(): Promise<void> {
   );
   overit(
     "nepřihlášený správce nečte ani nezapisuje",
-    neprihlaseny.stav === "odmitnuto" &&
+    jeOdmitnutyPristup(neprihlaseny) &&
+      neprihlaseny.stav === "odmitnuto" &&
       neprihlaseny.hlaska === NA_KOLE_ADMIN_ODMITNUTI &&
+      jeOdmitnutyPristup(chybaPrihlaseni) &&
       chybaPrihlaseni.stav === "odmitnuto" &&
       nepovoleneVolani === 0,
   );
