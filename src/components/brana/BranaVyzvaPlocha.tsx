@@ -34,12 +34,14 @@ import {
   vyvolatInstalacniDialog,
 } from "@/lib/brana/pwa-instalace";
 import { otevritFacebookInstalacniVrstvu, jeFacebookNaAndroidu } from "@/lib/brana/facebook-instalacni-vrstva";
+import { zaraditPlochuMesta } from "@/lib/brana/analytika/napojeni-navstevy";
 import type { BranaAnalytikaPlocha } from "@/lib/brana/analytika/model";
 import {
   maSePocitatNabidkaPlochy,
   odeslatPlochuBezPreruseni,
   smiOdeslatZobrazeniPlochy,
 } from "@/lib/brana/analytika/odeslani-navstevy";
+import { zaznamenatPlochuNaKole } from "@/lib/na-kole/analytika/zapis-plochy";
 import { jeIOS } from "@/lib/uloziste";
 import {
   jeAndroid,
@@ -66,6 +68,10 @@ const TEXT_PRIPRAVA = "Připravuji přidání na plochu…";
 /** Jednou za načtení stránky. Nové načtení modul vynuluje. */
 let zobrazeniPlochyOdeslano = false;
 
+function jeCestaKola(pathname: string): boolean {
+  return pathname.split("/").includes("na-kole");
+}
+
 function odeslatRozhodnutiPlochy(typ: BranaAnalytikaPlocha, typCesty: string): void {
   odeslatPlochuBezPreruseni(
     typ,
@@ -73,6 +79,16 @@ function odeslatRozhodnutiPlochy(typ: BranaAnalytikaPlocha, typCesty: string): v
     jeFacebookNaAndroidu,
     (url, pozadavek) => fetch(url, pozadavek),
   );
+  try {
+    const pathname = typeof window === "undefined" ? "" : window.location.pathname;
+    if (jeCestaKola(pathname)) {
+      zaznamenatPlochuNaKole(typ, typCesty, jeFacebookNaAndroidu());
+      return;
+    }
+    zaraditPlochuMesta(typ);
+  } catch {
+    // Analytika nesmí přerušit instalaci.
+  }
 }
 
 type BranaVyzvaPlochaProps = {

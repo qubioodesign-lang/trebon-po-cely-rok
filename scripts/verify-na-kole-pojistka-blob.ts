@@ -936,6 +936,40 @@ try {
       }
       continue;
     }
+    if (soubor === "src/lib/na-kole/analytika/blob.ts") {
+      const pred = (cast: string, volani: string) => {
+        const volby = cast.indexOf("volbyAnalytiky()");
+        const sit = cast.indexOf(volani);
+        return volby >= 0 && sit > volby;
+      };
+      const cteni = text.slice(text.indexOf("async function nacistMesic"), text.indexOf("async function ulozitMesic"));
+      const zapis = text.slice(text.indexOf("async function ulozitMesic"), text.indexOf("export function vytvoritBlobAnalytiky"));
+      const seznam = text.slice(text.indexOf("async function nacistNazvy"), text.indexOf("export async function pripravitZalohuAnalytiky"));
+      if (
+        !text.includes("jeNaKoleTestovaciBeh()") ||
+        !text.includes("jeNaKoleProdukcniBeh()") ||
+        !text.includes("return volbySoukromehoUlozisteNaKole()") ||
+        !pred(cteni, "head(") ||
+        !pred(cteni, "get(") ||
+        !pred(zapis, "put(") ||
+        !pred(seznam, "list(") ||
+        !text.includes('access: "private"') ||
+        !text.includes("allowOverwrite: etag !== null") ||
+        !text.includes("ifMatch: etag") ||
+        !text.includes("useCache: false") ||
+        text.includes("NA_KOLE_PROD_") ||
+        text.includes("BLOB_READ_WRITE_TOKEN") ||
+        text.includes("volbyVerejnehoUlozisteFacebookNaKole") ||
+        text.includes("prostrediNaKole") ||
+        text.includes("data/brana-analytika") ||
+        text.includes('access: "public"') ||
+        text.includes("del(") ||
+        text.includes(", {}")
+      ) {
+        chyba(`${soubor} nepoužívá soukromé úložiště NA KOLE`);
+      }
+      continue;
+    }
     if (
       !text.includes("jeNaKoleTestovaciBeh()") ||
       text.includes("NA_KOLE_PROD_") ||
@@ -978,7 +1012,6 @@ try {
   for (const uzavreny of [
     "src/lib/na-kole/zaloha/sit.ts",
     "src/lib/na-kole/zaloha-spoluprace/sit.ts",
-    "src/lib/na-kole/analytika/blob.ts",
     "src/lib/na-kole/verejny-zdroj.ts",
   ]) {
     const telo = fs.readFileSync(uzavreny, "utf8");

@@ -1,3 +1,5 @@
+import { BRANA_ANALYTIKA_POHLEDY } from "@/lib/brana/analytika/model";
+import type { RozhodnutiSpolecneNavstevy } from "./spolecna-navsteva";
 import {
   ANALYTIKA_CAST,
   ANALYTIKA_MAX_DOKLADU,
@@ -9,11 +11,13 @@ import {
   ANALYTIKA_ZDROJE,
   prazdnyDenAnalytiky,
   type DenAnalytiky,
+  type DenSpolecneAnalytiky,
   type DvojicePohledu,
   type MesicAnalytiky,
   type OblastAnalytiky,
   type PohledAnalytiky,
   type PruchodPohledu,
+  type SpolecneMesice,
   type ZarizeniAnalytiky,
   type ZdrojAnalytiky,
 } from "./typy";
@@ -232,7 +236,7 @@ function cistDoklady(raw: unknown): string[] | null {
 export function cistMesic(raw: unknown, ocekavanyMesic?: string): MesicAnalytiky | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const zdroj = raw as Record<string, unknown>;
-  const povolene = ["verze", "cast", "casovePasmo", "mesic", "dny", "prijateDoklady"];
+  const povolene = ["verze", "cast", "casovePasmo", "mesic", "dny", "prijateDoklady", "spolecne"];
   const nalezene = Object.keys(zdroj);
   if (!["verze", "cast", "casovePasmo", "mesic", "dny"].every((klic) => nalezene.includes(klic))) {
     return null;
@@ -246,7 +250,6 @@ export function cistMesic(raw: unknown, ocekavanyMesic?: string): MesicAnalytiky
 
   const dnyZdroj = zdroj.dny as Record<string, unknown>;
   const klice = Object.keys(dnyZdroj);
-  if (klice.length === 0) return null;
   const dny: Record<string, DenAnalytiky> = {};
   for (const klic of klice.sort()) {
     if (mesicDne(klic) !== zdroj.mesic) return null;
@@ -257,6 +260,9 @@ export function cistMesic(raw: unknown, ocekavanyMesic?: string): MesicAnalytiky
 
   const doklady = zdroj.prijateDoklady === undefined ? undefined : cistDoklady(zdroj.prijateDoklady);
   if (zdroj.prijateDoklady !== undefined && !doklady) return null;
+  const spolecne = zdroj.spolecne === undefined ? undefined : cistSpolecne(zdroj.spolecne, zdroj.mesic);
+  if (zdroj.spolecne !== undefined && !spolecne) return null;
+  if (klice.length === 0 && !spolecne) return null;
 
   return {
     verze: ANALYTIKA_VERZE,
@@ -265,6 +271,7 @@ export function cistMesic(raw: unknown, ocekavanyMesic?: string): MesicAnalytiky
     mesic: zdroj.mesic,
     dny,
     ...(doklady && doklady.length > 0 ? { prijateDoklady: doklady } : {}),
+    ...(spolecne ? { spolecne } : {}),
   };
 }
 
@@ -392,4 +399,243 @@ export function pripocistDen(zaklad: DenAnalytiky, prirustek: DenAnalytiky): Den
   }
 
   return denDavaSmysl(dalsi) ? dalsi : null;
+}
+
+type Uzel = { readonly [klic: string]: Uzel | "cislo" };
+
+function mapaCisel(klice: readonly string[]): Uzel {
+  const uzel: Record<string, Uzel | "cislo"> = {};
+  for (const klic of klice) uzel[klic] = "cislo";
+  return uzel;
+}
+
+function dvojice(prvni: string, druhy: string): Uzel {
+  return { [prvni]: "cislo", [druhy]: "cislo" };
+}
+
+function podleKlicu(klice: readonly string[], vnitrni: Uzel): Uzel {
+  const uzel: Record<string, Uzel | "cislo"> = {};
+  for (const klic of klice) uzel[klic] = vnitrni;
+  return uzel;
+}
+
+const SCHEMA_DNE: Uzel = {
+  celkem: "cislo",
+  casti: mapaCisel(["mesto", "kolo"]),
+  prechody: mapaCisel(["mesto-kolo", "kolo-mesto"]),
+  novi: "cislo",
+  vracejici: "cislo",
+  spusteni: mapaCisel(["ikona", "prohlizec"]),
+  zarizeni: mapaCisel(ANALYTIKA_ZARIZENI),
+  oblast: mapaCisel(ANALYTIKA_OBLASTI),
+  zdroje: mapaCisel(ANALYTIKA_ZDROJE),
+  qrDesktop: "cislo",
+  pohledy: {
+    mesto: podleKlicu(BRANA_ANALYTIKA_POHLEDY, dvojice("prvni", "dalsi")),
+    kolo: podleKlicu(ANALYTIKA_POHLEDY, dvojice("prvni", "dalsi")),
+  },
+  prochazeni: {
+    mesto: podleKlicu(BRANA_ANALYTIKA_POHLEDY, dvojice("delsi", "konec")),
+    kolo: podleKlicu(ANALYTIKA_POHLEDY, dvojice("delsi", "konec")),
+  },
+  setrvani: {
+    mesto: mapaCisel(["soucetMs", "pocet"]),
+    kolo: mapaCisel(["soucetMs", "pocet"]),
+    navstevy: "cislo",
+  },
+  sdileniKlik: mapaCisel(["mesto", "kolo"]),
+  nakouknout: "cislo",
+  proklikTrebon: "cislo",
+  spendlikKlik: "cislo",
+  plocha: {
+    mesto: mapaCisel(["zobrazeni", "klik", "zavreni"]),
+    kolo: mapaCisel(["zobrazeni", "klik", "zavreni"]),
+  },
+};
+
+function cistUzel(raw: unknown, schema: Uzel | "cislo"): unknown | null {
+  if (schema === "cislo") return nezaporne(raw) ? raw : null;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const zdroj = raw as Record<string, unknown>;
+  const vysledek: Record<string, unknown> = {};
+  for (const klic of Object.keys(zdroj)) {
+    const dalsi = schema[klic];
+    if (!dalsi) return null;
+    const hodnota = cistUzel(zdroj[klic], dalsi);
+    if (hodnota === null) return null;
+    vysledek[klic] = hodnota;
+  }
+  if (!maCislo(vysledek)) return null;
+  return vysledek;
+}
+
+function maCislo(raw: unknown): boolean {
+  if (typeof raw === "number") return true;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return false;
+  return Object.values(raw as Record<string, unknown>).some((hodnota) => maCislo(hodnota));
+}
+
+function cistDenSpolecne(raw: unknown): DenSpolecneAnalytiky | null {
+  const den = cistUzel(raw, SCHEMA_DNE);
+  if (!den || typeof den !== "object" || Array.isArray(den) || !maCislo(den)) return null;
+  return den as DenSpolecneAnalytiky;
+}
+
+function cistSpolecne(raw: unknown, mesic: string): SpolecneMesice | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const zdroj = raw as Record<string, unknown>;
+  if (Object.keys(zdroj).some((klic) => klic !== "dny")) return null;
+  if (!zdroj.dny || typeof zdroj.dny !== "object" || Array.isArray(zdroj.dny)) return null;
+  const dnyZdroj = zdroj.dny as Record<string, unknown>;
+  const klice = Object.keys(dnyZdroj);
+  if (klice.length === 0) return null;
+  const dny: Record<string, DenSpolecneAnalytiky> = {};
+  for (const klic of klice.sort()) {
+    if (mesicDne(klic) !== mesic) return null;
+    const den = cistDenSpolecne(dnyZdroj[klic]);
+    if (!den) return null;
+    dny[klic] = den;
+  }
+  return { dny };
+}
+
+function pricistUzel(zaklad: unknown, pridavek: unknown, schema: Uzel | "cislo"): unknown | null {
+  if (schema === "cislo") {
+    if (typeof zaklad !== "number") return typeof pridavek === "number" ? pridavek : null;
+    if (typeof pridavek !== "number") return zaklad;
+    return secist(zaklad, pridavek);
+  }
+  const levy = zaklad && typeof zaklad === "object" && !Array.isArray(zaklad) ? (zaklad as Record<string, unknown>) : {};
+  const pravy =
+    pridavek && typeof pridavek === "object" && !Array.isArray(pridavek) ? (pridavek as Record<string, unknown>) : {};
+  const vysledek: Record<string, unknown> = {};
+  for (const klic of Object.keys(schema)) {
+    if (levy[klic] === undefined && pravy[klic] === undefined) continue;
+    const hodnota = pricistUzel(levy[klic], pravy[klic], schema[klic] ?? "cislo");
+    if (hodnota === null) return null;
+    vysledek[klic] = hodnota;
+  }
+  return vysledek;
+}
+
+export function pricistDenSpolecne(
+  zaklad: DenSpolecneAnalytiky | null,
+  pridavek: DenSpolecneAnalytiky,
+): DenSpolecneAnalytiky | null {
+  const overeny = cistDenSpolecne(pridavek);
+  if (!overeny) return null;
+  const soucet = pricistUzel(zaklad ?? {}, overeny, SCHEMA_DNE);
+  if (!soucet || typeof soucet !== "object" || Array.isArray(soucet) || !maCislo(soucet)) return null;
+  return soucet as DenSpolecneAnalytiky;
+}
+
+export function prirustekZeSpolecnehoRozhodnuti(
+  rozhodnuti: RozhodnutiSpolecneNavstevy,
+): DenSpolecneAnalytiky | null {
+  const den: DenSpolecneAnalytiky = {};
+  if (rozhodnuti.celkem) den.celkem = 1;
+  if (rozhodnuti.navstevnik === "novy") den.novi = 1;
+  if (rozhodnuti.navstevnik === "vracejici") den.vracejici = 1;
+  if (rozhodnuti.cast && (rozhodnuti.stav.posledni === "mesto" || rozhodnuti.stav.posledni === "kolo")) {
+    den.casti = { [rozhodnuti.stav.posledni]: 1 };
+  }
+  if (rozhodnuti.prechod) den.prechody = { [rozhodnuti.prechod]: 1 };
+  return maCislo(den) ? den : null;
+}
+
+export function kliceSpolecnychUkazatelu(schema: Uzel | "cislo" = SCHEMA_DNE, predpona = ""): string[] {
+  if (schema === "cislo") return predpona === "" ? [] : [predpona];
+  const klice: string[] = [];
+  for (const klic of Object.keys(schema)) {
+    const cesta = predpona === "" ? klic : `${predpona}.${klic}`;
+    const dalsi = schema[klic];
+    if (dalsi) klice.push(...kliceSpolecnychUkazatelu(dalsi, cesta));
+  }
+  return klice;
+}
+
+export type PodkladSpolecnehoMesice =
+  | { stav: "neexistuje" }
+  | { stav: "nedostupne" }
+  | { stav: "neplatny" }
+  | { stav: "platny"; dny: Record<string, DenSpolecneAnalytiky> };
+
+export type StavSpolecneHodnoty =
+  | { stav: "nezahajeno" }
+  | { stav: "nedostupne" }
+  | { stav: "chybi" }
+  | { stav: "cislo"; hodnota: number };
+
+function cisloNaCeste(den: DenSpolecneAnalytiky, cesta: string): number | undefined {
+  let aktualni: unknown = den;
+  for (const krok of cesta.split(".")) {
+    if (!aktualni || typeof aktualni !== "object" || Array.isArray(aktualni)) return undefined;
+    aktualni = (aktualni as Record<string, unknown>)[krok];
+  }
+  return typeof aktualni === "number" ? aktualni : undefined;
+}
+
+/** Nula je jen uložené číslo. Chybějící měsíc, den ani pole nejsou nula. */
+export function hodnotaSpolecnehoDne(
+  denVMesici: string,
+  podklad: PodkladSpolecnehoMesice | undefined,
+  klic: string,
+  zahajeni: string | null,
+): StavSpolecneHodnoty {
+  if (zahajeni === null || denVMesici < zahajeni) return { stav: "nezahajeno" };
+  if (!podklad || podklad.stav === "neexistuje") return { stav: "chybi" };
+  if (podklad.stav === "nedostupne" || podklad.stav === "neplatny") return { stav: "nedostupne" };
+  const den = podklad.dny[denVMesici];
+  if (!den) return { stav: "chybi" };
+  const hodnota = cisloNaCeste(den, klic);
+  if (hodnota === undefined) return { stav: "chybi" };
+  return { stav: "cislo", hodnota };
+}
+
+/**
+ * Součet období. Číslo, včetně nuly, jen když má každý den od zahájení výslovnou hodnotu.
+ * Období 7, 30, 90 i Rok předají svůj seznam pražských dnů.
+ */
+export function soucetSpolecnehoOkna(
+  dny: readonly string[],
+  mesice: Readonly<Record<string, PodkladSpolecnehoMesice | undefined>>,
+  klic: string,
+  zahajeni: string | null,
+): StavSpolecneHodnoty {
+  if (zahajeni === null) return { stav: "nezahajeno" };
+  const merene = dny.filter((den) => den >= zahajeni);
+  if (merene.length === 0) return { stav: "nezahajeno" };
+  let soucet = 0;
+  for (const den of merene) {
+    const mesic = den.slice(0, 7);
+    const hodnota = hodnotaSpolecnehoDne(den, mesice[mesic], klic, zahajeni);
+    if (hodnota.stav === "cislo") {
+      const dalsi = secist(soucet, hodnota.hodnota);
+      if (dalsi === null) return { stav: "nedostupne" };
+      soucet = dalsi;
+      continue;
+    }
+    return hodnota;
+  }
+  return { stav: "cislo", hodnota: soucet };
+}
+
+/** Roční pohled po měsících. Neuzavřený měsíc nezmění na nulu. */
+export function souctySpolecnePoMesicich(
+  dny: readonly string[],
+  mesice: Readonly<Record<string, PodkladSpolecnehoMesice | undefined>>,
+  klic: string,
+  zahajeni: string | null,
+): { mesic: string; stav: StavSpolecneHodnoty }[] {
+  const skupiny: string[][] = [];
+  for (const den of dny) {
+    const mesic = den.slice(0, 7);
+    const posledni = skupiny[skupiny.length - 1];
+    if (!posledni || posledni[0]?.slice(0, 7) !== mesic) skupiny.push([den]);
+    else posledni.push(den);
+  }
+  return skupiny.map((skupina) => ({
+    mesic: skupina[0]?.slice(0, 7) ?? "",
+    stav: soucetSpolecnehoOkna(skupina, mesice, klic, zahajeni),
+  }));
 }

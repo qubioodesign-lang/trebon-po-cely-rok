@@ -1,22 +1,23 @@
 import { NextResponse } from "next/server";
 import { jeAdminPrihlasen } from "@/lib/autentizace";
+import { jeSpolecneCteniPovolene } from "@/lib/na-kole/analytika/zapnuti";
 import { pripravitZalohuAnalytiky } from "@/lib/na-kole/analytika/blob";
-import { serializovatZalohu } from "@/lib/na-kole/analytika/zaloha";
-import { jeNaKoleTestovaciBeh } from "@/lib/na-kole/pojistka-blob";
+import { nacistBranaAnalytikuKeCteni } from "@/lib/brana/analytika/uloziste";
+import { pripojitKulturniHistorii, serializovatZalohu } from "@/lib/na-kole/analytika/zaloha";
 
 export const dynamic = "force-dynamic";
 
 /**
- * Stažení celé analytické historie. Jen přihlášený správce a jen testovací náhled.
- * Čtení nic nezapisuje a neúplný výsledek se nevydává jako kompletní soubor.
+ * Společný export verze 2. Jen přihlášený správce v náhledu nebo v produkci.
+ * Čtení nic nezapisuje. Nepřipojená nebo nečitelná historie se jako úplný soubor nevydá.
  */
 export async function GET() {
   if (!(await jeAdminPrihlasen())) {
     return NextResponse.json({ chyba: "Přihlášení správce je nutné." }, { status: 401 });
   }
-  if (!jeNaKoleTestovaciBeh()) {
+  if (!jeSpolecneCteniPovolene()) {
     return NextResponse.json(
-      { chyba: "Analytika je dostupná jen v testovacím náhledu. Soubor nebyl vydán." },
+      { chyba: "Analytika v tomto běhu není dostupná. Soubor nebyl vydán." },
       { status: 404 },
     );
   }
@@ -35,12 +36,37 @@ export async function GET() {
     );
   }
 
-  const telo = Buffer.from(serializovatZalohu(priprava.zaloha), "utf8");
+  const kulturni = await nacistBranaAnalytikuKeCteni();
+  if (kulturni.stav === "poskozeny") {
+    return NextResponse.json(
+      { chyba: "Kulturní historie je poškozená. Soubor nebyl vydán." },
+      { status: 409 },
+    );
+  }
+  if (kulturni.stav === "chyba") {
+    return NextResponse.json(
+      { chyba: "Kulturní historii se nepodařilo načíst. Soubor nebyl vydán." },
+      { status: 503 },
+    );
+  }
+
+  const spojeno = pripojitKulturniHistorii(
+    priprava.zaloha,
+    kulturni.stav === "neexistuje" ? { stav: "neexistuje" } : { stav: "dokument", dokument: kulturni.dokument },
+  );
+  if (spojeno.kulturni.stav === "nepripojena") {
+    return NextResponse.json(
+      { chyba: "Kulturní historie nebyla připojena. Soubor nebyl vydán jako úplná historie." },
+      { status: 503 },
+    );
+  }
+
+  const telo = Buffer.from(serializovatZalohu(spojeno), "utf8");
   return new NextResponse(telo, {
     status: 200,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
-      "Content-Disposition": 'attachment; filename="na-kole-analytika-historie.json"',
+      "Content-Disposition": 'attachment; filename="analytika-historie-v2.json"',
       "Content-Length": String(telo.byteLength),
       "Cache-Control": "no-store",
     },

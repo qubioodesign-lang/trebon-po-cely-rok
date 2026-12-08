@@ -1,4 +1,5 @@
 import { odeslatCekajiciAkce, zaznamenatAkciNaKole } from "./akce";
+import { oznacitOdchodSpolecneVOkne, zaznamenatSpolecnouCastVOkne } from "./spolecna-navsteva-panel";
 import { jeBranaAnalytikaVyloucena } from "@/lib/brana/analytika/vylouceni-zarizeni";
 import { oznacitOdchodNaKole, type UlozisteNavstevy } from "./navsteva";
 import { novyDokladAnalytiky, odeslatTeloAnalytiky, panelNavstevy, zahajitNavstevu } from "./odeslani";
@@ -14,12 +15,16 @@ import {
 } from "./prochazeni";
 import {
   KLIC_SETRVANI_NA_KOLE,
+  dokladHlaseniPoZmeneNavstevy,
   nacistStavSetrvani,
   otevritUsek,
   oznacitNovouNavstevuSetrvani,
   potvrditDavkuSetrvani,
+  precistHlaseniSetrvani,
   pripravitDavkuSetrvani,
+  rozhodnoutHlaseniSetrvani,
   serializovatStavSetrvani,
+  ulozitHlaseniSetrvani,
   uzavritUsek,
   type StavSetrvani,
 } from "./setrvani";
@@ -132,18 +137,22 @@ async function odeslatNoveProchazeni(
 async function odeslatSetrvani(uloziste: UlozisteNavstevy | null, stav: StavSetrvani): Promise<StavSetrvani> {
   const pripraveno = pripravitDavkuSetrvani(stav, novyDokladAnalytiky);
   ulozitSetrvani(uloziste, pripraveno.stav);
-  if (!pripraveno.davka) return pripraveno.stav;
-  const vysledek = await odeslatTeloAnalytiky(
-    JSON.stringify({
-      typ: "setrvani",
-      ms: pripraveno.davka.ms,
-      pocet: pripraveno.davka.pocet,
-      doklad: pripraveno.davka.doklad,
-    }),
-  );
+  const davka = pripraveno.davka;
+  if (!davka) return pripraveno.stav;
+  const hlaseni = rozhodnoutHlaseniSetrvani(precistHlaseniSetrvani(uloziste), davka);
+  ulozitHlaseniSetrvani(uloziste, hlaseni.doklad);
+  const telo: { typ: "setrvani"; ms: number; pocet: 0 | 1; doklad: string; navstevy?: 1 } = {
+    typ: "setrvani",
+    ms: davka.ms,
+    pocet: davka.pocet,
+    doklad: davka.doklad,
+  };
+  if (hlaseni.navstevy === 1) telo.navstevy = 1;
+  const vysledek = await odeslatTeloAnalytiky(JSON.stringify(telo));
   if (vysledek !== "prijato") return cistSetrvani(uloziste);
   const potvrzeno = potvrditDavkuSetrvani(cistSetrvani(uloziste));
   ulozitSetrvani(uloziste, potvrzeno);
+  ulozitHlaseniSetrvani(uloziste, dokladHlaseniPoZmeneNavstevy(potvrzeno, precistHlaseniSetrvani(uloziste)));
   return potvrzeno;
 }
 
@@ -206,6 +215,11 @@ export function spustitMereniNaKole(pohled: PohledAnalytiky): () => void {
 
   const zacit = async () => {
     if (vylouceno()) return;
+    try {
+      zaznamenatSpolecnouCastVOkne("kolo", Date.now(), true);
+    } catch {
+      /* Společný stav nesmí zastavit měření NA KOLE. */
+    }
     mereniPovoleno = false;
     const navsteva = await zahajitNavstevu(Date.now(), pohled);
     if (zruseno) return;
@@ -215,6 +229,7 @@ export function spustitMereniNaKole(pohled: PohledAnalytiky): () => void {
       stavProchazeni = pocatecniStavProchazeni();
       const poDobe = oznacitNovouNavstevuSetrvani(cistSetrvani(uloziste));
       ulozitSetrvani(uloziste, poDobe);
+      ulozitHlaseniSetrvani(uloziste, dokladHlaseniPoZmeneNavstevy(poDobe, precistHlaseniSetrvani(uloziste)));
       if (!odesilaCas && (poDobe.ceka || poDobe.nahromadenoMs > 0)) {
         odesilaCas = true;
         void odeslatSetrvani(uloziste, poDobe)
@@ -254,7 +269,13 @@ export function spustitMereniNaKole(pohled: PohledAnalytiky): () => void {
   const priViditelnosti = () => {
     try {
       if (document.visibilityState === "hidden") {
-        oznacitOdchodNaKole(uloziste, Date.now());
+        const ted = Date.now();
+        oznacitOdchodNaKole(uloziste, ted);
+        try {
+          oznacitOdchodSpolecneVOkne(ted);
+        } catch {
+          /* Společný odchod nesmí zastavit měření. */
+        }
         odeslatCas(false);
         return;
       }

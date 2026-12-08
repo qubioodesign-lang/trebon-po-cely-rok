@@ -240,7 +240,45 @@ function soubory(): void {
   const zaznamAkce = akce.slice(akce.indexOf("export async function zaznamenatAkciNaKole"));
   const aplikace = souboryV(join(root, "src/app"));
 
-  overit("kulturní výzva nezapisuje NA KOLE", !vyzva.includes("zaznamenatPlochuNaKole") && !vyzva.includes("na-kole/analytika"));
+  const rozhodnuti = vyzva.slice(
+    vyzva.indexOf("function odeslatRozhodnutiPlochy"),
+    vyzva.indexOf("type BranaVyzvaPlochaProps"),
+  );
+  const dialog = vyzva.slice(
+    vyzva.indexOf('if (okamzita.typ === "PROMPT")'),
+    vyzva.indexOf('if (okamzita.typ === "IOS_INSTALACE")'),
+  );
+  const prechod = vyzva.slice(
+    vyzva.indexOf('if (okamzita.typ === "CHROME_INTENT")'),
+    vyzva.indexOf("jeFacebookNaAndroidu() &&"),
+  );
+  const facebook = vyzva.slice(
+    vyzva.indexOf("jeFacebookNaAndroidu() &&"),
+    vyzva.indexOf('odeslatRozhodnutiPlochy("plochaKlik", "ZATIM_NEDOSTUPNA")'),
+  );
+  const poInstalaci = vyzva.slice(vyzva.indexOf("return priAppInstalled"), vyzva.indexOf("const zavrit"));
+  overit(
+    "událost patří jedné části a kulturní odeslání zůstává",
+    rozhodnuti.indexOf("odeslatPlochuBezPreruseni") < rozhodnuti.indexOf("jeCestaKola") &&
+      rozhodnuti.includes("zaznamenatPlochuNaKole(typ, typCesty, jeFacebookNaAndroidu())") &&
+      rozhodnuti.indexOf("zaznamenatPlochuNaKole") < rozhodnuti.indexOf("return;") &&
+      rozhodnuti.indexOf("return;") < rozhodnuti.indexOf("zaraditPlochuMesta(typ)") &&
+      !rozhodnuti.includes("await"),
+  );
+  overit(
+    "dialog se nečeká a přechod do Chromu analytiku nevolá",
+    dialog.includes('odeslatRozhodnutiPlochy("plochaKlik", okamzita.typ)') &&
+      dialog.indexOf("odeslatRozhodnutiPlochy") < dialog.indexOf("await vyvolatInstalacniDialog") &&
+      !dialog.includes("await odeslat") &&
+      !dialog.includes("await zaznamenat") &&
+      prechod.includes("window.location.href = okamzita.url") &&
+      !prechod.includes("odeslatPlochu") &&
+      !prechod.includes("zaznamenatPlochuNaKole") &&
+      facebook.includes("otevritFacebookInstalacniVrstvu();") &&
+      !facebook.includes("odeslatPlochu") &&
+      !poInstalaci.includes("zaznamenatPlochuNaKole") &&
+      !poInstalaci.includes("plochaKlik"),
+  );
   overit("instalační mechanismus se měřením nemění", !instalace.includes("plocha") && !instalace.includes("na_kole"));
   overit("veřejná obrazovka nabídku nezakládá", !obrazovka.includes("zaznamenatPlochuNaKole") && !obrazovka.includes("plochaZobrazeni"));
   overit(

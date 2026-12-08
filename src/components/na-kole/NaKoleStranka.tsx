@@ -1,9 +1,11 @@
 import { cookies, headers } from "next/headers";
 import { BranaDesktopInformacniPanel } from "@/components/brana/BranaDesktopInformacniPanel";
 import { dnesVPraze, formatDenDatum, jeNocniRezimVPraze } from "@/lib/brana/cas";
-import { branaVerejnaCesta } from "@/lib/brana/cesty";
+import { branaOdkazNaTrebon, branaVerejnaCesta } from "@/lib/brana/cesty";
+import { odkazNaTrebonSPolozkou } from "@/lib/brana/pozvanka-prolnuti";
 import { nacistPozvankuPrvnihoProlnuti } from "@/lib/brana/pozvanka-prolnuti-cteni";
 import { nacistVztahPocet } from "@/lib/brana/vztah-uloziste";
+import { jeSpolecneMereniZapnute } from "@/lib/brana/analytika/napojeni-navstevy";
 import { jeNaKoleTestovaciBeh } from "@/lib/na-kole/pojistka-blob";
 import {
   NA_KOLE_POHLEDY,
@@ -55,9 +57,10 @@ export async function NaKoleStranka({ pohled, vzhled }: NaKoleStrankaProps) {
       razeni={razeni}
       pocetSrdci={textPoctuSrdciNaKole(vztah, jeNaKoleTestovaciBeh())}
       prolnuti={textProlnutiNaKole(pozvanka?.popis)}
+      odkazTrebon={odkazNaTrebonSPolozkou(branaOdkazNaTrebon(host), pozvanka?.id)}
       odkazVzkazu={odkazVzkazu}
       odkazMesta={branaVerejnaCesta("dnes", host)}
-      mereni={jeNaKoleTestovaciBeh()}
+      mereni={jeSpolecneMereniZapnute()}
       desktopPanel={<BranaDesktopInformacniPanel />}
     />
   );

@@ -718,7 +718,15 @@ async function overitSpravuZivota(misto: NaKoleMisto): Promise<void> {
         !upozorneni
           .slice(0, upozorneni.indexOf("/** Správa podle společných voleb. */"))
           .includes("volbySoukromehoUlozisteNaKole()") &&
-        !analytika.includes("volbySoukromehoUlozisteNaKole"),
+        analytika.includes("return volbySoukromehoUlozisteNaKole()") &&
+        analytika.includes("jeNaKoleTestovaciBeh()") &&
+        analytika.includes('access: "private"') &&
+        !analytika.includes("BLOB_READ_WRITE_TOKEN") &&
+        !analytika.includes("NA_KOLE_PROD_") &&
+        !analytika.includes("data/brana-analytika") &&
+        !analytika.includes("volbyVerejnehoUlozisteFacebookNaKole") &&
+        !analytika.includes('access: "public"') &&
+        !analytika.includes("del("),
     );
 
     produkce();

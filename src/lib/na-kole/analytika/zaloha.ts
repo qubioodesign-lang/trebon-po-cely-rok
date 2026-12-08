@@ -1,3 +1,5 @@
+import type { BranaAnalytikaDokument } from "@/lib/brana/analytika/model";
+import { UKAZATELE_KULTURNI } from "@/lib/brana/analytika/ukazatele";
 import type { PolozkaRozsahu } from "./cteni";
 import {
   ANALYTIKA_CAST,
@@ -5,13 +7,16 @@ import {
   ANALYTIKA_VERZE_ZALOHY,
   DEFINICE_NAVSTEVY,
   NAVSTEVA_MIN_ODCHOD_MS,
+  ODVOZENE_SPOLECNE,
   ODVOZENE_UKAZATELE,
   POZNAMKA_DOKLADU,
   POZNAMKA_POROVNANI,
   POZNAMKA_VYLOUCENI,
   PRAVIDLA_PRIRAZENI,
   SKLUZ_PRIRAZENI_MS,
+  SPOLECNE_MERENI_OD,
   UKAZATELE_ANALYTIKY,
+  UKAZATELE_SPOLECNE,
   VZTAH_K_BUDOUCIMU_CELKU,
   type MesicAnalytiky,
   type OdvozenyUkazatel,
@@ -29,6 +34,18 @@ function kopieUkazatelu(): UkazatelAnalytiky[] {
 
 function kopieOdvozenych(): OdvozenyUkazatel[] {
   return ODVOZENE_UKAZATELE.map((polozka) => ({ ...polozka }));
+}
+
+function kopieSpolecnych(): UkazatelAnalytiky[] {
+  return UKAZATELE_SPOLECNE.map((polozka) => ({ ...polozka }));
+}
+
+function kopieOdvozenychSpolecnych(): OdvozenyUkazatel[] {
+  return ODVOZENE_SPOLECNE.map((polozka) => ({ ...polozka }));
+}
+
+function kopieKulturnich(): UkazatelAnalytiky[] {
+  return UKAZATELE_KULTURNI.map((polozka) => ({ ...polozka }));
 }
 
 /**
@@ -95,8 +112,30 @@ export function sestavitZalohuZCteni(
       chybejiciMesice: chybejici,
       ukazatele: kopieUkazatelu(),
       odvozeneUkazatele: kopieOdvozenych(),
+      ukazateleSpolecne: kopieSpolecnych(),
+      odvozeneUkazateleSpolecne: kopieOdvozenychSpolecnych(),
+      ukazateleKulturni: kopieKulturnich(),
+      zahajeniSpolecne: SPOLECNE_MERENI_OD,
+      kulturni: { stav: "nepripojena" },
       mesice,
     },
+  };
+}
+
+/**
+ * Připojí kulturní dokument tak, jak je uložený.
+ * Chybějící dokument zůstane výslovně neexistující a soubor se neoznačí za úplnou historii.
+ * Dny se nedoplňují a nic se nezapisuje.
+ */
+export function pripojitKulturniHistorii(
+  zaloha: ZalohaAnalytiky,
+  kulturni: { stav: "neexistuje" } | { stav: "dokument"; dokument: BranaAnalytikaDokument },
+): ZalohaAnalytiky {
+  return {
+    ...zaloha,
+    ucel: kulturni.stav === "dokument" ? "kompletni-historie" : "bez-kulturniho-dokumentu",
+    ukazateleKulturni: kopieKulturnich(),
+    kulturni,
   };
 }
 

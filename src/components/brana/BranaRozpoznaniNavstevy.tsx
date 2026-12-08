@@ -12,8 +12,10 @@ import {
  */
 export function BranaRozpoznaniNavstevy({
   stranka,
+  spolecneOdeslani = false,
 }: {
   stranka: BranaAnalytikaPohled;
+  spolecneOdeslani?: boolean;
 }) {
   useEffect(() => {
     if (!BRANA_ANALYTIKA_PRIJEM_ZAPNUT) {
@@ -27,14 +29,14 @@ export function BranaRozpoznaniNavstevy({
       if (zrusit) {
         return;
       }
-      uklid = modul.spustitRozpoznaniNavstevyVOkne(stranka);
+      uklid = modul.spustitRozpoznaniNavstevyVOkne(stranka, spolecneOdeslani);
     });
 
     return () => {
       zrusit = true;
       uklid();
     };
-  }, [stranka]);
+  }, [stranka, spolecneOdeslani]);
 
   return null;
 }

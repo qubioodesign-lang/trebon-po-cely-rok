@@ -2,7 +2,12 @@ import "server-only";
 
 import { unstable_noStore as noStore } from "next/cache";
 import { BlobNotFoundError, get, head, list, put } from "@/lib/blob-sit";
-import { jeNaKoleTestovaciBeh } from "@/lib/na-kole/pojistka-blob";
+import {
+  jeNaKoleProdukcniBeh,
+  jeNaKoleTestovaciBeh,
+  volbySoukromehoUlozisteNaKole,
+  type VolbySoukromehoUlozisteNaKole,
+} from "@/lib/na-kole/pojistka-blob";
 import { cistRozsah } from "./cteni";
 import { cestaMesice, mesiceZNazvu } from "./prirazeni";
 import type { MesicAnalytiky } from "./typy";
@@ -11,20 +16,21 @@ import { sestavitZalohuZCteni, type VysledekZalohy } from "./zaloha";
 import type { AnalytikaIo, CteniMesice } from "./zapis";
 
 /**
- * Napojení měsíční analytiky na testovací úložiště NA KOLE.
- * Mimo testovací běh větve na-kole-etapa-1 síť nevolá.
- * Kulturní soubor analytiky se touto cestou neotevře.
+ * Měsíční analytika v soukromém úložišti NA KOLE.
+ * Náhled pojistka připne na testovací úložiště. Produkce dostane jen soukromé produkční volby.
+ * Chybná konfigurace se zastaví. Kulturní úložiště se jako náhrada nevolá.
  */
 
-class UlozisteMimoTestError extends Error {
+class UlozisteMimoBehError extends Error {
   constructor() {
-    super("Analytika NA KOLE se mimo testovací běh nezapisuje. Nic nebylo uloženo.");
-    this.name = "UlozisteMimoTestError";
+    super("Analytika NA KOLE se v tomto běhu neotevírá. Nic nebylo uloženo.");
+    this.name = "UlozisteMimoBehError";
   }
 }
 
-function vyzadovatTestovaciBeh(): void {
-  if (!jeNaKoleTestovaciBeh()) throw new UlozisteMimoTestError();
+function volbyAnalytiky(): VolbySoukromehoUlozisteNaKole {
+  if (!jeNaKoleTestovaciBeh() && !jeNaKoleProdukcniBeh()) throw new UlozisteMimoBehError();
+  return volbySoukromehoUlozisteNaKole();
 }
 
 async function precistText(stream: ReadableStream<Uint8Array>): Promise<string> {
@@ -35,15 +41,16 @@ async function nacistMesic(mesic: string): Promise<CteniMesice> {
   noStore();
   const cesta = cestaMesice(mesic);
   if (!cesta) return { stav: "nedostupne" };
+  let volby: VolbySoukromehoUlozisteNaKole;
   try {
-    vyzadovatTestovaciBeh();
+    volby = volbyAnalytiky();
   } catch {
     return { stav: "nedostupne" };
   }
 
   let etag: string;
   try {
-    const meta = await head(cesta, {});
+    const meta = await head(cesta, volby);
     if (typeof meta.etag !== "string" || meta.etag.trim() === "") return { stav: "nedostupne" };
     etag = meta.etag;
   } catch (error) {
@@ -52,7 +59,7 @@ async function nacistMesic(mesic: string): Promise<CteniMesice> {
   }
 
   try {
-    const vysledek = await get(cesta, { access: "private", useCache: false });
+    const vysledek = await get(cesta, { ...volby, access: "private", useCache: false });
     if (vysledek === null || !vysledek.stream) return { stav: "nedostupne" };
     const text = await precistText(vysledek.stream);
     let parsed: unknown;
@@ -76,7 +83,7 @@ async function ulozitMesic(
   etag: string | null,
 ): Promise<{ etag: string }> {
   noStore();
-  vyzadovatTestovaciBeh();
+  const volby = volbyAnalytiky();
   const cesta = cestaMesice(mesic);
   const overeny = cistMesic(dokument, mesic);
   if (!cesta || !overeny) {
@@ -84,6 +91,7 @@ async function ulozitMesic(
   }
 
   const vysledek = await put(cesta, JSON.stringify(overeny), {
+    ...volby,
     access: "private",
     addRandomSuffix: false,
     allowOverwrite: etag !== null,
@@ -109,12 +117,17 @@ export type VysledekPripravyZalohy =
 
 async function nacistNazvy(): Promise<{ stav: "nacteno"; cesty: string[] } | { stav: "nedostupne" }> {
   noStore();
-  if (!jeNaKoleTestovaciBeh()) return { stav: "nedostupne" };
+  let volby: VolbySoukromehoUlozisteNaKole;
+  try {
+    volby = volbyAnalytiky();
+  } catch {
+    return { stav: "nedostupne" };
+  }
   try {
     const cesty: string[] = [];
     let cursor: string | undefined;
     do {
-      const stranka = await list({ prefix: "na-kole/analytika/", cursor });
+      const stranka = await list({ ...volby, prefix: "na-kole/analytika/", cursor });
       for (const blob of stranka.blobs) cesty.push(blob.pathname);
       cursor = stranka.hasMore ? stranka.cursor : undefined;
     } while (cursor);
@@ -125,13 +138,13 @@ async function nacistNazvy(): Promise<{ stav: "nacteno"; cesty: string[] } | { s
 }
 
 /**
- * Připraví JSON kompletní historie. Tlačítko ve správě přijde později.
- * Mimo testovací běh se úložiště neotevírá a nic se nezakládá.
+ * Připraví JSON historie. Mimo náhled a produkci se úložiště neotevírá.
+ * Chybná konfigurace nic nezaloží a kulturní úložiště nevolá.
  */
 export async function pripravitZalohuAnalytiky(
   ted: Date = new Date(),
 ): Promise<VysledekPripravyZalohy> {
-  if (!jeNaKoleTestovaciBeh()) return { stav: "mimoTest" };
+  if (!jeNaKoleTestovaciBeh() && !jeNaKoleProdukcniBeh()) return { stav: "mimoTest" };
   const nazvy = await nacistNazvy();
   if (nazvy.stav !== "nacteno") return { stav: "nedostupne" };
 

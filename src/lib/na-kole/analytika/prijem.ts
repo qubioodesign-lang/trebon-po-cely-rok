@@ -1,6 +1,19 @@
+import { BRANA_ANALYTIKA_POHLEDY, type BranaAnalytikaPohled } from "@/lib/brana/analytika/model";
 import { DOBA_SETRVANI_STROP_MS } from "./setrvani";
-import { ANALYTIKA_POHLEDY, type OblastAnalytiky, type PohledAnalytiky, type ZarizeniAnalytiky } from "./typy";
-import { jeDokladNavstevy, sestavitPrirustek, type PrirustekDne } from "./validace";
+import {
+  ANALYTIKA_POHLEDY,
+  type DenSpolecneAnalytiky,
+  type OblastAnalytiky,
+  type PohledAnalytiky,
+  type ZarizeniAnalytiky,
+} from "./typy";
+import { jeDokladNavstevy, pricistDenSpolecne, sestavitPrirustek, type PrirustekDne } from "./validace";
+
+/**
+ * Pevný pražský den zkušebního měření v chráněném Preview.
+ * Není to produkční datum a každý den se neposouvá.
+ */
+export const SPOLECNE_ZKUSEBNI_OD = "2026-12-08";
 
 export const MAX_TELA_NAVSTEVY_BAJTU = 1024;
 
@@ -43,9 +56,19 @@ export type TeloSetrvani = {
   ms: number;
   pocet: 0 | 1;
   doklad: string;
+  /** Jednička jen u dokladu, který společnou návštěvu do průměru CELKEM drží. */
+  navstevy?: 0 | 1;
+};
+
+export type TeloSpolecne = {
+  typ: "spolecne";
+  doklad: string;
+  den: DenSpolecneAnalytiky;
 };
 
 export type UdalostAnalytiky = TeloNavstevy | TeloPohledu | TeloProchazeni | TeloSetrvani | TeloAkce;
+
+export type PrijataDavka = UdalostAnalytiky | TeloSpolecne;
 
 function jePohled(hodnota: unknown): hodnota is PohledAnalytiky {
   return typeof hodnota === "string" && (ANALYTIKA_POHLEDY as readonly string[]).includes(hodnota);
@@ -106,14 +129,145 @@ function jeZdrojNavstevy(
 }
 
 export function cistUdalostAnalytiky(raw: unknown): UdalostAnalytiky | null {
+  const davka = cistDavkuAnalytiky(raw);
+  if (!davka || davka.typ === "spolecne") return null;
+  return davka;
+}
+
+export function cistDavkuAnalytiky(raw: unknown): PrijataDavka | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const zdroj = raw as Record<string, unknown>;
+  if (zdroj.typ === "spolecne") return cistTeloSpolecne(zdroj);
   if (zdroj.typ === "navsteva" || zdroj.typ === undefined) return cistTeloNavstevy(raw);
   if (zdroj.typ === "pohled") return cistPohled(zdroj);
   if (zdroj.typ === "prochazeni") return cistProchazeni(zdroj);
   if (zdroj.typ === "setrvani") return cistSetrvani(zdroj);
   if (jeAkce(zdroj.typ)) return cistAkci(zdroj);
   return null;
+}
+
+function cistTeloSpolecne(zdroj: Record<string, unknown>): TeloSpolecne | null {
+  const klice = Object.keys(zdroj);
+  if (!["typ", "doklad", "den"].every((klic) => klice.includes(klic))) return null;
+  if (klice.some((klic) => !["typ", "doklad", "den"].includes(klic))) return null;
+  if (!jeDokladNavstevy(zdroj.doklad)) return null;
+  if (!zdroj.den || typeof zdroj.den !== "object" || Array.isArray(zdroj.den)) return null;
+  const denZdroj = zdroj.den as Record<string, unknown>;
+  if ("zarizeni" in denZdroj || "oblast" in denZdroj) return null;
+  const den = pricistDenSpolecne(null, zdroj.den as DenSpolecneAnalytiky);
+  if (!den) return null;
+  return { typ: "spolecne", doklad: zdroj.doklad, den };
+}
+
+/** Zařízení a oblast doplní server jen u nové společné návštěvy. Z těla se neberou. */
+export function doplnitPuvodSpolecne(
+  den: DenSpolecneAnalytiky,
+  zarizeni: ZarizeniAnalytiky,
+  oblast: OblastAnalytiky,
+): DenSpolecneAnalytiky {
+  if (den.celkem !== 1) return den;
+  return {
+    ...den,
+    zarizeni: { [zarizeni]: 1 },
+    oblast: { [oblast]: 1 },
+  };
+}
+
+/**
+ * Pohled a scroll města do společného dne.
+ * Návštěva se nepřenáší, takže CELKEM nezvedne.
+ * Doba setrvání města jde vlastní dávkou. Kulturní historie se z ní nedoplňuje.
+ */
+export function prirustekSetrvaniMesta(
+  ms: number,
+  pocet: 0 | 1,
+  navstevy: 0 | 1 = 0,
+): DenSpolecneAnalytiky | null {
+  if (!Number.isSafeInteger(ms) || ms < 1 || ms > DOBA_SETRVANI_STROP_MS) return null;
+  if (pocet !== 0 && pocet !== 1) return null;
+  if (navstevy !== 0 && navstevy !== 1) return null;
+  const den: DenSpolecneAnalytiky = { setrvani: { mesto: { soucetMs: ms, pocet } } };
+  if (navstevy === 1 && den.setrvani) den.setrvani.navstevy = 1;
+  return den;
+}
+
+/**
+ * Průměr CELKEM dělí součet času obou částí počtem návštěv, které dobu ohlásily.
+ * Třetí číslo je setrvani.navstevy. Návštěva obou částí je v něm jednou.
+ */
+export function prumerDobySetrvaniCelkem(
+  soucetMsMesta: number,
+  soucetMsKola: number,
+  celkemNavstev: number,
+): number | null {
+  if (!Number.isSafeInteger(soucetMsMesta) || soucetMsMesta < 0) return null;
+  if (!Number.isSafeInteger(soucetMsKola) || soucetMsKola < 0) return null;
+  if (!Number.isSafeInteger(celkemNavstev) || celkemNavstev < 1) return null;
+  const soucet = soucetMsMesta + soucetMsKola;
+  if (!Number.isSafeInteger(soucet)) return null;
+  return soucet / celkemNavstev;
+}
+
+export function prirustekSpolecnyZKulturniDavky(raw: unknown): DenSpolecneAnalytiky | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const udalosti = (raw as { udalosti?: unknown }).udalosti;
+  if (!Array.isArray(udalosti)) return null;
+  let den: DenSpolecneAnalytiky | null = null;
+  for (const udalost of udalosti) {
+    const pridavek = prirustekKulturniUdalosti(udalost);
+    if (!pridavek) continue;
+    const soucet = pricistDenSpolecne(den, pridavek);
+    if (!soucet) return null;
+    den = soucet;
+  }
+  return den;
+}
+
+function prirustekKulturniUdalosti(raw: unknown): DenSpolecneAnalytiky | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const zdroj = raw as Record<string, unknown>;
+  if (zdroj.typ === "pohled" && jeMestskyPohled(zdroj.pohled) && jeRaz(zdroj.raz)) {
+    return { pohledy: { mesto: { [zdroj.pohled]: { [zdroj.raz]: 1 } } } };
+  }
+  if (
+    zdroj.typ === "prochazeni" &&
+    jeMestskyPohled(zdroj.pohled) &&
+    (zdroj.metrika === "delsi" || zdroj.metrika === "konec")
+  ) {
+    return { prochazeni: { mesto: { [zdroj.pohled]: { [zdroj.metrika]: 1 } } } };
+  }
+  if (zdroj.typ === "sdileni") return { sdileniKlik: { mesto: 1 } };
+  if (zdroj.typ === "plochaZobrazeni") return { plocha: { mesto: { zobrazeni: 1 } } };
+  if (zdroj.typ === "plochaKlik") return { plocha: { mesto: { klik: 1 } } };
+  if (zdroj.typ === "plochaZavreni") return { plocha: { mesto: { zavreni: 1 } } };
+  if (zdroj.typ === "proklikTrebon") return { proklikTrebon: 1 };
+  return null;
+}
+
+function jeMestskyPohled(hodnota: unknown): hodnota is BranaAnalytikaPohled {
+  return typeof hodnota === "string" && (BRANA_ANALYTIKA_POHLEDY as readonly string[]).includes(hodnota);
+}
+
+/** Stín ukazatele NA KOLE. Návštěva části se do CELKEM nepřenáší. */
+export function prirustekSpolecnyZUdalosti(udalost: UdalostAnalytiky): DenSpolecneAnalytiky | null {
+  if (udalost.typ === "navsteva") return null;
+  if (udalost.typ === "pohled") {
+    return { pohledy: { kolo: { [udalost.pohled]: { [udalost.raz]: 1 } } } };
+  }
+  if (udalost.typ === "prochazeni") {
+    return { prochazeni: { kolo: { [udalost.pohled]: { [udalost.metrika]: 1 } } } };
+  }
+  if (udalost.typ === "setrvani") {
+    const den: DenSpolecneAnalytiky = { setrvani: { kolo: { soucetMs: udalost.ms, pocet: udalost.pocet } } };
+    if (udalost.navstevy === 1 && den.setrvani) den.setrvani.navstevy = 1;
+    return den;
+  }
+  if (udalost.typ === "spendlik") return { spendlikKlik: 1 };
+  if (udalost.typ === "nakouknout") return { nakouknout: 1 };
+  if (udalost.typ === "sdileni") return { sdileniKlik: { kolo: 1 } };
+  if (udalost.typ === "plochaZobrazeni") return { plocha: { kolo: { zobrazeni: 1 } } };
+  if (udalost.typ === "plochaKlik") return { plocha: { kolo: { klik: 1 } } };
+  return { plocha: { kolo: { zavreni: 1 } } };
 }
 
 function jeAkce(hodnota: unknown): hodnota is TeloAkce["typ"] {
@@ -155,13 +309,16 @@ function cistProchazeni(zdroj: Record<string, unknown>): TeloProchazeni | null {
 function cistSetrvani(zdroj: Record<string, unknown>): TeloSetrvani | null {
   const klice = Object.keys(zdroj);
   if (!["typ", "ms", "pocet", "doklad"].every((klic) => klice.includes(klic))) return null;
-  if (klice.some((klic) => !["typ", "ms", "pocet", "doklad"].includes(klic))) return null;
+  if (klice.some((klic) => !["typ", "ms", "pocet", "doklad", "navstevy"].includes(klic))) return null;
   if (!jeDokladNavstevy(zdroj.doklad)) return null;
   if (typeof zdroj.ms !== "number" || !Number.isSafeInteger(zdroj.ms) || zdroj.ms < 1 || zdroj.ms > DOBA_SETRVANI_STROP_MS) {
     return null;
   }
   if (zdroj.pocet !== 0 && zdroj.pocet !== 1) return null;
-  return { typ: "setrvani", ms: zdroj.ms, pocet: zdroj.pocet, doklad: zdroj.doklad };
+  if (klice.includes("navstevy") && zdroj.navstevy !== 0 && zdroj.navstevy !== 1) return null;
+  const telo: TeloSetrvani = { typ: "setrvani", ms: zdroj.ms, pocet: zdroj.pocet, doklad: zdroj.doklad };
+  if (zdroj.navstevy === 0 || zdroj.navstevy === 1) telo.navstevy = zdroj.navstevy;
+  return telo;
 }
 
 export function prirustekZNavstevy(

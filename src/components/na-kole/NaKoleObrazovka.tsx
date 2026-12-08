@@ -11,6 +11,10 @@ import {
   dalsiZmenaDenniDobyVPraze,
   jeNocniRezimVPraze,
 } from "@/lib/brana/cas";
+import { obslouzitStiskSdileni } from "@/lib/brana/analytika/sdileni-klik";
+import { TEXT_POZVANKY_TREBON } from "@/lib/brana/pozvanka-prolnuti";
+import { zaznamenatAkciNaKole } from "@/lib/na-kole/analytika/akce";
+import { sdiletNaKole } from "@/lib/na-kole/sdileni";
 import {
   naKoleHref,
   NA_KOLE_POHLEDY,
@@ -50,6 +54,7 @@ type NaKoleObrazovkaProps = {
   razeni: NaKoleRazeni;
   pocetSrdci: string | null;
   prolnuti: string | null;
+  odkazTrebon: string;
   odkazVzkazu: string;
   odkazMesta: string;
   mereni?: boolean;
@@ -159,6 +164,15 @@ function RadekMista({ misto }: { misto: NaKoleVypisMista }) {
   );
 }
 
+/** Kliknutí na Nakouknout. Požadavek se nečeká a chyba nezastaví přechod. */
+function zaznamenatKlikNakouknout(): void {
+  try {
+    void zaznamenatAkciNaKole("nakouknout").catch(() => undefined);
+  } catch {
+    // Analytika nesmí změnit otevření odkazu.
+  }
+}
+
 export function NaKoleObrazovka({
   pohled,
   vynucenyVzhled,
@@ -172,6 +186,7 @@ export function NaKoleObrazovka({
   razeni,
   pocetSrdci,
   prolnuti,
+  odkazTrebon,
   odkazVzkazu,
   odkazMesta,
   mereni = false,
@@ -210,6 +225,14 @@ export function NaKoleObrazovka({
   }, [vynucenyVzhled]);
 
   const castiSeznamu = zobrazeniPlovoucihoPredelu(vyber.length, ostatni.length);
+  const handleSdilet = () =>
+    obslouzitStiskSdileni({
+      prijima: mereni,
+      sdilet: () => sdiletNaKole(),
+      zaznamenat: () => {
+        void zaznamenatAkciNaKole("sdileni").catch(() => undefined);
+      },
+    });
 
   return (
     <BranaAktualizaceProvider>
@@ -237,7 +260,14 @@ export function NaKoleObrazovka({
               <span className="na-kole-podtitul"> do Třeboně</span>
             </p>
             <div className="na-kole-ikona-misto">
-              <BranaIkonaSdileni />
+              <button
+                type="button"
+                onClick={() => void handleSdilet()}
+                className="flex h-full w-full items-center justify-center text-white"
+                aria-label="Sdílet"
+              >
+                <BranaIkonaSdileni />
+              </button>
             </div>
           </header>
 
@@ -325,6 +355,11 @@ export function NaKoleObrazovka({
           ) : null}
           {castiSeznamu.predel ? (
               <div className="na-kole-propojeni">
+                <Link
+                  href={odkazTrebon}
+                  onClick={zaznamenatKlikNakouknout}
+                  style={{ color: "inherit", textDecoration: "none", display: "block" }}
+                >
                 <svg
                   className="na-kole-propojeni-znacka"
                   viewBox="0 0 24 24"
@@ -347,8 +382,9 @@ export function NaKoleObrazovka({
                     strokeLinejoin="round"
                   />
                 </svg>
-                <p className="na-kole-propojeni-text">Nakouknout do Třeboně</p>
+                <p className="na-kole-propojeni-text">{TEXT_POZVANKY_TREBON}</p>
                 {prolnuti ? <p className="na-kole-propojeni-popis">{prolnuti}</p> : null}
+                </Link>
               </div>
           ) : null}
           {castiSeznamu.ostatni ? (

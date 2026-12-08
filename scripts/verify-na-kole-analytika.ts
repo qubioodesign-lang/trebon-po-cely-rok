@@ -324,7 +324,7 @@ async function hlavni(): Promise<void> {
     : null;
   const textZalohy = zaloha?.ok ? serializovatZalohu(zaloha.zaloha) : "";
   overit("záloha projde i s chybějícími měsíci", zaloha?.ok === true && zaloha.zaloha.stavDat, "sMezerami");
-  overit("záloha nese verzi, pásmo a definici návštěvy", textZalohy.includes("\"verzeFormatu\": 1") && textZalohy.includes("Europe/Prague") && textZalohy.includes("30 minut"));
+  overit("záloha nese verzi, pásmo a definici návštěvy", textZalohy.includes("\"verzeFormatu\": 2") && textZalohy.includes("Europe/Prague") && textZalohy.includes("30 minut"));
   overit("záloha vysvětluje jednotky a odvozené ukazatele", textZalohy.includes("milisekunda") && textZalohy.includes("spendlikKlik / navstevy"));
   overit("záloha drží oba ledny pro meziroční porovnání", zaloha?.ok === true && zaloha.zaloha.mesice.map((mesic) => mesic.mesic), [
     "2026-01",
@@ -369,7 +369,11 @@ async function hlavni(): Promise<void> {
     "src/app/api/na-kole/analytika/stahnout/route.ts",
     "src/app/na-kole/admin/analytika/page.tsx",
     "src/components/na-kole/admin/NaKoleAdminAnalytikaGrafy.tsx",
+    "src/components/na-kole/admin/SpolecnaAnalytikaGrafy.tsx",
     "src/components/na-kole/NaKoleRozpoznaniNavstevy.tsx",
+    "src/components/na-kole/NaKoleObrazovka.tsx",
+    "src/components/brana/BranaVyzvaPlocha.tsx",
+    "src/app/brana/admin/analytika/page.tsx",
   ]);
   const napojene = aplikace.filter((cesta) => readFileSync(cesta, "utf8").includes("na-kole/analytika"));
   const navic = napojene

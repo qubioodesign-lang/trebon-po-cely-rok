@@ -55,7 +55,7 @@ const TEXT_NELZE = "Údaj nelze vypočítat.";
 const TEXT_NEZAHJENO =
   "Měření ještě nezačalo, protože ovladač není zapojený. Naměřená nula ani nulový poměr se nezobrazují.";
 
-type Krivka = {
+export type Krivka = {
   nazev: string;
   barva: string;
   carka?: string;
@@ -63,7 +63,7 @@ type Krivka = {
   poznamka: (index: number) => string;
 };
 
-function krivka(nazev: string, poradi: number, rada: RadaGrafu, poznamka: (bod: BodGrafuNaKole) => string): Krivka {
+export function krivka(nazev: string, poradi: number, rada: RadaGrafu, poznamka: (bod: BodGrafuNaKole) => string): Krivka {
   const vzhled = VZHLED[poradi] ?? VZHLED[0];
   return {
     nazev,
@@ -118,16 +118,23 @@ function textPodilu(podily: Record<string, number | null> | null, klic: string):
 
 export function NaKoleAdminAnalytikaGrafy({
   podklady,
+  vybraneObdobi,
+  skrytVolbuObdobi = false,
 }: {
   podklady: Record<ObdobiGrafu, PodkladyObdobi>;
+  vybraneObdobi?: ObdobiGrafu;
+  skrytVolbuObdobi?: boolean;
 }) {
-  const [obdobi, setObdobi] = useState<ObdobiGrafu>(ANALYTIKA_GRAF_VYCHOZI_OBDOBI);
+  const [vnitrni, setVnitrni] = useState<ObdobiGrafu>(ANALYTIKA_GRAF_VYCHOZI_OBDOBI);
+  const obdobi = vybraneObdobi ?? vnitrni;
   const data = podklady[obdobi];
   const prazdne = data.navstevy.soucet === 0 && data.uplne;
 
   return (
     <div className="min-w-0 max-w-[600px] space-y-8">
       <div className="space-y-3">
+        {skrytVolbuObdobi ? null : (
+          <>
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="brana-nadpis-sekce text-text">Analytika</h2>
           <StazeniHistorie />
@@ -140,7 +147,7 @@ export function NaKoleAdminAnalytikaGrafy({
                 key={volba.id}
                 type="button"
                 aria-pressed={aktivni}
-                onClick={() => setObdobi(volba.id)}
+                onClick={() => setVnitrni(volba.id)}
                 className={
                   aktivni
                     ? "min-h-11 rounded-sm border border-text/40 px-3 text-sm font-medium text-text"
@@ -152,6 +159,8 @@ export function NaKoleAdminAnalytikaGrafy({
             );
           })}
         </div>
+          </>
+        )}
         <p className="brana-text-jemny">{popisekOkna(data.okno, data.rozliseni)}</p>
         {data.uplne ? null : (
           <p className="brana-text-jemny">
@@ -208,7 +217,7 @@ export function StazeniHistorie() {
       const odkaz = document.createElement("a");
       odkaz.href = URL.createObjectURL(blob);
       const hlavicka = odpoved.headers.get("Content-Disposition") ?? "";
-      const nazev = /filename="([^"]+)"/.exec(hlavicka)?.[1] ?? "na-kole-analytika-historie.json";
+      const nazev = /filename="([^"]+)"/.exec(hlavicka)?.[1] ?? "analytika-historie-v2.json";
       odkaz.download = nazev;
       odkaz.click();
       URL.revokeObjectURL(odkaz.href);
@@ -524,7 +533,7 @@ function GrafDvou(props: {
   return <GrafKrivek {...props} />;
 }
 
-function GrafKrivek({
+export function GrafKrivek({
   nadpis,
   popis,
   souhrn,

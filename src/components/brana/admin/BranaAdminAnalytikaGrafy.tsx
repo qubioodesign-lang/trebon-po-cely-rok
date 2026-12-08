@@ -62,16 +62,23 @@ type Krivka = {
 
 export function BranaAdminAnalytikaGrafy({
   podklady,
+  vybraneObdobi,
+  skrytVolbuObdobi = false,
 }: {
   podklady: Record<BranaAnalytikaGrafObdobi, PodkladyGrafuBrany>;
+  vybraneObdobi?: BranaAnalytikaGrafObdobi;
+  skrytVolbuObdobi?: boolean;
 }) {
-  const [obdobi, setObdobi] = useState<BranaAnalytikaGrafObdobi>(30);
+  const [vnitrni, setVnitrni] = useState<BranaAnalytikaGrafObdobi>(30);
+  const obdobi = vybraneObdobi ?? vnitrni;
   const data = podklady[obdobi];
   const prazdne = data.navstevnost.soucet === 0;
 
   return (
     <div className="min-w-0 max-w-full space-y-8">
       <div className="space-y-3">
+        {skrytVolbuObdobi ? null : (
+          <>
         <h2 className="brana-nadpis-sekce text-text">Analytika</h2>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Období">
           {OBDOBI.map((volba) => {
@@ -81,7 +88,7 @@ export function BranaAdminAnalytikaGrafy({
                 key={volba.id}
                 type="button"
                 aria-pressed={aktivni}
-                onClick={() => setObdobi(volba.id)}
+                onClick={() => setVnitrni(volba.id)}
                 className={
                   aktivni
                     ? "min-h-11 rounded-sm border border-text/40 px-3 text-sm font-medium text-text"
@@ -93,6 +100,8 @@ export function BranaAdminAnalytikaGrafy({
             );
           })}
         </div>
+          </>
+        )}
         <p className="brana-text-jemny">{popisekOkna(data.okno, data.rozliseni)}</p>
         {prazdne ? (
           <p className="brana-text-jemny">

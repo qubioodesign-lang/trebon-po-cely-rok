@@ -1,11 +1,23 @@
+import {
+  BRANA_ANALYTIKA_POHLEDY,
+  type BranaAnalytikaDokument,
+  type BranaAnalytikaPohled,
+} from "@/lib/brana/analytika/model";
+
 /**
  * Soukromé měsíční souhrny analytiky NA KOLE.
  * Nejsou to soubory kulturní BRÁNY ani historie jednotlivých návštěvníků.
  */
 
+/**
+ * Pražský den zahájení společného produkčního měření.
+ * Prázdné, dokud není schválený konkrétní den. Není to začátek každého ukazatele zvlášť.
+ */
+export const SPOLECNE_MERENI_OD: string | null = null;
+
 export const ANALYTIKA_VERZE = 1;
 
-export const ANALYTIKA_VERZE_ZALOHY = 1;
+export const ANALYTIKA_VERZE_ZALOHY = 2;
 
 export const ANALYTIKA_CAST = "na-kole" as const;
 
@@ -90,6 +102,51 @@ export type DenAnalytiky = {
   plochaZavreni: number;
 };
 
+/**
+ * Denní součty společného měření. Chybějící pole není nula.
+ * Nula je jen číslo, které bylo opravdu uloženo.
+ * Pohledy města a kola zůstávají oddělené, aby pozdější období 7, 30, 90 a Rok
+ * uměly sečíst každý ukazatel F01–F16 zvlášť.
+ */
+export type DenSpolecneAnalytiky = {
+  celkem?: number;
+  casti?: Partial<Record<"mesto" | "kolo", number>>;
+  prechody?: Partial<Record<"mesto-kolo" | "kolo-mesto", number>>;
+  novi?: number;
+  vracejici?: number;
+  spusteni?: { ikona?: number; prohlizec?: number };
+  zarizeni?: Partial<Record<ZarizeniAnalytiky, number>>;
+  oblast?: Partial<Record<OblastAnalytiky, number>>;
+  zdroje?: Partial<Record<ZdrojAnalytiky, number>>;
+  qrDesktop?: number;
+  pohledy?: {
+    mesto?: Partial<Record<BranaAnalytikaPohled, { prvni?: number; dalsi?: number }>>;
+    kolo?: Partial<Record<PohledAnalytiky, { prvni?: number; dalsi?: number }>>;
+  };
+  prochazeni?: {
+    mesto?: Partial<Record<BranaAnalytikaPohled, { delsi?: number; konec?: number }>>;
+    kolo?: Partial<Record<PohledAnalytiky, { delsi?: number; konec?: number }>>;
+  };
+  setrvani?: {
+    mesto?: { soucetMs?: number; pocet?: number };
+    kolo?: { soucetMs?: number; pocet?: number };
+    /** Společné návštěvy, které dobu skutečně ohlásily. Obě části počítají jednou. */
+    navstevy?: number;
+  };
+  sdileniKlik?: Partial<Record<"mesto" | "kolo", number>>;
+  nakouknout?: number;
+  /** Proklik ze zápatí města na Třeboň po celý rok. Není to Nakouknout z NA KOLE. */
+  proklikTrebon?: number;
+  spendlikKlik?: number;
+  plocha?: Partial<
+    Record<"mesto" | "kolo", { zobrazeni?: number; klik?: number; zavreni?: number }>
+  >;
+};
+
+export type SpolecneMesice = {
+  dny: Record<string, DenSpolecneAnalytiky>;
+};
+
 export type MesicAnalytiky = {
   verze: typeof ANALYTIKA_VERZE;
   cast: typeof ANALYTIKA_CAST;
@@ -101,6 +158,8 @@ export type MesicAnalytiky = {
    * Neidentifikují osobu a nejsou analytický ukazatel.
    */
   prijateDoklady?: string[];
+  /** Společné denní součty. Starší měsíc bez tohoto objektu zůstává platný. */
+  spolecne?: SpolecneMesice;
 };
 
 export const POZNAMKA_DOKLADU =
@@ -126,7 +185,7 @@ export const DEFINICE_NAVSTEVY =
   "Návštěva je jeden vstup NA KOLE do popředí. Obnovení stránky ani přepnutí pohledu novou návštěvu nezakládá. Nová začne, když v prohlížeči žádná neběží, nebo když byl předchozí odchod do pozadí aspoň 30 minut. Není to počet lidí ani počet načtení stránky. Identifikátor osoby se neukládá.";
 
 export const VZTAH_K_BUDOUCIMU_CELKU =
-  "Tento soubor popisuje jen návštěvy části NA KOLE. Budoucí ukazatel CELKEM nesmí sečíst přechod mezi NA KOLE a částí ve městě jako další návštěvu. Historie kulturní BRÁNY v tomto souboru není a tímto souborem se nepřepisuje.";
+  "Ukazatel CELKEM je samostatná řada společných návštěv. Přechod mezi NA KOLE a městem se k němu nepřičítá. Kulturní historie je v exportu jen jako vlastní dokument a nepřepisuje dny NA KOLE ani společné dny.";
 
 export const UKAZATELE_ANALYTIKY: readonly UkazatelAnalytiky[] = [
   {
@@ -357,6 +416,89 @@ export const ODVOZENE_UKAZATELE: readonly OdvozenyUkazatel[] = [
   },
 ];
 
+function spolecnyUkazatel(
+  klic: string,
+  nazev: string,
+  vyznam: string,
+  jednotka = "počet",
+): UkazatelAnalytiky {
+  return { klic, nazev, vyznam, jednotka };
+}
+
+const VYZNAM_CASTI_MESTA =
+  "Společná návštěva, která vstoupila do města. Není to kulturní návštěva.";
+const VYZNAM_CASTI_KOLA =
+  "Společná návštěva, která vstoupila do NA KOLE. Není to samostatně měřená návštěva NA KOLE.";
+const VYZNAM_PRECHODU = "Přechod mezi částmi. K ukazateli celkem se nepřičítá.";
+const VYZNAM_POHLEDU =
+  "Součet prvního a dalšího otevření pohledu ve společné návštěvě. Není to samostatně měřený počet zobrazení. Oba uložené počty musí být přítomné, jinak údaj chybí a není nula.";
+
+export const UKAZATELE_SPOLECNE: readonly UkazatelAnalytiky[] = [
+  spolecnyUkazatel("celkem", "CELKEM", "Jedna společná návštěva BRÁNY. Není to součet kulturních návštěv a návštěv NA KOLE."),
+  spolecnyUkazatel("casti.mesto", "Společná návštěva města", VYZNAM_CASTI_MESTA),
+  spolecnyUkazatel("casti.kolo", "Společná návštěva NA KOLE", VYZNAM_CASTI_KOLA),
+  spolecnyUkazatel("prechody.mesto-kolo", "Přechod z města do NA KOLE", VYZNAM_PRECHODU),
+  spolecnyUkazatel("prechody.kolo-mesto", "Přechod z NA KOLE do města", VYZNAM_PRECHODU),
+  spolecnyUkazatel("novi", "Noví ve společné návštěvě", "Značka nové společné návštěvy. Počítá se jen když je společná návštěva jedna, aby se obě části nesčítaly."),
+  spolecnyUkazatel("vracejici", "Vracející se ve společné návštěvě", "Značka vracející se společné návštěvy. Počítá se jen když je společná návštěva jedna."),
+  spolecnyUkazatel("spusteni.ikona", "Spuštění z ikony ve společné návštěvě", "Způsob spuštění společné návštěvy. Není to součet spuštění obou částí."),
+  spolecnyUkazatel("spusteni.prohlizec", "Spuštění z prohlížeče ve společné návštěvě", "Způsob spuštění společné návštěvy. Není to součet spuštění obou částí."),
+  ...ANALYTIKA_ZARIZENI.map((klic) =>
+    spolecnyUkazatel(`zarizeni.${klic}`, `Zařízení ${klic}`, "Zařízení společné návštěvy. Není to součet zařízení obou částí."),
+  ),
+  ...ANALYTIKA_OBLASTI.map((klic) =>
+    spolecnyUkazatel(`oblast.${klic}`, `Oblast ${klic}`, "Odhad oblasti společné návštěvy. Není to GPS ani součet oblastí obou částí."),
+  ),
+  ...ANALYTIKA_ZDROJE.map((klic) =>
+    spolecnyUkazatel(`zdroje.${klic}`, `Zdroj ${klic}`, "Jeden zdroj společné návštěvy. WhatsApp tu zdrojem není."),
+  ),
+  spolecnyUkazatel("qrDesktop", "Desktopový QR", "Desktopový QR je součástí zdroje qr, ne další společná návštěva."),
+  ...BRANA_ANALYTIKA_POHLEDY.map((pohled) =>
+    spolecnyUkazatel(`pohledy.mesto.${pohled}`, `Pohled města ${pohled}`, VYZNAM_POHLEDU),
+  ),
+  ...ANALYTIKA_POHLEDY.map((pohled) =>
+    spolecnyUkazatel(`pohledy.kolo.${pohled}`, `Pohled NA KOLE ${pohled}`, VYZNAM_POHLEDU),
+  ),
+  ...BRANA_ANALYTIKA_POHLEDY.map((pohled) =>
+    spolecnyUkazatel(`prochazeni.mesto.${pohled}.konec`, `Konec procházení města ${pohled}`, "Dosažený konec seznamu ve společné návštěvě města. Není to kulturní scroll."),
+  ),
+  ...ANALYTIKA_POHLEDY.map((pohled) =>
+    spolecnyUkazatel(`prochazeni.kolo.${pohled}.konec`, `Konec procházení NA KOLE ${pohled}`, "Dosažený konec seznamu ve společné návštěvě NA KOLE."),
+  ),
+  spolecnyUkazatel("proklikTrebon", "Kulturní proklik", "Kliknutí ze zápatí města na Třeboň po celý rok. Není to Nakouknout."),
+  spolecnyUkazatel("nakouknout", "Nakouknout", "Kliknutí Nakouknout ve společné návštěvě. Není to kulturní proklik."),
+  spolecnyUkazatel("spendlikKlik", "Špendlík", "Souhrnné kliknutí na špendlík ve společném dni."),
+  spolecnyUkazatel("sdileniKlik.mesto", "Stisk sdílení ve městě", "Stisk tlačítka Sdílet ve městě. Není to příchod ze sdíleného odkazu."),
+  spolecnyUkazatel("sdileniKlik.kolo", "Stisk sdílení v NA KOLE", "Stisk tlačítka Sdílet v NA KOLE. Není to příchod ze sdíleného odkazu."),
+  spolecnyUkazatel("plocha.mesto.zobrazeni", "Zobrazení plochy ve městě", "Zobrazení nabídky Přidat na plochu ve městě. Není to instalace."),
+  spolecnyUkazatel("plocha.mesto.klik", "Klepnutí na plochu ve městě", "Klepnutí na nabídku ve městě. Není to potvrzená instalace."),
+  spolecnyUkazatel("plocha.mesto.zavreni", "Zavření plochy ve městě", "Zavření nabídky ve městě."),
+  spolecnyUkazatel("plocha.kolo.zobrazeni", "Zobrazení plochy v NA KOLE", "Zobrazení nabídky Přidat na plochu v NA KOLE. Není to instalace."),
+  spolecnyUkazatel("plocha.kolo.klik", "Klepnutí na plochu v NA KOLE", "Klepnutí na nabídku v NA KOLE. Není to potvrzená instalace."),
+  spolecnyUkazatel("plocha.kolo.zavreni", "Zavření plochy v NA KOLE", "Zavření nabídky v NA KOLE."),
+];
+
+export const ODVOZENE_SPOLECNE: readonly OdvozenyUkazatel[] = [
+  {
+    klic: "prumerDobySetrvaniCelkemMs",
+    nazev: "Průměr doby setrvání CELKEM",
+    vyznam:
+      "Součet milisekund města a NA KOLE dělený počtem společných návštěv, které dobu skutečně ohlásily. Není to dělení ukazatelem celkem ani součtem počtů obou částí. Nevyužitá část je nula milisekund. Den bez jediné milisekundy průměr nemá a nenahrazuje se nulou.",
+    jednotka: "milisekunda",
+    vzorec: "(setrvani.mesto.soucetMs + setrvani.kolo.soucetMs) / setrvani.navstevy",
+    ukladaSe: false,
+  },
+  {
+    klic: "prumerDobySetrvaniMestaMs",
+    nazev: "Průměr doby setrvání města",
+    vyznam:
+      "Milisekundy města dělené počtem hlášení města. Kulturní historie tuto dobu nemá. Před zahájením se nedoplňuje nulou.",
+    jednotka: "milisekunda",
+    vzorec: "setrvani.mesto.soucetMs / setrvani.mesto.pocet",
+    ukladaSe: false,
+  },
+];
+
 export const POZNAMKA_VYLOUCENI =
   "Vlastní zařízení správce se do souhrnů nezapočítává. Rozhodnutí vzniká před zápisem a v souhrnu nezůstává identifikátor zařízení.";
 
@@ -367,7 +509,7 @@ export type ZalohaAnalytiky = {
   verzeFormatu: typeof ANALYTIKA_VERZE_ZALOHY;
   cast: typeof ANALYTIKA_CAST;
   casovePasmo: typeof ANALYTIKA_PASMO;
-  ucel: "kompletni-historie";
+  ucel: "kompletni-historie" | "bez-kulturniho-dokumentu";
   vytvoreno: string;
   minOdchodNavstevyMs: typeof NAVSTEVA_MIN_ODCHOD_MS;
   skluzPrirazeniMs: typeof SKLUZ_PRIRAZENI_MS;
@@ -382,6 +524,18 @@ export type ZalohaAnalytiky = {
   chybejiciMesice: string[];
   ukazatele: UkazatelAnalytiky[];
   odvozeneUkazatele: OdvozenyUkazatel[];
+  ukazateleSpolecne: UkazatelAnalytiky[];
+  odvozeneUkazateleSpolecne: OdvozenyUkazatel[];
+  ukazateleKulturni: UkazatelAnalytiky[];
+  /**
+   * Produkční den zahájení. Zůstává prázdný, dokud není schválený.
+   * Zkušební den v náhledu se do tohoto pole nezapisuje.
+   */
+  zahajeniSpolecne: string | null;
+  kulturni:
+    | { stav: "nepripojena" }
+    | { stav: "neexistuje" }
+    | { stav: "dokument"; dokument: BranaAnalytikaDokument };
   mesice: MesicAnalytiky[];
 };
 

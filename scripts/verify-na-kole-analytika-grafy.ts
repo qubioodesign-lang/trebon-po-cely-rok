@@ -162,7 +162,7 @@ function exportHistorie(): void {
   );
   overit("export s mezerou není označen jako souvislý", cela.ok && cela.zaloha.stavDat, "sMezerami");
   if (!cela.ok) return;
-  overit("export má verzi, rozsah a oba měsíce", cela.zaloha.verzeFormatu === 1 && cela.zaloha.rozsah?.od === "2026-11" && cela.zaloha.mesice.length === 2);
+  overit("export má verzi, rozsah a oba měsíce", cela.zaloha.verzeFormatu === 2 && cela.zaloha.rozsah?.od === "2026-11" && cela.zaloha.mesice.length === 2);
   overit("export nese definice a jednotky", cela.zaloha.ukazatele.some((polozka) => polozka.jednotka === "milisekunda") && cela.zaloha.ukazatele.length > 0);
   const text = serializovatZalohu(cela.zaloha);
   overit("export je JSON celé historie", text.includes('"ucel": "kompletni-historie"') && text.includes("2026-12"));

@@ -130,3 +130,57 @@ export function oznacitNovouNavstevuSetrvani(stav: StavSetrvani): StavSetrvani {
   if (stav.ceka || stav.nahromadenoMs > 0) return { ...stav, poPotvrzeniVynulovat: true };
   return { ...stav, uznanoMs: 0, pocetUznan: false, behOd: null, poPotvrzeniVynulovat: false };
 }
+
+export const KLIC_HLASENI_SETRVANI = "brana_setrvani_hlaseni";
+
+type UlozisteHlaseniSetrvani = {
+  getItem(klic: string): string | null;
+  setItem(klic: string, hodnota: string): void;
+  removeItem(klic: string): void;
+};
+
+/**
+ * Jedna společná návštěva drží nejvýš jeden doklad.
+ * Opakování téhož dokladu zůstává jedničkou i před potvrzením zápisu.
+ * Doklad druhé části už jedničku nedostane. Počet části se nemění.
+ */
+export function rozhodnoutHlaseniSetrvani(
+  drzenyDoklad: string | null,
+  davka: { doklad: string; pocet: 0 | 1 },
+): { navstevy: 0 | 1; doklad: string | null } {
+  if (davka.pocet !== 1) return { navstevy: 0, doklad: drzenyDoklad };
+  if (drzenyDoklad === null || drzenyDoklad === davka.doklad) {
+    return { navstevy: 1, doklad: davka.doklad };
+  }
+  return { navstevy: 0, doklad: drzenyDoklad };
+}
+
+/** Čekající dávka si doklad drží. Uvolní se až po potvrzení, když nová návštěva počet vynuluje. */
+export function dokladHlaseniPoZmeneNavstevy(stav: StavSetrvani, drzeny: string | null): string | null {
+  if (stav.ceka || stav.poPotvrzeniVynulovat) return drzeny;
+  if (!stav.pocetUznan) return null;
+  return drzeny;
+}
+
+export function precistHlaseniSetrvani(uloziste: UlozisteHlaseniSetrvani | null): string | null {
+  if (!uloziste) return null;
+  try {
+    const text = uloziste.getItem(KLIC_HLASENI_SETRVANI);
+    return text && /^[a-f0-9]{16}$/.test(text) ? text : null;
+  } catch {
+    return null;
+  }
+}
+
+export function ulozitHlaseniSetrvani(uloziste: UlozisteHlaseniSetrvani | null, doklad: string | null): void {
+  if (!uloziste) return;
+  try {
+    if (!doklad || !/^[a-f0-9]{16}$/.test(doklad)) {
+      uloziste.removeItem(KLIC_HLASENI_SETRVANI);
+      return;
+    }
+    uloziste.setItem(KLIC_HLASENI_SETRVANI, doklad);
+  } catch {
+    /* Úložiště nesmí shodit měření. */
+  }
+}

@@ -11,8 +11,7 @@ import {
   type BranaSdilenaPohledovaData,
 } from "@/lib/brana/pohledy-data";
 import { rozlozAkci } from "@/lib/brana/admin/akce-rozlozeni";
-import { BRANA_ANALYTIKA_PRIJEM_ZAPNUT } from "@/lib/brana/analytika/model";
-import { odeslatKlikNaTrebon } from "@/lib/brana/analytika/odeslani-navstevy";
+import { zaznamenatKlikNaTrebonVOkne } from "@/lib/brana/analytika/napojeni-navstevy";
 import {
   useBranaNavigace,
   useBranaOdkazNaTrebon,
@@ -42,14 +41,8 @@ const JEDNOPISMENNE_PREDLOZKY = /(\s)([ksvzou])(\s+)(?=\S)/gi;
 
 /** Kliknutí na zápatí. Požadavek se nečeká a chyba nezastaví přechod. */
 function zaznamenatKlikNaTrebon(): void {
-  if (!BRANA_ANALYTIKA_PRIJEM_ZAPNUT) {
-    return;
-  }
-
   try {
-    void odeslatKlikNaTrebon((url, pozadavek) => fetch(url, pozadavek)).catch(
-      () => undefined,
-    );
+    void zaznamenatKlikNaTrebonVOkne().catch(() => undefined);
   } catch {
     // Analytika nesmí změnit otevření odkazu.
   }

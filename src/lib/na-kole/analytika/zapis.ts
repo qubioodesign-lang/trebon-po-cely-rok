@@ -12,10 +12,12 @@ import {
   cistMesic,
   jeDokladNavstevy,
   jePrirustek,
+  pricistDenSpolecne,
   pripocistDen,
   prirustekJePrazdny,
   type PrirustekDne,
 } from "./validace";
+import type { DenSpolecneAnalytiky } from "./typy";
 
 /**
  * Čtyři výsledky čtení jednoho měsíce.
@@ -42,7 +44,16 @@ export type VysledekZapisu =
       etagy: Record<string, string>;
       uzPrijato?: true;
     }
-  | { stav: "odmitnuto"; duvod: "budoucnost" | "neplatny-okamzik" | "neplatny-prirustek" | "prazdny" }
+  | {
+      stav: "odmitnuto";
+      duvod:
+        | "budoucnost"
+        | "neplatny-okamzik"
+        | "neplatny-prirustek"
+        | "prazdny"
+        | "nezahajeno"
+        | "pred-zahajenim";
+    }
   | { stav: "neplatnyDokument"; mesic: string }
   | { stav: "nedostupne"; mesic: string }
   | { stav: "konflikt"; mesic: string }
@@ -136,6 +147,7 @@ async function zapsatMesic(
   mesic: string,
   polozky: readonly PripravenyDen[],
   doklad?: string,
+  spolecne?: DenSpolecneAnalytiky,
 ): Promise<VysledekMesice> {
   for (let pokus = 1; pokus <= ANALYTIKA_POKUSU_ZAPISU; pokus += 1) {
     const cteni = await bezpecneNacist(io, mesic);
@@ -157,6 +169,9 @@ async function zapsatMesic(
             ...(cteni.dokument.prijateDoklady
               ? { prijateDoklady: [...cteni.dokument.prijateDoklady] }
               : {}),
+            ...(cteni.dokument.spolecne
+              ? { spolecne: { dny: { ...cteni.dokument.spolecne.dny } } }
+              : {}),
           }
         : prazdnyMesicAnalytiky(mesic);
 
@@ -166,6 +181,15 @@ async function zapsatMesic(
       const soucet = pripocistDen(zaklad, polozka.prirustek);
       if (!soucet) return { stav: "odmitnuto" };
       dokument.dny[polozka.den] = soucet;
+    }
+    if (spolecne) {
+      const denStinu = polozky.length === 1 ? polozky[0]?.den : undefined;
+      if (!denStinu) return { stav: "odmitnuto" };
+      const soucetSpolecne = pricistDenSpolecne(dokument.spolecne?.dny[denStinu] ?? null, spolecne);
+      if (!soucetSpolecne) return { stav: "odmitnuto" };
+      dokument.spolecne = {
+        dny: { ...(dokument.spolecne?.dny ?? {}), [denStinu]: soucetSpolecne },
+      };
     }
     if (!doplnitDoklad(dokument, doklad)) return { stav: "odmitnuto" };
     dokument.dny = seraditDny(dokument.dny);
@@ -193,12 +217,19 @@ export async function zapsatPrirustky(
   polozky: readonly PrirustekDne[],
   ted: Date,
   doklad?: string,
+  spolecne?: DenSpolecneAnalytiky,
 ): Promise<VysledekZapisu> {
   if (doklad !== undefined && (!jeDokladNavstevy(doklad) || polozky.length !== 1)) {
     return { stav: "odmitnuto", duvod: "neplatny-prirustek" };
   }
+  if (spolecne && !pricistDenSpolecne(null, spolecne)) {
+    return { stav: "odmitnuto", duvod: "neplatny-prirustek" };
+  }
   const pripravene = pripravit(polozky, ted);
   if (!Array.isArray(pripravene)) return pripravene;
+  if (spolecne && pripravene.length !== 1) {
+    return { stav: "odmitnuto", duvod: "neplatny-prirustek" };
+  }
 
   const podleMesice = new Map<string, PripravenyDen[]>();
   for (const polozka of pripravene) {
@@ -222,6 +253,7 @@ export async function zapsatPrirustky(
       mesic,
       podleMesice.get(mesic) ?? [],
       doklad,
+      spolecne,
     );
     if (vysledek.stav === "ulozeno") {
       ulozeno.push(mesic);
@@ -262,6 +294,85 @@ export async function zapsatPrirustek(
   prirustek: PrirustekDne,
   ted: Date,
   doklad?: string,
+  spolecne?: DenSpolecneAnalytiky | null,
 ): Promise<VysledekZapisu> {
-  return zapsatPrirustky(io, [prirustek], ted, doklad);
+  return zapsatPrirustky(io, [prirustek], ted, doklad, spolecne ?? undefined);
+}
+
+/**
+ * Přičte společné denní součty do stejného měsíčního souboru.
+ * Prázdné datum zahájení ani den před ním úložiště neotevře.
+ * Návštěvy části NA KOLE v poli dny nemění.
+ */
+export async function zapsatSpolecnyPrirustek(
+  io: AnalytikaIo,
+  vstup: { okamzik: Date; den: DenSpolecneAnalytiky },
+  ted: Date,
+  zahajeni: string | null,
+  doklad?: string,
+): Promise<VysledekZapisu> {
+  if (zahajeni === null) return { stav: "odmitnuto", duvod: "nezahajeno" };
+  if (doklad !== undefined && !jeDokladNavstevy(doklad)) {
+    return { stav: "odmitnuto", duvod: "neplatny-prirustek" };
+  }
+  const den = pricistDenSpolecne(null, vstup.den);
+  if (!den) return { stav: "odmitnuto", duvod: "neplatny-prirustek" };
+  const prirazeni = priraditOkamzik(vstup.okamzik, ted);
+  if (!prirazeni.ok) return { stav: "odmitnuto", duvod: prirazeni.duvod };
+  if (prirazeni.den < zahajeni) return { stav: "odmitnuto", duvod: "pred-zahajenim" };
+
+  for (let pokus = 1; pokus <= ANALYTIKA_POKUSU_ZAPISU; pokus += 1) {
+    const cteni = await bezpecneNacist(io, prirazeni.mesic);
+    if (cteni.stav === "nedostupne") return { stav: "nedostupne", mesic: prirazeni.mesic };
+    if (cteni.stav === "neplatny") return { stav: "neplatnyDokument", mesic: prirazeni.mesic };
+    if (doklad && cteni.stav === "platny" && (cteni.dokument.prijateDoklady ?? []).includes(doklad)) {
+      return {
+        stav: "ulozeno",
+        mesice: [prirazeni.mesic],
+        dny: [prirazeni.den],
+        opozdene: [],
+        etagy: { [prirazeni.mesic]: cteni.etag },
+        uzPrijato: true,
+      };
+    }
+
+    const dokument =
+      cteni.stav === "platny"
+        ? {
+            ...cteni.dokument,
+            dny: { ...cteni.dokument.dny },
+            ...(cteni.dokument.prijateDoklady
+              ? { prijateDoklady: [...cteni.dokument.prijateDoklady] }
+              : {}),
+            ...(cteni.dokument.spolecne
+              ? { spolecne: { dny: { ...cteni.dokument.spolecne.dny } } }
+              : {}),
+          }
+        : prazdnyMesicAnalytiky(prirazeni.mesic);
+
+    const soucet = pricistDenSpolecne(dokument.spolecne?.dny[prirazeni.den] ?? null, den);
+    if (!soucet) return { stav: "odmitnuto", duvod: "neplatny-prirustek" };
+    dokument.spolecne = {
+      dny: { ...(dokument.spolecne?.dny ?? {}), [prirazeni.den]: soucet },
+    };
+    if (!doplnitDoklad(dokument, doklad)) return { stav: "odmitnuto", duvod: "neplatny-prirustek" };
+    const overeny = cistMesic(dokument, prirazeni.mesic);
+    if (!overeny) return { stav: "odmitnuto", duvod: "neplatny-prirustek" };
+
+    try {
+      const ulozeno = await io.ulozit(prirazeni.mesic, overeny, cteni.stav === "platny" ? cteni.etag : null);
+      if (ulozeno.etag.trim() === "") return { stav: "nedostupne", mesic: prirazeni.mesic };
+      return {
+        stav: "ulozeno",
+        mesice: [prirazeni.mesic],
+        dny: [prirazeni.den],
+        opozdene: prirazeni.opozdene ? [prirazeni.den] : [],
+        etagy: { [prirazeni.mesic]: ulozeno.etag },
+      };
+    } catch (error) {
+      if (jeKonflikt(error)) continue;
+      return { stav: "nedostupne", mesic: prirazeni.mesic };
+    }
+  }
+  return { stav: "konflikt", mesic: prirazeni.mesic };
 }
