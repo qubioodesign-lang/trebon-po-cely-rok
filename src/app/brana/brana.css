@@ -84,6 +84,7 @@
 
   .brana-ikona-misto {
     @apply flex h-11 w-11 items-center justify-center text-white;
+    opacity: 0.5;
   }
 
   .brana-kotva-blok {
@@ -722,6 +723,11 @@ html:has(.brana-verejna--noc),
 body:has(.brana-verejna--noc) {
   min-height: 100dvh;
   background-color: #0a1420;
+}
+
+.brana-verejna--den .na-kole-datum,
+.brana-verejna--noc .na-kole-datum {
+  color: #ffffff;
 }
 
 /* Desktop – mobilní BRÁNA 1:1 vedle informačního panelu */
