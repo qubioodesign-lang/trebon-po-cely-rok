@@ -8,6 +8,13 @@ import {
   sestavitNaKoleFacebookOdkaz,
 } from "@/lib/na-kole/facebook-nahled";
 
+const METADATA_DNES: Metadata = {
+  title: { absolute: "Na kole dnes – zastávky v okolí Třeboně | BRÁNA" },
+  description:
+    "Kde se dnes můžete zastavit na kole v okolí Třeboně? BRÁNA do Třeboně – trebondnes.cz.",
+  alternates: { canonical: "https://brana.trebonpocelyrok.cz/na-kole" },
+};
+
 /** Platný fbk doplní jen náhled pro Facebook. Pohled stránky zůstává Dnes. */
 export async function generateMetadata({
   searchParams,
@@ -16,13 +23,14 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   try {
     const { fbk } = await searchParams;
-    if (typeof fbk !== "string" || !jeNaKoleFacebookFbk(fbk)) return {};
+    if (typeof fbk !== "string" || !jeNaKoleFacebookFbk(fbk)) return METADATA_DNES;
 
     const nahled = await najitNaKoleFacebookNahled(fbk);
-    if (!nahled) return {};
+    if (!nahled) return METADATA_DNES;
 
     const odkaz = sestavitNaKoleFacebookOdkaz(fbk);
     return {
+      ...METADATA_DNES,
       openGraph: {
         title: NA_KOLE_FACEBOOK_NAZEV,
         description: NA_KOLE_FACEBOOK_POPIS,
@@ -45,7 +53,7 @@ export async function generateMetadata({
       },
     };
   } catch {
-    return {};
+    return METADATA_DNES;
   }
 }
 

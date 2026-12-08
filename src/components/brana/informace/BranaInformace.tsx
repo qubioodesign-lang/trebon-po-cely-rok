@@ -22,6 +22,10 @@ export function BranaInformace() {
       >
         <div className="brana-informace-text">
           <h1>BRÁNA do Třeboně</h1>
+          <p>BRÁNA do Třeboně je dostupná na adrese trebondnes.cz.</p>
+          <p>
+            Přináší přehled událostí ve městě a informací o zastávkách na kole v okolí Třeboně.
+          </p>
           <p>
             BRÁNA přináší výběr událostí a informací z Třeboně a okolí.
           </p>
@@ -34,6 +38,9 @@ export function BranaInformace() {
             Za aktuálnost termínů, programů, podmínek účasti a případné
             změny či zrušení událostí odpovídají jejich pořadatelé. Před
             návštěvou doporučujeme ověřit podrobnosti přímo u pořadatele.
+          </p>
+          <p>
+            Obsah BRÁNY vzniká vlastní redakční prací a také osobním získáváním informací. Systematické přebírání redakčního obsahu bez souhlasu autora není dovoleno.
           </p>
           <p>
             Analytika neukládá jména, e-mailové adresy, IP adresy ani přesné

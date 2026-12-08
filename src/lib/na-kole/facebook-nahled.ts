@@ -9,7 +9,7 @@ import { overitSouborVerejne } from "@/lib/soubory";
 export const NA_KOLE_FACEBOOK_NAHLED_PREFIX = "na-kole-facebook/";
 
 export const NA_KOLE_FACEBOOK_ODKAZ_ZAKLAD =
-  "https://www.trebonpocelyrok.cz/na-kole";
+  "https://brana.trebonpocelyrok.cz/na-kole";
 
 export const NA_KOLE_FACEBOOK_NAZEV = "Na kole";
 

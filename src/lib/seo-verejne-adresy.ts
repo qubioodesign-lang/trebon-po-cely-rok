@@ -12,6 +12,10 @@ export const SEO_CESTY_BRANA = [
   "/7-dni",
   "/vyhled",
   "/informace",
+  "/na-kole",
+  "/na-kole/zitra",
+  "/na-kole/vikend",
+  "/na-kole/tyden",
 ] as const;
 
 /**
@@ -32,6 +36,8 @@ export const SEO_ROBOTS_ZAKAZY = [
   "/brana/7-dni",
   "/brana/vyhled",
   "/brana/informace",
+  "/na-kole/admin",
+  "/na-kole/pro-provozovatele",
 ] as const;
 
 /**

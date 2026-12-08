@@ -76,7 +76,38 @@ assert(
     sitemapBrana,
     SEO_CESTY_BRANA.map((cesta) => (cesta === "/" ? `${BRANA}/` : `${BRANA}${cesta}`)),
   ),
-  "brana sitemap má šest kanonických cest",
+  "brana sitemap má šest kulturních cest a čtyři pohledy NA KOLE",
+);
+assert(
+  stejne(SEO_CESTY_BRANA.slice(0, 6), [
+    "/",
+    "/zitra",
+    "/vikend",
+    "/7-dni",
+    "/vyhled",
+    "/informace",
+  ]),
+  "šest kulturních adres zůstává na začátku",
+);
+assert(
+  stejne(SEO_CESTY_BRANA.slice(6), [
+    "/na-kole",
+    "/na-kole/zitra",
+    "/na-kole/vikend",
+    "/na-kole/tyden",
+  ]),
+  "čtyři veřejné pohledy NA KOLE jsou jen v sitemap subdomény",
+);
+assert(
+  stejne(
+    SEO_CESTY_WWW.map((cesta) => (cesta === "/" ? `${WWW}/` : `${WWW}${cesta}`)),
+    [`${WWW}/`, `${WWW}/informace`],
+  ),
+  "www sitemap zůstává u dvou adres",
+);
+assert(
+  !sitemapWww.some((url) => url.includes("/na-kole")),
+  "www sitemap nemá cesty NA KOLE",
 );
 assert(
   sitemapWww.every((url) => !url.includes("?")) &&
@@ -129,9 +160,21 @@ for (const cesta of povolene) {
   assert(!robotiZakazuji(cesta, SEO_HOST_BRANA), `brana nepokrývá ${cesta}`);
 }
 
-const zakazane = [...SEO_ROBOTS_ZAKAZY, "/admin/kalendar", "/api/polozky", "/brana/admin/analytika"];
+const zakazane = [
+  ...SEO_ROBOTS_ZAKAZY,
+  "/admin/kalendar",
+  "/api/polozky",
+  "/brana/admin/analytika",
+  "/na-kole/admin/analytika",
+  "/na-kole/pro-provozovatele/identifikator",
+];
 for (const cesta of zakazane) {
   assert(robotiZakazuji(cesta, SEO_HOST_WWW), `www zakazuje ${cesta}`);
+  assert(robotiZakazuji(cesta, SEO_HOST_BRANA), `brana zakazuje ${cesta}`);
+}
+for (const cesta of ["/na-kole", "/na-kole/zitra", "/na-kole/vikend", "/na-kole/tyden"]) {
+  assert(!robotiZakazuji(cesta, SEO_HOST_WWW), `www nepokrývá ${cesta}`);
+  assert(!robotiZakazuji(cesta, SEO_HOST_BRANA), `brana nepokrývá ${cesta}`);
 }
 
 const preview = robotsProHost("trebon-po-cely-rok-git-main.vercel.app");
@@ -167,6 +210,69 @@ assert(
   !middleware.includes("/robots.txt") && !middleware.includes("/sitemap.xml"),
   "middleware tyto cesty nepřepisuje",
 );
+assert(!middleware.includes("trebondnes.cz"), "middleware nepřesměrovává trebondnes.cz");
+
+const dnes = readFileSync(resolve(root, "src/app/brana/page.tsx"), "utf8");
+const infoBrany = readFileSync(
+  resolve(root, "src/components/brana/informace/BranaInformace.tsx"),
+  "utf8",
+);
+const infoMesta = readFileSync(resolve(root, "src/components/TrebonInformace.tsx"), "utf8");
+const verejne = readFileSync(resolve(root, "src/app/na-kole/(verejne)/layout.tsx"), "utf8");
+const rodic = readFileSync(resolve(root, "src/app/na-kole/layout.tsx"), "utf8");
+const admin = readFileSync(resolve(root, "src/app/na-kole/admin/layout.tsx"), "utf8");
+const pohledy = [
+  ["src/app/na-kole/(verejne)/page.tsx", "Na kole dnes – zastávky v okolí Třeboně | BRÁNA", "https://brana.trebonpocelyrok.cz/na-kole"],
+  ["src/app/na-kole/(verejne)/zitra/page.tsx", "Na kole zítra – zastávky v okolí Třeboně | BRÁNA", "https://brana.trebonpocelyrok.cz/na-kole/zitra"],
+  ["src/app/na-kole/(verejne)/vikend/page.tsx", "Na kole o víkendu – zastávky v okolí Třeboně | BRÁNA", "https://brana.trebonpocelyrok.cz/na-kole/vikend"],
+  ["src/app/na-kole/(verejne)/tyden/page.tsx", "Na kole na 7 dní – zastávky v okolí Třeboně | BRÁNA", "https://brana.trebonpocelyrok.cz/na-kole/tyden"],
+] as const;
+assert(
+  dnes.includes("Třeboň dnes – co se děje v Třeboni | BRÁNA") &&
+    dnes.includes(
+      "Co se dnes děje v Třeboni a kde se můžete zastavit na kole? BRÁNA do Třeboně – trebondnes.cz.",
+    ) &&
+    dnes.includes('canonical: "https://brana.trebonpocelyrok.cz"') &&
+    dnes.includes('"@type": "WebSite"') &&
+    dnes.includes('name: "BRÁNA do Třeboně"') &&
+    dnes.includes('alternateName: "trebondnes.cz"') &&
+    dnes.includes('url: "https://brana.trebonpocelyrok.cz/"'),
+  "kulturní DNES má schválený popis, canonical a jedno WebSite",
+);
+assert(
+  infoBrany.includes("BRÁNA do Třeboně je dostupná na adrese trebondnes.cz.") &&
+    infoBrany.includes(
+      "Přináší přehled událostí ve městě a informací o zastávkách na kole",
+    ) &&
+    infoBrany.includes(
+      "Obsah BRÁNY vzniká vlastní redakční prací a také osobním",
+    ) &&
+    infoBrany.includes(
+      "Systematické přebírání redakčního obsahu bez souhlasu autora není dovoleno.",
+    ) &&
+    !infoBrany.includes("user-select") &&
+    !infoBrany.includes("onCopy"),
+  "INFO BRÁNY má úvodní věty a ochranu obsahu bez technického omezení",
+);
+assert(
+  infoMesta.includes("najdete v") &&
+    infoMesta.includes('href="https://brana.trebonpocelyrok.cz/"') &&
+    infoMesta.includes(">trebondnes.cz</a>."),
+  "INFO města odkazuje adresu trebondnes.cz na subdoménu",
+);
+for (const [cesta, titulek, canonical] of pohledy) {
+  const zdroj = readFileSync(resolve(root, cesta), "utf8");
+  assert(
+    zdroj.includes(titulek) && zdroj.includes(`canonical: "${canonical}"`),
+    `${cesta} má schválený titulek a canonical`,
+  );
+}
+assert(
+  verejne.includes("index: true") && verejne.includes("follow: true"),
+  "veřejné pohledy NA KOLE jsou určené k indexaci",
+);
+assert(rodic.includes("index: false"), "rodič NA KOLE zůstává zavřený");
+assert(admin.includes("index: false"), "administrace NA KOLE zůstává noindex");
 
 if (selhalo > 0) {
   console.error(`SELHALO: ${selhalo}`);

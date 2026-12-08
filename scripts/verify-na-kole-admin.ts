@@ -1167,7 +1167,8 @@ overit(
     !facebookLogika.includes("ulozitBranaFacebook") &&
     !facebookLogika.includes("brana-facebook/") &&
     facebookLogika.includes("na-kole-facebook/") &&
-    facebookLogika.includes("https://www.trebonpocelyrok.cz/na-kole"),
+    facebookLogika.includes("https://brana.trebonpocelyrok.cz/na-kole") &&
+    !facebookLogika.includes("https://www.trebonpocelyrok.cz/na-kole"),
 );
 overit(
   "upozornění nic neodesílají",

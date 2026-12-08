@@ -18,8 +18,16 @@ const NAZEV_NAHLEDU = "BRÁNA do Třeboně";
 const METADATA_BEZNEHO_DNES: Metadata = {
   title: { absolute: "Třeboň dnes – co se děje v Třeboni | BRÁNA" },
   description:
-    "Co se dnes děje v Třeboni? Vybrané kulturní a další akce s místem a časem konání.",
+    "Co se dnes děje v Třeboni a kde se můžete zastavit na kole? BRÁNA do Třeboně – trebondnes.cz.",
   alternates: { canonical: "https://brana.trebonpocelyrok.cz" },
+};
+
+const JSON_LD_WEBSITE = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: "BRÁNA do Třeboně",
+  alternateName: "trebondnes.cz",
+  url: "https://brana.trebonpocelyrok.cz/",
 };
 
 /** Běžné Dnes bez platného fbk má titulek pro vyhledávač. Uložený facebookový snímek se nemění. */
@@ -69,5 +77,13 @@ export async function generateMetadata({
 
 /** Kořenová stránka projektu Brána – /brana (Dnes) */
 export default function StrankaBrana({ searchParams }: BranaPageProps) {
-  return <BranaVerejnaStranka stranka="dnes" searchParams={searchParams} />;
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD_WEBSITE) }}
+      />
+      <BranaVerejnaStranka stranka="dnes" searchParams={searchParams} />
+    </>
+  );
 }

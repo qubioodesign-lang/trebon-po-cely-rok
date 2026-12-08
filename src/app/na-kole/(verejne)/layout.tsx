@@ -8,6 +8,11 @@ import { VerejnaInstalaceNaKole } from "./instalace";
 
 const THEME_COLOR = "#FAF8F5";
 
+const ROBOTS_VEREJNYCH_POHLEDU: Metadata["robots"] = {
+  index: true,
+  follow: true,
+};
+
 export async function generateMetadata(): Promise<Metadata> {
   const host = (await headers()).get("host");
   if (!jeBranaSubdomenaHost(host)) return {};
@@ -29,6 +34,7 @@ export async function generateMetadata(): Promise<Metadata> {
       ],
       apple: BRANA_IKONA_LAUNCHER_URL,
     },
+    robots: ROBOTS_VEREJNYCH_POHLEDU,
   };
 }
 

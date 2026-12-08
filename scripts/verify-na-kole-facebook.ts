@@ -134,8 +134,10 @@ void (async () => {
   overit(
     "odkaz vede na dnešní NA KOLE",
     odkaz === `${NA_KOLE_FACEBOOK_ODKAZ_ZAKLAD}?fbk=${id}` &&
-      odkaz.startsWith("https://www.trebonpocelyrok.cz/na-kole?fbk=") &&
-      !odkaz.includes("/brana"),
+      odkaz.startsWith("https://brana.trebonpocelyrok.cz/na-kole?fbk=") &&
+      !odkaz.includes("www.trebonpocelyrok.cz") &&
+      !odkaz.includes("/brana?") &&
+      !odkaz.includes("/brana/"),
   );
   overit(
     "přijme jen úplné id karty",
@@ -164,7 +166,7 @@ void (async () => {
   await odmitnout("soubor nad 8 MB odkaz nevytvoří", velky, "Odkaz nebyl vytvořen.");
 
   const logika = readFileSync(join(root, "src/lib/na-kole/facebook-nahled.ts"), "utf8");
-  const stranka = readFileSync(join(root, "src/app/na-kole/page.tsx"), "utf8");
+  const stranka = readFileSync(join(root, "src/app/na-kole/(verejne)/page.tsx"), "utf8");
   const rozlozeni = readFileSync(join(root, "src/app/na-kole/layout.tsx"), "utf8");
   const plan = readFileSync(join(root, "docs/na-kole-realizacni-plan.md"), "utf8");
   const kulturni = readFileSync(join(root, "src/lib/brana/facebook-nahled.ts"), "utf8");
