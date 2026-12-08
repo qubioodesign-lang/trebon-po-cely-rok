@@ -73,7 +73,7 @@ function obdobi() {
       }),
     }),
   };
-  const vysledek = sestavitPodkladyGrafuNaKole(mesice, TED);
+  const vysledek = sestavitPodkladyGrafuNaKole(mesice, TED, null);
   overit("čtyři období se sestaví", vysledek.ok);
   if (!vysledek.ok) return;
   const tyden = vysledek.podklady[7];
@@ -95,9 +95,9 @@ function obdobi() {
   overit("nulový jmenovatel se nehlásí jako nula procent", textProcentNaKole(null), "Údaj nelze vypočítat.");
   overit("procento má jedno desetinné místo", textProcentNaKole(100 / 3), "33,3 %");
   overit("příchod ze sdílení se počítá", tyden.sdileni.soucetPrichod, 1);
-  overit("stisk sdílení bez ovladače nezačal", tyden.sdileni.stisk, "nezahajeno");
-  overit("Nakouknout bez ovladače nezačalo", tyden.nakouknout.stav, "nezahajeno");
-  overit("plocha bez ovladače nezačala", tyden.plocha.stav, "nezahajeno");
+  overit("prázdné zahájení nulu stisku nevytvoří", tyden.sdileni.stisk === "nezahajeno" && tyden.sdileni.soucetStisk === null);
+  overit("prázdné zahájení nulu Nakouknutí nevytvoří", tyden.nakouknout.stav === "nezahajeno" && tyden.nakouknout.soucet === null);
+  overit("prázdné zahájení nulu plochy nevytvoří", tyden.plocha.stav === "nezahajeno" && tyden.plocha.soucetKlik === null);
 
   const dira: Record<string, MesicProGraf> = { "2027-01": mesice["2027-01"] ?? { stav: "chybi" } };
   const bezProsince = sestavitPodkladyGrafuNaKole(dira, TED);
@@ -134,7 +134,7 @@ function pomery(): void {
       }),
     }),
   };
-  const vysledek = sestavitPodkladyGrafuNaKole(mesice, TED);
+  const vysledek = sestavitPodkladyGrafuNaKole(mesice, TED, "2027-01-01");
   if (!vysledek.ok) {
     overit("poměry se sestaví", false);
     return;
@@ -144,8 +144,49 @@ function pomery(): void {
   overit("procházení je poměr součtů", tyden.prochazeni.dnes.procento, 25);
   overit("klepnutí na plochu může překročit sto procent", tyden.plocha.procento, 250);
   overit("plocha se ukáže, jakmile existuje skutečná událost", tyden.plocha.stav, "mereno");
+  const predPlochou = tyden.plocha.zobrazeni.find((bod) => bod.od === "2026-12-28");
+  overit("plocha před zahájením není nula", predPlochou?.stav === "nezahajeno" && predPlochou.hodnota === null);
+  const nulaZobrazeni = tyden.plocha.zobrazeni.find((bod) => bod.od === "2027-01-01");
+  overit("zobrazení po zahájení může být výslovná nula", nulaZobrazeni?.stav === "cislo" && nulaZobrazeni.hodnota === 0);
   const bezNavstevy = tyden.spendliky.prumer.find((bod) => bod.od === "2027-01-03");
   overit("špendlík bez návštěvy nemá průměr nula", bezNavstevy?.stav, "nelze");
+}
+
+function akcePoZahajeni(): void {
+  const mesice: Record<string, MesicProGraf> = {
+    "2026-12": platny({
+      "2026-12-07": den((polozka) => {
+        polozka.nakouknout = 9;
+        polozka.sdileniKlik = 4;
+      }),
+      "2026-12-08": den((polozka) => {
+        polozka.navstevy = 1;
+        polozka.nakouknout = 0;
+        polozka.sdileniKlik = 0;
+      }),
+    }),
+  };
+  const mereno = sestavitPodkladyGrafuNaKole(mesice, TED, "2026-12-08");
+  if (!mereno.ok) {
+    overit("akce po zahájení se sestaví", false);
+    return;
+  }
+  const mesic = mereno.podklady[30];
+  const pred = mesic.nakouknout.klik.find((bod) => bod.od === "2026-12-07");
+  const denZahajeni = mesic.nakouknout.klik.find((bod) => bod.od === "2026-12-08");
+  overit("Nakouknutí před zahájením se do součtu nevrací", mesic.nakouknout.soucet, 0);
+  overit("den před zahájením není naměřená nula", pred?.stav === "nezahajeno" && pred.hodnota === null);
+  overit("nula v den zahájení zůstane nulou", denZahajeni?.stav === "cislo" && denZahajeni.hodnota === 0);
+  overit("stisk po zahájení je naměřená nula", mesic.sdileni.stisk === "mereno" && mesic.sdileni.soucetStisk === 0);
+
+  const bezMesice = sestavitPodkladyGrafuNaKole({ "2026-12": platny({}) }, TED, "2027-01-01");
+  if (!bezMesice.ok) {
+    overit("chybějící měsíc akcí se sestaví", false);
+    return;
+  }
+  overit("akce bez čitelného dne nejsou nula", bezMesice.podklady[7].nakouknout.stav, "nedostupne");
+  overit("nedostupný stisk nemá součet", bezMesice.podklady[7].sdileni.soucetStisk, null);
+  overit("nedostupná plocha nemá součet", bezMesice.podklady[7].plocha.soucetZobrazeni, null);
 }
 
 function exportHistorie(): void {
@@ -185,11 +226,13 @@ function soubory(): void {
   overit("šipky posouvají výběr", graf.includes("ArrowLeft") && graf.includes("ArrowRight"));
   overit("stažení je jen pro správce a nic nezapisuje", trasa.includes("jeAdminPrihlasen") && trasa.includes("status: 409") && !trasa.includes("ulozit") && !trasa.includes(".put("));
   overit("kulturní graf zůstal u svého převodu souřadnic", brana.includes("getScreenCTM()") && !brana.includes("na-kole"));
+  overit("karta už neříká, že ovladač není zapojený", !graf.includes("ovladač není zapojený"));
 }
 
 function beh(): void {
   obdobi();
   pomery();
+  akcePoZahajeni();
   exportHistorie();
   soubory();
   if (selhani > 0) {

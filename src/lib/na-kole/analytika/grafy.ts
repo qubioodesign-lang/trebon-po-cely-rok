@@ -1,10 +1,12 @@
 import { dnesVPraze, pridatDny, type BranaDatum } from "@/lib/brana/cas";
+import { SPOLECNE_ZKUSEBNI_OD } from "./prijem";
 import { rozsahMesicu, textDne, textMesice } from "./prirazeni";
 import {
   ANALYTIKA_OBLASTI,
   ANALYTIKA_POHLEDY,
   ANALYTIKA_ZARIZENI,
   prazdnyDenAnalytiky,
+  SPOLECNE_MERENI_OD,
   type DenAnalytiky,
   type OblastAnalytiky,
   type PohledAnalytiky,
@@ -15,13 +17,6 @@ import {
 export const ANALYTIKA_GRAF_OBDOBI = [7, 30, 90, 365] as const;
 export const ANALYTIKA_GRAF_VYCHOZI_OBDOBI = 30;
 export type ObdobiGrafu = (typeof ANALYTIKA_GRAF_OBDOBI)[number];
-
-/**
- * Tyto události ještě nemají ovladač na veřejném NA KOLE.
- * Uložená nula vzniklá návštěvou není důkaz, že je nikdo neudělal.
- * Datum zahájení se sem nedoplňuje.
- */
-export const METRIKY_BEZ_ZAHAJENI = ["nakouknout", "sdileniKlik", "plocha"] as const;
 
 export type MesicProGraf =
   | { stav: "chybi" }
@@ -37,7 +32,7 @@ export type BodGrafuNaKole = {
   den: number | null;
   pocetDnu: number;
   hodnota: number | null;
-  stav: "cislo" | "chybi" | "nelze";
+  stav: "cislo" | "chybi" | "nelze" | "nezahajeno";
   prvni?: number;
   dalsi?: number;
   delsi?: number;
@@ -67,9 +62,9 @@ export type PodkladyObdobi = {
   prochazeni: Record<PohledAnalytiky, { rada: RadaGrafu; procento: number | null; delsi: number | null; konec: number | null }>;
   doba: { rada: RadaGrafu; prumerMs: number | null; pocet: number | null };
   spendliky: { klik: RadaGrafu; prumer: RadaGrafu; soucetKlik: number | null; prumerObdobi: number | null };
-  nakouknout: { stav: "nezahajeno" | "mereno"; klik: RadaGrafu; prumer: RadaGrafu; soucet: number | null; prumerObdobi: number | null };
+  nakouknout: { stav: StavAkce; klik: RadaGrafu; prumer: RadaGrafu; soucet: number | null; prumerObdobi: number | null };
   sdileni: {
-    stisk: "nezahajeno" | "mereno";
+    stisk: StavAkce;
     prichod: RadaGrafu;
     radaStisk: RadaGrafu;
     soucetStisk: number | null;
@@ -85,8 +80,10 @@ export type PodkladyObdobi = {
     soucetTrebondnes: number | null;
     soucetNerozpoznano: number | null;
   };
-  plocha: { stav: "nezahajeno" | "mereno"; zobrazeni: RadaGrafu; klik: RadaGrafu; zavreni: RadaGrafu; soucetZobrazeni: number | null; soucetKlik: number | null; soucetZavreni: number | null; procento: number | null };
+  plocha: { stav: StavAkce; zobrazeni: RadaGrafu; klik: RadaGrafu; zavreni: RadaGrafu; soucetZobrazeni: number | null; soucetKlik: number | null; soucetZavreni: number | null; procento: number | null };
 };
+
+export type StavAkce = "nezahajeno" | "nedostupne" | "mereno";
 
 export type VysledekPodkladu =
   | { ok: true; podklady: Record<ObdobiGrafu, PodkladyObdobi> }
@@ -121,6 +118,7 @@ export function textDobyNaKole(ms: number): string {
 }
 
 export function textBoduNaKole(bod: BodGrafuNaKole, textCisla: (hodnota: number) => string): string {
+  if (bod.stav === "nezahajeno") return "Před zahájením měření.";
   if (bod.stav === "chybi") return "nedostupné";
   if (bod.stav === "nelze" || bod.hodnota === null) return "Údaj nelze vypočítat.";
   return textCisla(bod.hodnota);
@@ -353,14 +351,91 @@ function radaPohledu(
   });
 }
 
-function stavZahajeni(soucet: number | null): "nezahajeno" | "mereno" {
-  return soucet !== null && soucet > 0 ? "mereno" : "nezahajeno";
+function hraniceAkciZProstredi(): string | null {
+  if (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF === "na-kole-etapa-1") {
+    return SPOLECNE_ZKUSEBNI_OD;
+  }
+  return SPOLECNE_MERENI_OD;
+}
+
+function soucetAkce(
+  dny: readonly string[],
+  mesice: Readonly<Record<string, MesicProGraf>>,
+  zahajeni: string | null,
+  vyber: (den: DenAnalytiky) => number,
+): { stav: StavAkce; soucet: number | null } {
+  if (zahajeni === null) return { stav: "nezahajeno", soucet: null };
+  const po = dny.filter((den) => den >= zahajeni);
+  if (po.length === 0) return { stav: "nezahajeno", soucet: null };
+  let soucet = 0;
+  let nacteno = 0;
+  for (const den of po) {
+    const nacteny = denVMesici(mesice, den);
+    if (!nacteny) continue;
+    nacteno += 1;
+    soucet += vyber(nacteny);
+  }
+  if (nacteno === 0) return { stav: "nedostupne", soucet: null };
+  return { stav: "mereno", soucet };
+}
+
+function radaAkce(
+  dny: readonly string[],
+  poMesicich: boolean,
+  mesice: Readonly<Record<string, MesicProGraf>>,
+  zahajeni: string | null,
+  vyber: (den: DenAnalytiky) => number,
+): RadaGrafu {
+  return skupinyDnu(dny, poMesicich).map((skupina) => {
+    const zaklad = obalSkupiny(skupina);
+    const po = zahajeni === null ? [] : skupina.dny.filter((den) => den >= zahajeni);
+    if (po.length === 0) return { ...zaklad, hodnota: null, stav: "nezahajeno" as const };
+    let soucet = 0;
+    let nacteno = 0;
+    for (const den of po) {
+      const nacteny = denVMesici(mesice, den);
+      if (!nacteny) continue;
+      nacteno += 1;
+      soucet += vyber(nacteny);
+    }
+    if (nacteno === 0) return { ...zaklad, hodnota: null, stav: "chybi" as const };
+    return { ...zaklad, hodnota: soucet, stav: "cislo" as const };
+  });
+}
+
+function radaPomeruAkce(
+  dny: readonly string[],
+  poMesicich: boolean,
+  mesice: Readonly<Record<string, MesicProGraf>>,
+  zahajeni: string | null,
+  citatel: (den: DenAnalytiky) => number,
+  jmenovatel: (den: DenAnalytiky) => number,
+): RadaGrafu {
+  return skupinyDnu(dny, poMesicich).map((skupina) => {
+    const zaklad = obalSkupiny(skupina);
+    const po = zahajeni === null ? [] : skupina.dny.filter((den) => den >= zahajeni);
+    if (po.length === 0) return { ...zaklad, hodnota: null, stav: "nezahajeno" as const };
+    let cit = 0;
+    let jmen = 0;
+    let nacteno = 0;
+    for (const den of po) {
+      const nacteny = denVMesici(mesice, den);
+      if (!nacteny) continue;
+      nacteno += 1;
+      cit += citatel(nacteny);
+      jmen += jmenovatel(nacteny);
+    }
+    if (nacteno === 0) return { ...zaklad, hodnota: null, stav: "chybi" as const };
+    if (jmen === 0) return { ...zaklad, hodnota: null, stav: "nelze" as const };
+    return { ...zaklad, hodnota: cit / jmen, stav: "cislo" as const };
+  });
 }
 
 function sestavitObdobi(
   obdobi: ObdobiGrafu,
   dnes: BranaDatum,
   mesice: Readonly<Record<string, MesicProGraf>>,
+  zahajeni: string | null,
 ): PodkladyObdobi {
   const poMesicich = obdobi === 365;
   const aktualniDny = oknoDnu(dnes, obdobi);
@@ -417,12 +492,12 @@ function sestavitObdobi(
   const dobaMs = soucetPole(aktualniDny, mesice, (den) => den.dobaSetrvaniSoucetMs);
   const dobaPocet = soucetPole(aktualniDny, mesice, (den) => den.dobaSetrvaniPocet);
   const spendlikSoucet = soucetPole(aktualniDny, mesice, (den) => den.spendlikKlik);
-  const nakoukSoucet = soucetPole(aktualniDny, mesice, (den) => den.nakouknout);
-  const stiskSoucet = soucetPole(aktualniDny, mesice, (den) => den.sdileniKlik);
-  const plochaZobrazeni = soucetPole(aktualniDny, mesice, (den) => den.plochaZobrazeni);
-  const plochaKlik = soucetPole(aktualniDny, mesice, (den) => den.plochaKlik);
-  const plochaZavreni = soucetPole(aktualniDny, mesice, (den) => den.plochaZavreni);
-  const plochaSoucet = [plochaZobrazeni, plochaKlik, plochaZavreni].some((hodnota) => hodnota !== null && hodnota > 0);
+  const nakouknout = soucetAkce(aktualniDny, mesice, zahajeni, (den) => den.nakouknout);
+  const stisk = soucetAkce(aktualniDny, mesice, zahajeni, (den) => den.sdileniKlik);
+  const plochaZobrazeni = soucetAkce(aktualniDny, mesice, zahajeni, (den) => den.plochaZobrazeni);
+  const plochaKlik = soucetAkce(aktualniDny, mesice, zahajeni, (den) => den.plochaKlik);
+  const plochaZavreni = soucetAkce(aktualniDny, mesice, zahajeni, (den) => den.plochaZavreni);
+  const navstevyAkce = soucetAkce(aktualniDny, mesice, zahajeni, (den) => den.navstevy);
 
   return {
     obdobi,
@@ -465,17 +540,17 @@ function sestavitObdobi(
       prumerObdobi: podil(spendlikSoucet, soucet),
     },
     nakouknout: {
-      stav: stavZahajeni(nakoukSoucet),
-      klik: rada(aktualniDny, (den) => den.nakouknout),
-      prumer: radaPomeru(aktualniDny, poMesicich, mesice, (den) => den.nakouknout, (den) => den.navstevy),
-      soucet: nakoukSoucet,
-      prumerObdobi: podil(nakoukSoucet, soucet),
+      stav: nakouknout.stav,
+      klik: radaAkce(aktualniDny, poMesicich, mesice, zahajeni, (den) => den.nakouknout),
+      prumer: radaPomeruAkce(aktualniDny, poMesicich, mesice, zahajeni, (den) => den.nakouknout, (den) => den.navstevy),
+      soucet: nakouknout.soucet,
+      prumerObdobi: nakouknout.stav === "mereno" ? podil(nakouknout.soucet, navstevyAkce.soucet) : null,
     },
     sdileni: {
-      stisk: stavZahajeni(stiskSoucet),
+      stisk: stisk.stav,
       prichod: rada(aktualniDny, (den) => den.zdroje.sdileni),
-      radaStisk: rada(aktualniDny, (den) => den.sdileniKlik),
-      soucetStisk: stiskSoucet,
+      radaStisk: radaAkce(aktualniDny, poMesicich, mesice, zahajeni, (den) => den.sdileniKlik),
+      soucetStisk: stisk.soucet,
       soucetPrichod: soucetPole(aktualniDny, mesice, (den) => den.zdroje.sdileni),
     },
     zdroje: {
@@ -489,14 +564,14 @@ function sestavitObdobi(
       soucetNerozpoznano: soucetPole(aktualniDny, mesice, (den) => den.zdroje.nerozpoznano),
     },
     plocha: {
-      stav: plochaSoucet ? "mereno" : "nezahajeno",
-      zobrazeni: rada(aktualniDny, (den) => den.plochaZobrazeni),
-      klik: rada(aktualniDny, (den) => den.plochaKlik),
-      zavreni: rada(aktualniDny, (den) => den.plochaZavreni),
-      soucetZobrazeni: plochaZobrazeni,
-      soucetKlik: plochaKlik,
-      soucetZavreni: plochaZavreni,
-      procento: procenta(plochaKlik, soucet),
+      stav: plochaZobrazeni.stav,
+      zobrazeni: radaAkce(aktualniDny, poMesicich, mesice, zahajeni, (den) => den.plochaZobrazeni),
+      klik: radaAkce(aktualniDny, poMesicich, mesice, zahajeni, (den) => den.plochaKlik),
+      zavreni: radaAkce(aktualniDny, poMesicich, mesice, zahajeni, (den) => den.plochaZavreni),
+      soucetZobrazeni: plochaZobrazeni.soucet,
+      soucetKlik: plochaKlik.soucet,
+      soucetZavreni: plochaZavreni.soucet,
+      procento: plochaKlik.stav === "mereno" ? procenta(plochaKlik.soucet, navstevyAkce.soucet) : null,
     },
   };
 }
@@ -508,6 +583,7 @@ function datumZIso(den: string): BranaDatum {
 export function sestavitPodkladyGrafuNaKole(
   mesice: Readonly<Record<string, MesicProGraf>>,
   ted: Date,
+  zahajeniAkci?: string | null,
 ): VysledekPodkladu {
   const dnes = dnesVPraze(ted);
   const nedostupne: string[] = [];
@@ -520,8 +596,9 @@ export function sestavitPodkladyGrafuNaKole(
   if (nedostupne.length > 0) return { ok: false, duvod: "nedostupne", mesice: nedostupne };
   if (poskozene.length > 0) return { ok: false, duvod: "poskozeno", mesice: poskozene };
 
+  const zahajeni = zahajeniAkci === undefined ? hraniceAkciZProstredi() : zahajeniAkci;
   const podklady = {} as Record<ObdobiGrafu, PodkladyObdobi>;
-  for (const obdobi of ANALYTIKA_GRAF_OBDOBI) podklady[obdobi] = sestavitObdobi(obdobi, dnes, mesice);
+  for (const obdobi of ANALYTIKA_GRAF_OBDOBI) podklady[obdobi] = sestavitObdobi(obdobi, dnes, mesice, zahajeni);
   return { ok: true, podklady };
 }
 

@@ -52,8 +52,8 @@ const VZHLED = [
 ] as const;
 
 const TEXT_NELZE = "Údaj nelze vypočítat.";
-const TEXT_NEZAHJENO =
-  "Měření ještě nezačalo, protože ovladač není zapojený. Naměřená nula ani nulový poměr se nezobrazují.";
+const TEXT_NEZAHJENO = "Měření ještě nezačalo. Nuly se nedoplňují.";
+const TEXT_NEDOSTUPNE = "nedostupné";
 
 export type Krivka = {
   nazev: string;
@@ -75,13 +75,15 @@ export function krivka(nazev: string, poradi: number, rada: RadaGrafu, poznamka:
 }
 
 function poznamkaPoctu(bod: BodGrafuNaKole): string {
-  if (bod.stav === "chybi") return "nedostupné";
+  if (bod.stav === "nezahajeno") return "Před zahájením měření.";
+  if (bod.stav === "chybi") return TEXT_NEDOSTUPNE;
   if (bod.stav === "nelze" || bod.hodnota === null) return TEXT_NELZE;
   return textPoctuNaKole(bod.hodnota);
 }
 
 function poznamkaPrumeru(bod: BodGrafuNaKole): string {
-  if (bod.stav === "chybi") return "nedostupné";
+  if (bod.stav === "nezahajeno") return "Před zahájením měření.";
+  if (bod.stav === "chybi") return TEXT_NEDOSTUPNE;
   if (bod.stav === "nelze" || bod.hodnota === null) return TEXT_NELZE;
   return textPrumeruNaKole(bod.hodnota);
 }
@@ -413,11 +415,12 @@ function GrafSpendliku({ data }: { data: PodkladyObdobi }) {
 }
 
 function GrafNakouknout({ data }: { data: PodkladyObdobi }) {
-  if (data.nakouknout.stav === "nezahajeno") {
+  if (data.nakouknout.stav !== "mereno") {
     return (
       <Nezahajeno
         nadpis="Nakouknout do Třeboně"
-        popis="Až bude odkaz zapojený, přibude počet kliknutí a průměr na návštěvu na dvě desetinná místa."
+        popis="Proklik z NA KOLE na Třeboň po celý rok. Není to opačný proklik z kulturní BRÁNY."
+        veta={data.nakouknout.stav === "nedostupne" ? TEXT_NEDOSTUPNE : TEXT_NEZAHJENO}
       />
     );
   }
@@ -448,11 +451,7 @@ function GrafSdileni({ data }: { data: PodkladyObdobi }) {
       <GrafKrivek
         nadpis="Sdílení"
         popis="Příchod ze sdílené adresy už se měří. Stisk tlačítka Sdílet je jiná událost."
-        souhrn={
-          data.sdileni.stisk === "nezahajeno"
-            ? `Příchody ${textPoctuNaKole(data.sdileni.soucetPrichod)}. Stisknutí tlačítka: ${TEXT_NEZAHJENO}`
-            : `Příchody ${textPoctuNaKole(data.sdileni.soucetPrichod)}. Stisknutí ${textPoctuNaKole(data.sdileni.soucetStisk)}.`
-        }
+        souhrn={`Příchody ${textPoctuNaKole(data.sdileni.soucetPrichod)}. Stisknutí tlačítka: ${textStisku(data)}.`}
         body={data.sdileni.prichod}
         krivky={[krivka("Příchody ze sdílení", 0, data.sdileni.prichod, poznamkaPoctu)]}
       />
@@ -486,12 +485,19 @@ function GrafZdroju({ data }: { data: PodkladyObdobi }) {
   );
 }
 
+function textStisku(data: PodkladyObdobi): string {
+  if (data.sdileni.stisk === "nedostupne") return TEXT_NEDOSTUPNE;
+  if (data.sdileni.stisk === "nezahajeno") return TEXT_NEZAHJENO;
+  return textPoctuNaKole(data.sdileni.soucetStisk);
+}
+
 function GrafPlochy({ data }: { data: PodkladyObdobi }) {
-  if (data.plocha.stav === "nezahajeno") {
+  if (data.plocha.stav !== "mereno") {
     return (
       <Nezahajeno
         nadpis="Přidat na plochu"
-        popis="Až bude společná nabídka zapojená, přibudou zobrazení, klepnutí, zavření a procento klepnutí k návštěvám. Klepnutí není instalace."
+        popis="Zobrazení, klepnutí a zavření. Klepnutí není instalace."
+        veta={data.plocha.stav === "nedostupne" ? TEXT_NEDOSTUPNE : TEXT_NEZAHJENO}
       />
     );
   }
@@ -510,12 +516,12 @@ function GrafPlochy({ data }: { data: PodkladyObdobi }) {
   );
 }
 
-function Nezahajeno({ nadpis, popis }: { nadpis: string; popis: string }) {
+function Nezahajeno({ nadpis, popis, veta }: { nadpis: string; popis: string; veta: string }) {
   return (
     <section className="min-w-0 space-y-1 border-t border-text-velmiJemny/20 pt-6">
       <h3 className="text-base font-medium text-text">{nadpis}</h3>
       <p className="text-sm leading-snug text-text-jemny">{popis}</p>
-      <p className="text-sm leading-snug text-text">{TEXT_NEZAHJENO}</p>
+      <p className="text-sm leading-snug text-text">{veta}</p>
     </section>
   );
 }
