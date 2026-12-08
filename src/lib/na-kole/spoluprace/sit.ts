@@ -3,7 +3,7 @@ import "server-only";
 import { jeAdminPrihlasen } from "@/lib/autentizace";
 import { jenProSpravce, type OdmitnutyPristupAdmin } from "@/lib/na-kole/admin/pristup";
 import {
-  nacistUlozenyNaKoleDokument,
+  nacistDokumentMistProVerejneCteni,
   vytvoritBlobUlozisteNaKoleProSpravu,
 } from "@/lib/na-kole/uloziste/blob";
 import { jeNaKoleTestovaciBeh, prostrediNaKole } from "@/lib/na-kole/pojistka-blob";
@@ -12,7 +12,7 @@ import { ulozitKontaktPokudJeTreba } from "@/lib/na-kole/admin/spoluprace-zapis"
 import { nahodnyKlic } from "./nahoda";
 import { podkladyZCteni, type PodkladyOdkazu } from "./rozliseni";
 import { nacistSpolupraci, type CteniSpoluprace, type VysledekSpoluprace } from "./smycka";
-import { vytvoritBlobSpoluprace, vytvoritBlobSpolupraceProSpravu } from "./blob";
+import { vytvoritBlobSpolupraceProSpravu } from "./blob";
 import {
   ulozitKontaktMista,
   vytvoritIdentifikatorMista,
@@ -37,11 +37,11 @@ function ted(): string {
   return new Date().toISOString();
 }
 
-/** Čtení pro ověření odkazu. Bez přihlášení, bez zápisu, mimo test nic nevolá. */
+/** Čtení pro ověření odkazu. Bez přihlášení a bez zápisu. Úložiště vybírá běh, ne hostitel. */
 export async function nacistPodkladyOdkazu(): Promise<PodkladyOdkazu> {
   const [spoluprace, mista] = await Promise.all([
-    nacistSpolupraci(vytvoritBlobSpoluprace()),
-    nacistUlozenyNaKoleDokument(),
+    nacistSpolupraci(vytvoritBlobSpolupraceProSpravu()),
+    nacistDokumentMistProVerejneCteni(),
   ]);
   return podkladyZCteni(
     spoluprace.stav,

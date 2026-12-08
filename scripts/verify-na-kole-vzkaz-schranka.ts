@@ -242,6 +242,12 @@ async function hlavni(): Promise<void> {
         zastavky: "nacteno",
         overeni: "nacteno",
         maVzkazyZastavek: true,
+      }) === null &&
+      hlaseniSchranky({
+        anonymni: "nacteno",
+        zastavky: "nacteno",
+        overeni: "nacteno",
+        maVzkazyZastavek: false,
       }) === null,
   );
 
@@ -305,9 +311,33 @@ async function hlavni(): Promise<void> {
   const teloAkce = akce.slice(akce.indexOf("export async function smazatIdentifikovanyVzkazAkce"));
   const pojistka = readFileSync(join(koren, "src/lib/brana/admin/env-blob-brana-admin.ts"), "utf8");
   const upozorneni = readFileSync(join(koren, "src/lib/brana/vzkaz/upozorneni-po-ulozeni.ts"), "utf8");
+  const predSit = (cast: string, volani: string) => {
+    const volby = cast.indexOf("volbyVzkazu()");
+    const sitVolani = cast.indexOf(volani);
+    return volby >= 0 && sitVolani > volby;
+  };
+  const teloZapisu = sit.slice(sit.indexOf("async function zalozit"), sit.indexOf("export async function ulozitPrijatyVzkaz"));
+  const teloSeznamu = sit.slice(
+    sit.indexOf("export async function nacistIdentifikovaneVzkazy"),
+    sit.indexOf("export async function smazatIdentifikovanyVzkaz"),
+  );
+  const teloSmazani = sit.slice(sit.indexOf("export async function smazatIdentifikovanyVzkaz"));
+  const teloUlozeni = sit.slice(
+    sit.indexOf("export async function ulozitPrijatyVzkaz"),
+    sit.indexOf("export async function nacistIdentifikovaneVzkazy"),
+  );
   overit(
-    "zápis zůstává v testovacím soukromém úložišti a upozornění má původní text",
-    sit.includes("jeNaKoleTestovaciBeh") &&
+    "identifikovaný vzkaz jde jen přes soukromé úložiště NA KOLE a kulturní úložiště nevolá",
+    predSit(teloNacteni, "get(") &&
+      predSit(teloZapisu, "put(") &&
+      predSit(teloSeznamu, "list(") &&
+      predSit(teloSmazani, "del(") &&
+      predSit(teloUlozeni, "dokoncitZapisVzkazu") &&
+      sit.includes("volbySoukromehoUlozisteNaKole()") &&
+      !sit.includes("jeNaKoleTestovaciBeh") &&
+      !sit.includes("BLOB_READ_WRITE_TOKEN") &&
+      !sit.includes("NA_KOLE_PROD_") &&
+      !sit.includes("volbyVerejnehoUlozisteFacebookNaKole") &&
       teloNacteni.includes('cteniZVysledkuGet(vysledek) === "chybi"') &&
       teloNacteni.includes('return { stav: "nedostupne" }') &&
       teloNacteni.includes("BlobNotFoundError") &&

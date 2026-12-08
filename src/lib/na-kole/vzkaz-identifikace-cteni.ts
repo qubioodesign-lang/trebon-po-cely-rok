@@ -1,7 +1,7 @@
 import "server-only";
 
 import { cookies } from "next/headers";
-import { jeTestovaciPuvod } from "@/lib/na-kole/admin/spoluprace-formular";
+import { jePuvodOvereniOdkazu } from "@/lib/na-kole/admin/spoluprace-formular";
 import { jeNahodnyKlic } from "@/lib/na-kole/spoluprace/nahoda";
 import { nazevPlatnehoOdkazu, udajePlatnehoOdkazu } from "@/lib/na-kole/spoluprace/rozliseni";
 import { nacistPodkladyOdkazu } from "@/lib/na-kole/spoluprace/sit";
@@ -52,7 +52,7 @@ export async function pripravitOtevreniOdkazu(
 ): Promise<PresmerovaniVzkazu> {
   const smazat = () =>
     sestavitPresmerovaniVzkazu(puvod, identifikator, hlavickyZapomenutiZastavky(secure));
-  if (!jeNahodnyKlic(identifikator) || !jeTestovaciPuvod(puvod)) return smazat();
+  if (!jeNahodnyKlic(identifikator) || !jePuvodOvereniOdkazu(puvod)) return smazat();
   const podklady = await nacistPodkladyOdkazu();
   if (podklady.stav !== "pripraveno") return smazat();
   const nazev = nazevPlatnehoOdkazu(podklady.dokument, identifikator, podklady.mista);

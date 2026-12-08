@@ -20,7 +20,15 @@ import {
   type NaKoleMisto,
   type NaKoleStavDne,
 } from "../src/lib/na-kole/model";
-import { tykaSeFacebookoveKarty } from "../src/lib/na-kole/pojistka-blob";
+import {
+  NA_KOLE_PRODUKCNI_ULOZISTE,
+  NA_KOLE_TESTOVACI_ULOZISTE,
+  NA_KOLE_TESTOVACI_VETEV,
+  PojistkaBlobChyba,
+  tykaSeFacebookoveKarty,
+  volbySoukromehoUlozisteNaKole,
+  vykonatAzPoPojistce,
+} from "../src/lib/na-kole/pojistka-blob";
 import {
   jenProSpravce,
   NA_KOLE_ADMIN_ODMITNUTI,
@@ -285,6 +293,132 @@ function teloFunkce(zdroj: string, nazev: string): string {
   const zacatek = zdroj.indexOf(`export async function ${nazev}`);
   const dalsi = zdroj.indexOf("\nexport ", zacatek + 10);
   return zdroj.slice(zacatek, dalsi === -1 ? undefined : dalsi);
+}
+
+const KLIC_POZADAVKU = Symbol.for("@vercel/request-context");
+
+/** Volby a pojistka bez síťového volání. Prostředí se po zkoušce vrátí. */
+function overitVyberSoukromehoUloziste(): boolean {
+  const svet = globalThis as typeof globalThis & {
+    [KLIC_POZADAVKU]?: { get?: () => unknown };
+  };
+  const puvodni = {
+    env: process.env.VERCEL_ENV,
+    vetev: process.env.VERCEL_GIT_COMMIT_REF,
+    oidc: process.env.VERCEL_OIDC_TOKEN,
+    store: process.env.NA_KOLE_PROD_STORE_ID,
+    token: process.env.NA_KOLE_PROD_READ_WRITE_TOKEN,
+    kontext: svet[KLIC_POZADAVKU],
+  };
+  const tokenProdukce = `vercel_blob_rw_${NA_KOLE_PRODUKCNI_ULOZISTE}_pouzeProTest`;
+  const kulturni = "vercel_blob_rw_8l4CDeJsxUEt11AJ_pouzeProTest";
+  const selhalo = (): boolean => {
+    try {
+      volbySoukromehoUlozisteNaKole();
+      return false;
+    } catch (error) {
+      return error instanceof PojistkaBlobChyba;
+    }
+  };
+  const pojistkaSelze = (volby: unknown): boolean => {
+    try {
+      vykonatAzPoPojistce(volby, () => {
+        throw new Error("sit");
+      });
+      return false;
+    } catch (error) {
+      return error instanceof PojistkaBlobChyba;
+    }
+  };
+  try {
+    delete svet[KLIC_POZADAVKU];
+    process.env.VERCEL_ENV = "preview";
+    process.env.VERCEL_GIT_COMMIT_REF = NA_KOLE_TESTOVACI_VETEV;
+    process.env.VERCEL_OIDC_TOKEN = "oidc-pro-test";
+    delete process.env.NA_KOLE_PROD_STORE_ID;
+    delete process.env.NA_KOLE_PROD_READ_WRITE_TOKEN;
+    const nahled = volbySoukromehoUlozisteNaKole();
+    const predani: { storeId?: string; token?: string; access?: string } = {};
+    vykonatAzPoPojistce(nahled, (volby) => {
+      Object.assign(predani, volby);
+    });
+    const nahledDrziTest =
+      nahled.access === "private" &&
+      nahled.token === undefined &&
+      nahled.storeId === undefined &&
+      predani.access === "private" &&
+      predani.storeId === NA_KOLE_TESTOVACI_ULOZISTE &&
+      predani.token === undefined;
+    delete process.env.VERCEL_OIDC_TOKEN;
+    const bezOidc = selhalo();
+    const nahledNepustiProdukci = pojistkaSelze({
+      access: "private",
+      token: tokenProdukce,
+      storeId: NA_KOLE_PRODUKCNI_ULOZISTE,
+    });
+
+    process.env.VERCEL_ENV = "production";
+    delete process.env.VERCEL_GIT_COMMIT_REF;
+    delete process.env.VERCEL_OIDC_TOKEN;
+    const bezKonfigurace = selhalo();
+    process.env.NA_KOLE_PROD_STORE_ID = NA_KOLE_PRODUKCNI_ULOZISTE;
+    const bezTokenu = selhalo();
+    process.env.NA_KOLE_PROD_READ_WRITE_TOKEN = kulturni;
+    const kulturniToken = selhalo();
+    process.env.NA_KOLE_PROD_STORE_ID = NA_KOLE_TESTOVACI_ULOZISTE;
+    process.env.NA_KOLE_PROD_READ_WRITE_TOKEN = tokenProdukce;
+    const ciziId = selhalo();
+    process.env.NA_KOLE_PROD_STORE_ID = NA_KOLE_PRODUKCNI_ULOZISTE;
+    const produkce = volbySoukromehoUlozisteNaKole();
+    const produkcniPredani: { storeId?: string; token?: string; access?: string } = {};
+    vykonatAzPoPojistce(produkce, (volby) => {
+      Object.assign(produkcniPredani, volby);
+    });
+    const idPoPojistce = produkcniPredani.storeId;
+    const produkceJeVlastni = idPoPojistce === NA_KOLE_PRODUKCNI_ULOZISTE;
+    const produkceNeniTest = idPoPojistce !== NA_KOLE_TESTOVACI_ULOZISTE;
+    const produkceDrziSoukrome =
+      produkce.access === "private" &&
+      produkce.storeId === NA_KOLE_PRODUKCNI_ULOZISTE &&
+      produkce.token === tokenProdukce &&
+      produkcniPredani.token === tokenProdukce &&
+      produkceJeVlastni &&
+      produkceNeniTest;
+
+    delete process.env.VERCEL_ENV;
+    delete process.env.VERCEL_GIT_COMMIT_REF;
+    const ostatni = selhalo();
+    process.env.VERCEL_ENV = "preview";
+    process.env.VERCEL_GIT_COMMIT_REF = "jina-vetev";
+    process.env.VERCEL_OIDC_TOKEN = "oidc-pro-test";
+    const jinaVetev = selhalo();
+
+    return (
+      nahledDrziTest &&
+      bezOidc &&
+      nahledNepustiProdukci &&
+      bezKonfigurace &&
+      bezTokenu &&
+      kulturniToken &&
+      ciziId &&
+      produkceDrziSoukrome &&
+      ostatni &&
+      jinaVetev
+    );
+  } finally {
+    if (puvodni.env === undefined) delete process.env.VERCEL_ENV;
+    else process.env.VERCEL_ENV = puvodni.env;
+    if (puvodni.vetev === undefined) delete process.env.VERCEL_GIT_COMMIT_REF;
+    else process.env.VERCEL_GIT_COMMIT_REF = puvodni.vetev;
+    if (puvodni.oidc === undefined) delete process.env.VERCEL_OIDC_TOKEN;
+    else process.env.VERCEL_OIDC_TOKEN = puvodni.oidc;
+    if (puvodni.store === undefined) delete process.env.NA_KOLE_PROD_STORE_ID;
+    else process.env.NA_KOLE_PROD_STORE_ID = puvodni.store;
+    if (puvodni.token === undefined) delete process.env.NA_KOLE_PROD_READ_WRITE_TOKEN;
+    else process.env.NA_KOLE_PROD_READ_WRITE_TOKEN = puvodni.token;
+    if (puvodni.kontext === undefined) delete svet[KLIC_POZADAVKU];
+    else svet[KLIC_POZADAVKU] = puvodni.kontext;
+  }
 }
 
 async function hlavni(): Promise<void> {
@@ -1309,6 +1443,13 @@ async function hlavni(): Promise<void> {
     sitSpoluprace.includes("jenProSpravce") && sitSpoluprace.includes("jeNaKoleTestovaciBeh"),
   );
   const podkladySpravy = teloFunkce(sitSpoluprace, "nacistPodkladyOdkazu");
+  const ulozisteMist = readFileSync(join(koren, "src/lib/na-kole/uloziste/blob.ts"), "utf8");
+  const verejneCteniMist = teloFunkce(ulozisteMist, "nacistDokumentMistProVerejneCteni");
+  const cteniSpoluprace = blob.slice(
+    blob.indexOf("async function nacistSpolupraciDleProstredi"),
+    blob.indexOf("async function ulozitSpolupraciDleProstredi"),
+  );
+  const vyberUloziste = overitVyberSoukromehoUloziste();
   overit(
     "životní cyklus je oddělený od kontaktů, odkazů a záloh",
     blob.includes("vytvoritBlobSpolupraceProSpravu") &&
@@ -1317,9 +1458,25 @@ async function hlavni(): Promise<void> {
       teloFunkce(sitSpoluprace, "ulozitKontaktProSpravu").includes("vytvoritBlobSpolupraceProSpravu") &&
       teloFunkce(sitSpoluprace, "vytvoritIdentifikatorProSpravu").includes("vytvoritBlobSpolupraceProSpravu") &&
       teloFunkce(sitSpoluprace, "zneplatnitIdentifikatorProSpravu").includes("vytvoritBlobSpolupraceProSpravu") &&
-      podkladySpravy.includes("vytvoritBlobSpoluprace()") &&
-      podkladySpravy.includes("nacistUlozenyNaKoleDokument") &&
-      !podkladySpravy.includes("ProSpravu") &&
+      podkladySpravy.includes("nacistSpolupraci(") &&
+      podkladySpravy.includes("vytvoritBlobSpolupraceProSpravu()") &&
+      podkladySpravy.includes("nacistDokumentMistProVerejneCteni()") &&
+      !podkladySpravy.includes("vytvoritBlobSpoluprace()") &&
+      !podkladySpravy.includes("nacistUlozenyNaKoleDokument") &&
+      !podkladySpravy.includes("ulozit") &&
+      !podkladySpravy.includes("put(") &&
+      !podkladySpravy.includes("NA_KOLE_PROD_") &&
+      !podkladySpravy.includes("volbySoukromehoUlozisteNaKole") &&
+      cteniSpoluprace.includes("return { stav: \"nedostupne\" }") &&
+      cteniSpoluprace.indexOf("volbySoukromehoUlozisteNaKole()") >= 0 &&
+      cteniSpoluprace.indexOf("volbySoukromehoUlozisteNaKole()") < cteniSpoluprace.indexOf("head(") &&
+      cteniSpoluprace.indexOf("head(") < cteniSpoluprace.indexOf("get(") &&
+      !cteniSpoluprace.includes("put(") &&
+      verejneCteniMist.includes("volbySoukromehoUlozisteNaKole") &&
+      verejneCteniMist.includes("head(") &&
+      verejneCteniMist.includes("get(") &&
+      !verejneCteniMist.includes("put(") &&
+      vyberUloziste &&
       !sitSpoluprace.includes("volbySoukromehoUlozisteNaKole") &&
       !sitSpoluprace.includes("BLOB_READ_WRITE_TOKEN") &&
       sit.includes("vytvoritBlobSpolupraceProSpravu") &&

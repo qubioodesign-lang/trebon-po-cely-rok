@@ -2,7 +2,10 @@ import "server-only";
 
 import { unstable_noStore as noStore } from "next/cache";
 import { BlobNotFoundError, BlobPreconditionFailedError, del, get, list, put } from "@/lib/blob-sit";
-import { jeNaKoleTestovaciBeh } from "@/lib/na-kole/pojistka-blob";
+import {
+  volbySoukromehoUlozisteNaKole,
+  type VolbySoukromehoUlozisteNaKole,
+} from "@/lib/na-kole/pojistka-blob";
 import {
   PREFIX_VZKAZU_ZASTAVEK,
   cestaVzkazuZastavky,
@@ -25,6 +28,14 @@ const NEJASNE_NAZVY = new Set([
   "TypeError",
 ]);
 
+function volbyVzkazu(): VolbySoukromehoUlozisteNaKole | null {
+  try {
+    return volbySoukromehoUlozisteNaKole();
+  } catch {
+    return null;
+  }
+}
+
 function klasifikovatZapis(error: unknown): PokusZapisu {
   if (error instanceof BlobPreconditionFailedError) return "uzJe";
   if (!(error instanceof Error)) return "selhalo";
@@ -36,10 +47,11 @@ function klasifikovatZapis(error: unknown): PokusZapisu {
 
 async function nacistJeden(id: string): Promise<CteniVzkazu> {
   const cesta = cestaVzkazuZastavky(id);
-  if (!cesta || !jeNaKoleTestovaciBeh()) return { stav: "nedostupne" };
+  const volby = cesta ? volbyVzkazu() : null;
+  if (!cesta || !volby) return { stav: "nedostupne" };
   noStore();
   try {
-    const vysledek = await get(cesta, { access: "private", useCache: false });
+    const vysledek = await get(cesta, { ...volby, access: "private", useCache: false });
     if (cteniZVysledkuGet(vysledek) === "chybi") return { stav: "chybi" };
     if (!vysledek?.stream) return { stav: "nedostupne" };
     const telo = await new Response(vysledek.stream).text();
@@ -54,10 +66,12 @@ async function nacistJeden(id: string): Promise<CteniVzkazu> {
 
 async function zalozit(vzkaz: IdentifikovanyVzkaz): Promise<PokusZapisu> {
   const cesta = cestaVzkazuZastavky(vzkaz.id);
-  if (!cesta || !jeNaKoleTestovaciBeh()) return "selhalo";
+  const volby = cesta ? volbyVzkazu() : null;
+  if (!cesta || !volby) return "selhalo";
   noStore();
   try {
     await put(cesta, serializovatVzkazZastavky(vzkaz), {
+      ...volby,
       access: "private",
       addRandomSuffix: false,
       allowOverwrite: false,
@@ -70,7 +84,7 @@ async function zalozit(vzkaz: IdentifikovanyVzkaz): Promise<PokusZapisu> {
   }
 }
 
-/** Zapíše jen po ověřeném svázání. Mimo testovací běh síť nevolá. */
+/** Zapíše jen po ověřeném svázání. Bez soukromého úložiště NA KOLE síť nevolá. */
 export async function ulozitPrijatyVzkaz(vstup: {
   id: string;
   text: string;
@@ -79,14 +93,15 @@ export async function ulozitPrijatyVzkaz(vstup: {
   nazev: string;
 }): Promise<VysledekZapisuVzkazu> {
   const navrh = sestavitVzkaz({ ...vstup, vytvoreno: new Date().toISOString() });
-  if (!navrh || !jeNaKoleTestovaciBeh()) return { stav: "nepotvrzeno" };
+  if (!navrh || !volbyVzkazu()) return { stav: "nepotvrzeno" };
   return dokoncitZapisVzkazu(navrh, { nacist: nacistJeden, zalozit });
 }
 
 export async function nacistIdentifikovaneVzkazy(): Promise<
   { stav: "nacteno"; vzkazy: IdentifikovanyVzkaz[]; uplne: boolean } | { stav: "nedostupne" }
 > {
-  if (!jeNaKoleTestovaciBeh()) return { stav: "nedostupne" };
+  const volby = volbyVzkazu();
+  if (!volby) return { stav: "nedostupne" };
   noStore();
   const cesty: string[] = [];
   let cursor: string | undefined;
@@ -94,6 +109,7 @@ export async function nacistIdentifikovaneVzkazy(): Promise<
   try {
     for (let strana = 0; strana < 20; strana += 1) {
       const vysledek = await list({
+        ...volby,
         prefix: PREFIX_VZKAZU_ZASTAVEK,
         limit: 1000,
         ...(cursor ? { cursor } : {}),
@@ -126,10 +142,11 @@ export async function smazatIdentifikovanyVzkaz(
   id: string,
 ): Promise<"smazano" | "chybi" | "selhalo"> {
   const cesta = cestaVzkazuZastavky(id);
-  if (!cesta || !jeNaKoleTestovaciBeh()) return "selhalo";
+  const volby = cesta ? volbyVzkazu() : null;
+  if (!cesta || !volby) return "selhalo";
   noStore();
   try {
-    await del(cesta, {});
+    await del(cesta, volby);
     return "smazano";
   } catch (error) {
     if (error instanceof BlobNotFoundError) return "chybi";

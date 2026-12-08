@@ -7,11 +7,14 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import QRCode from "qrcode";
 import { BlobPreconditionFailedError } from "../src/lib/blob-sit";
+import { BRANA_SUBDOMENA_HOST } from "../src/lib/brana/cesty";
 import {
   HLASKA_KONTAKT_NEULOZEN,
   PRAZDNE_KONTAKTY,
   SPOLUPRACE_TEXT_VYZVY,
   adresaProvozovatele,
+  jePuvodOvereniOdkazu,
+  jeTestovaciPuvod,
   kontaktySeRovnaji,
   namapovatSpolupraci,
   normalizovatTelefon,
@@ -231,19 +234,44 @@ async function hlavni(): Promise<void> {
       !odkaz.includes("?z=") &&
       puvodZHlavicek("www.trebonpocelyrok.cz", "https") === null &&
       puvodZHlavicek("brana.trebonpocelyrok.cz", "https") === null &&
-      adresaProvozovatele("https://www.trebonpocelyrok.cz", T1) === null,
+      puvodZHlavicek("trebonpocelyrok.cz", "https") === null &&
+      puvodZHlavicek("www.trebonpocelyrok.cz", "https", true) === "https://www.trebonpocelyrok.cz" &&
+      puvodZHlavicek("brana.trebonpocelyrok.cz", "https", true) === `https://${BRANA_SUBDOMENA_HOST}` &&
+      puvodZHlavicek("trebonpocelyrok.cz", "https", true) === "https://trebonpocelyrok.cz" &&
+      puvodZHlavicek(new URL(PUVOD).host, "https", true) === null &&
+      puvodZHlavicek("brana.trebonpocelyrok.cz", "http", true) === null &&
+      puvodZHlavicek(new URL(PUVOD).host, "https", false) === PUVOD &&
+      adresaProvozovatele(puvodZHlavicek("www.trebonpocelyrok.cz", "https", true) ?? "", T1) ===
+        `https://${BRANA_SUBDOMENA_HOST}/na-kole/pro-provozovatele/${T1}` &&
+      jeTestovaciPuvod("https://www.trebonpocelyrok.cz") === false &&
+      jeTestovaciPuvod(`https://${BRANA_SUBDOMENA_HOST}`) === false &&
+      jePuvodOvereniOdkazu("https://www.trebonpocelyrok.cz") &&
+      jePuvodOvereniOdkazu(PUVOD) &&
+      !jePuvodOvereniOdkazu(`http://${BRANA_SUBDOMENA_HOST}`) &&
+      adresaProvozovatele("https://www.trebonpocelyrok.cz", T1) ===
+        `https://${BRANA_SUBDOMENA_HOST}/na-kole/pro-provozovatele/${T1}` &&
+      adresaProvozovatele("https://trebonpocelyrok.cz", T1) ===
+        `https://${BRANA_SUBDOMENA_HOST}/na-kole/pro-provozovatele/${T1}` &&
+      adresaProvozovatele(`https://${BRANA_SUBDOMENA_HOST}`, T1) ===
+        `https://${BRANA_SUBDOMENA_HOST}/na-kole/pro-provozovatele/${T1}` &&
+      adresaProvozovatele(PUVOD, T1) === `${PUVOD}/na-kole/pro-provozovatele/${T1}` &&
+      adresaProvozovatele(`http://${BRANA_SUBDOMENA_HOST}`, T1) === null,
   );
 
   const qr = await qrSpoluprace(odkaz as string);
   const qrZnovu = await qrSpoluprace(odkaz as string);
   const jiny = await qrSpoluprace(adresaProvozovatele(PUVOD, T2) as string);
-  const primo = await QRCode.toString(odkaz as string, {
-    type: "svg",
+  const volbyQr = {
+    type: "svg" as const,
     margin: 2,
     width: 280,
-    errorCorrectionLevel: "M",
+    errorCorrectionLevel: "M" as const,
     color: { dark: "#2F2F2F", light: "#FAF8F5" },
-  });
+  };
+  const primo = await QRCode.toString(odkaz as string, volbyQr);
+  const kanonicka = `https://${BRANA_SUBDOMENA_HOST}/na-kole/pro-provozovatele/${T1}`;
+  const qrKanon = await qrSpoluprace(kanonicka);
+  const primoKanon = await QRCode.toString(kanonicka, volbyQr);
   overit(
     "opakované QR používá stejný odkaz a nevzniká u externí služby",
     qr === qrZnovu &&
@@ -252,7 +280,13 @@ async function hlavni(): Promise<void> {
       qr?.startsWith("<svg") === true &&
       !qr.includes("chart.googleapis") &&
       !qr.includes("api.qrserver") &&
-      !qr.toLowerCase().includes("<script"),
+      !qr.toLowerCase().includes("<script") &&
+      qrKanon === primoKanon &&
+      qrKanon?.startsWith("<svg") === true &&
+      !qrKanon.includes("chart.googleapis") &&
+      !qrKanon.includes("api.qrserver") &&
+      !qrKanon.toLowerCase().includes("<script") &&
+      !qrKanon.toLowerCase().includes("javascript:"),
   );
 
   const zastavka = misto("fiktivni-hajenka", "Fiktivní hájenka");
@@ -414,6 +448,7 @@ async function hlavni(): Promise<void> {
   const koren = join(import.meta.dirname, "..");
   const formularText = readFileSync(join(koren, "src/components/na-kole/admin/FormularMista.tsx"), "utf8");
   const akce = readFileSync(join(koren, "src/app/na-kole/admin/sprava/mista/spoluprace-actions.ts"), "utf8");
+  const nacteni = readFileSync(join(koren, "src/lib/na-kole/admin/spoluprace-nacteni.ts"), "utf8");
   const sit = readFileSync(join(koren, "src/lib/na-kole/spoluprace/sit.ts"), "utf8");
   const detail = readFileSync(join(koren, "src/app/na-kole/admin/sprava/mista/[id]/page.tsx"), "utf8");
   const poradi = ["Místo", "Provoz", "Zdroje a kontrola", "Veřejné zobrazení", "Spolupráce"];
@@ -442,6 +477,17 @@ async function hlavni(): Promise<void> {
   );
   overit(
     "operace spolupráce jdou jen přes přihlášenou správu",
+      akce.includes("Odkaz lze vytvořit jen na testovací adrese.") &&
+      akce.includes("QR lze zobrazit jen na testovací adrese.") &&
+      akce.includes("Odkaz lze kopírovat jen na testovací adrese.") &&
+      akce.includes("jeNaKoleProdukcniBeh()") &&
+      nacteni.includes("jeNaKoleProdukcniBeh()") &&
+      akce.slice(akce.indexOf("export async function vytvoritOdkazSpolupraceAkce")).indexOf("if (!puvod)") <
+        akce
+          .slice(akce.indexOf("export async function vytvoritOdkazSpolupraceAkce"))
+          .indexOf("vytvoritIdentifikatorProSpravu") &&
+      !akce.includes(", true)") &&
+      !nacteni.includes(", true)") &&
       akce.includes("HLASKA_KONTAKT_NEULOZEN") &&
       akce.includes("ulozitPripravenyKontaktProSpravu") &&
       akce.includes("vytvoritIdentifikatorProSpravu") &&

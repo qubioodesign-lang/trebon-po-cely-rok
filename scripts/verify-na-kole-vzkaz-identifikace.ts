@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { BRANA_SUBDOMENA_HOST } from "../src/lib/brana/cesty";
+import { jePuvodOvereniOdkazu, jeTestovaciPuvod } from "../src/lib/na-kole/admin/spoluprace-formular";
 import { nahodnyKlic } from "../src/lib/na-kole/spoluprace/nahoda";
 import {
   nazevPlatnehoOdkazu,
@@ -64,6 +66,18 @@ function cookieObsahuje(hlavicky: readonly string[], cast: string): boolean {
   return hlavicky.every((hlavicka) => hlavicka.includes(cast));
 }
 
+function cestaCookie(hlavicka: string): string {
+  const cast = hlavicka.split("; ").find((polozka) => polozka.startsWith("Path="));
+  return cast?.slice("Path=".length) ?? "";
+}
+
+/** Pravidlo prohlížeče: stejná cesta, nebo pokračování za lomítkem. */
+function prohlizecPosleCookie(cestaCookie: string, cestaPozadavku: string): boolean {
+  if (cestaCookie === cestaPozadavku) return true;
+  if (!cestaPozadavku.startsWith(cestaCookie)) return false;
+  return cestaCookie.endsWith("/") || cestaPozadavku[cestaCookie.length] === "/";
+}
+
 async function hlavni(): Promise<void> {
   const mistoId = "fiktivni-zastavka";
   const generace = nahodnyKlic();
@@ -120,23 +134,45 @@ async function hlavni(): Promise<void> {
 
   const pamet = hlavickyPametiZastavky(token, true);
   const zapomenuti = hlavickyZapomenutiZastavky(true);
+  const cestyPameti = pamet.map(cestaCookie);
+  const cestyZapomenuti = zapomenuti.map(cestaCookie);
+  const ocekavaneCesty = ["/vzkaz", "/brana/vzkaz", "/api/brana/vzkaz"];
+  const bezZabezpeceni = hlavickyPametiZastavky(token, false);
   overit(
-    "cookie je HttpOnly, Secure a SameSite Lax na obou potřebných cestách",
-    pamet.length === 2 &&
-      CESTY_COOKIE_ZASTAVKY.every((cesta) => pamet.some((hlavicka) => hlavicka.includes(`Path=${cesta}`))) &&
+    "cookie je HttpOnly, Secure a SameSite Lax jen na třech cestách formuláře",
+    JSON.stringify([...CESTY_COOKIE_ZASTAVKY]) === JSON.stringify(ocekavaneCesty) &&
+      JSON.stringify(cestyPameti) === JSON.stringify(ocekavaneCesty) &&
+      JSON.stringify(cestyZapomenuti) === JSON.stringify(ocekavaneCesty) &&
       cookieObsahuje(pamet, "HttpOnly") &&
       cookieObsahuje(pamet, "Secure") &&
       cookieObsahuje(pamet, "SameSite=Lax") &&
       cookieObsahuje(pamet, `Max-Age=${ZIVOTNOST_PAMETI_ZASTAVKY_SEKUND}`) &&
+      bezZabezpeceni.every((hlavicka) => !hlavicka.includes("Secure")) &&
       !pamet.some((hlavicka) => hlavicka.includes("Path=/;")) &&
+      !pamet.some((hlavicka) => hlavicka.includes("Path=/brana;")) &&
+      !pamet.some((hlavicka) => hlavicka.includes("Path=/api;")) &&
       !pamet.some((hlavicka) => hlavicka.includes("Path=/na-kole")) &&
-      zapomenuti.length === 2 &&
       cookieObsahuje(zapomenuti, "Max-Age=0") &&
-      zapomenuti.every((hlavicka) => !hlavicka.includes(identifikator)),
+      zapomenuti.every((hlavicka) => !hlavicka.includes(identifikator) && !hlavicka.includes(token)),
+  );
+  const ciziCesty = ["/", "/brana", "/brana/", "/api", "/api/vzkaz", "/na-kole", "/brana/admin"];
+  overit(
+    "tři cesty cookie se nekryjí a nezasahují zbytek BRÁNY",
+    ocekavaneCesty.every((cesta) => prohlizecPosleCookie(cesta, cesta)) &&
+      !prohlizecPosleCookie("/vzkaz", "/brana/vzkaz") &&
+      !prohlizecPosleCookie("/vzkaz", "/api/brana/vzkaz") &&
+      !prohlizecPosleCookie("/vzkaz", "/api/vzkaz") &&
+      !prohlizecPosleCookie("/brana/vzkaz", "/vzkaz") &&
+      !prohlizecPosleCookie("/brana/vzkaz", "/api/brana/vzkaz") &&
+      !prohlizecPosleCookie("/api/brana/vzkaz", "/brana/vzkaz") &&
+      !prohlizecPosleCookie("/api/brana/vzkaz", "/vzkaz") &&
+      ciziCesty.every((cesta) => ocekavaneCesty.every((cookie) => !prohlizecPosleCookie(cookie, cesta))),
   );
 
   const presmerovani = sestavitPresmerovaniVzkazu("https://nahled.example", identifikator, pamet);
   const zapomenute = sestavitPresmerovaniVzkazu("https://nahled.example", identifikator, zapomenuti);
+  const produkcni = sestavitPresmerovaniVzkazu(`https://${BRANA_SUBDOMENA_HOST}`, identifikator, pamet);
+  const lokalni = sestavitPresmerovaniVzkazu("http://localhost:3000", identifikator, pamet);
   overit(
     "přesměrování odstraní identifikátor z adresy a zakáže sdílenou cache i Referer",
     presmerovani.location === "https://nahled.example/brana/vzkaz" &&
@@ -147,7 +183,27 @@ async function hlavni(): Promise<void> {
       rozhodnoutOtevreni("platny") === "nastavit" &&
       rozhodnoutOtevreni("neplatny") === "smazat" &&
       rozhodnoutOtevreni("nedostupne") === "smazat" &&
-      zapomenute.cookies.every((cookie) => !cookie.includes(token)),
+      zapomenute.cookies.every((cookie) => !cookie.includes(token)) &&
+      lokalni.location === "http://localhost:3000/brana/vzkaz" &&
+      !lokalni.location.includes(identifikator),
+  );
+  overit(
+    "čistá produkční cesta je /vzkaz, bez identifikátoru, bez cache a bez Refereru",
+    produkcni.location === `https://${BRANA_SUBDOMENA_HOST}/vzkaz` &&
+      !produkcni.location.includes(identifikator) &&
+      !produkcni.location.includes(token) &&
+      !produkcni.location.includes("?") &&
+      !produkcni.location.includes("#") &&
+      produkcni.headers["Cache-Control"] === "private, no-store" &&
+      produkcni.headers["Referrer-Policy"] === "no-referrer" &&
+      produkcni.cookies.length === 3 &&
+      jePuvodOvereniOdkazu(`https://${BRANA_SUBDOMENA_HOST}`) &&
+      jePuvodOvereniOdkazu("https://www.trebonpocelyrok.cz") &&
+      jePuvodOvereniOdkazu("https://trebonpocelyrok.cz") &&
+      jePuvodOvereniOdkazu("https://nahled.example") &&
+      !jeTestovaciPuvod(`https://${BRANA_SUBDOMENA_HOST}`) &&
+      !jeTestovaciPuvod("https://www.trebonpocelyrok.cz") &&
+      !jePuvodOvereniOdkazu(`http://${BRANA_SUBDOMENA_HOST}`),
   );
   overit(
     "neplatný odkaz a neplatná cookie neobnoví dřívější zastávku",
@@ -252,6 +308,7 @@ async function hlavni(): Promise<void> {
   );
   const stranka = readFileSync(join(koren, "src/app/brana/vzkaz/page.tsx"), "utf8");
   const konfigurace = readFileSync(join(koren, "next.config.ts"), "utf8");
+  const cteni = readFileSync(join(koren, "src/lib/na-kole/vzkaz-identifikace-cteni.ts"), "utf8");
   const sit = readFileSync(join(koren, "src/lib/na-kole/spoluprace/sit.ts"), "utf8");
   const teloCteni = sit.slice(
     sit.indexOf("export async function nacistPodkladyOdkazu"),
@@ -308,9 +365,19 @@ async function hlavni(): Promise<void> {
       konfigurace.includes('source: "/na-kole/pro-provozovatele/:identifikator"') &&
       konfigurace.includes("no-referrer") &&
       teloCteni.includes("nacistSpolupraci") &&
-      teloCteni.includes("nacistUlozenyNaKoleDokument") &&
+      teloCteni.includes("vytvoritBlobSpolupraceProSpravu()") &&
+      teloCteni.includes("nacistDokumentMistProVerejneCteni()") &&
+      !teloCteni.includes("vytvoritBlobSpoluprace()") &&
+      !teloCteni.includes("nacistUlozenyNaKoleDokument") &&
       !teloCteni.includes("jenProSpravce") &&
-      !teloCteni.includes("ulozit"),
+      !teloCteni.includes("ulozit") &&
+      !teloCteni.includes("NA_KOLE_PROD_") &&
+      !teloCteni.includes("volbySoukromehoUlozisteNaKole") &&
+      cteni.includes("jePuvodOvereniOdkazu") &&
+      !cteni.includes("jeTestovaciPuvod") &&
+      !cteni.includes("console.") &&
+      !cteni.includes("NA_KOLE_PROD_") &&
+      !cteni.includes("telefon"),
   );
   overit(
     "starý identifikátor se do přesměrování nevrací",

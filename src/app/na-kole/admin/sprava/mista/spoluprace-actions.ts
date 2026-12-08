@@ -17,6 +17,7 @@ import {
 } from "@/lib/na-kole/admin/spoluprace-formular";
 import { qrSpoluprace } from "@/lib/na-kole/admin/spoluprace-qr";
 import { NA_KOLE_HLASKA_HISTORIE_ULOZENI } from "@/lib/na-kole/historie/archiv";
+import { jeNaKoleProdukcniBeh } from "@/lib/na-kole/pojistka-blob";
 import { NA_KOLE_VERZE_DOKUMENTU, validovatNaKoleDokument, type NaKoleMisto } from "@/lib/na-kole/model";
 import {
   nacistSpolupraciProSpravu,
@@ -82,7 +83,11 @@ function prevestMisto(
 
 async function puvodPozadavku(): Promise<string | null> {
   const h = await headers();
-  return puvodZHlavicek(h.get("x-forwarded-host") ?? h.get("host"), h.get("x-forwarded-proto"));
+  return puvodZHlavicek(
+    h.get("x-forwarded-host") ?? h.get("host"),
+    h.get("x-forwarded-proto"),
+    jeNaKoleProdukcniBeh(),
+  );
 }
 
 export async function ulozitMistoSeSpolupraciAkce(

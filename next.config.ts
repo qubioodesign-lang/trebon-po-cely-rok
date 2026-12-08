@@ -24,6 +24,10 @@ const nextConfig: NextConfig = {
         headers: [{ key: "Cache-Control", value: "private, no-store" }],
       },
       {
+        source: "/vzkaz",
+        headers: [{ key: "Cache-Control", value: "private, no-store" }],
+      },
+      {
         source: "/na-kole/pro-provozovatele/:identifikator",
         headers: [
           { key: "Cache-Control", value: "private, no-store" },

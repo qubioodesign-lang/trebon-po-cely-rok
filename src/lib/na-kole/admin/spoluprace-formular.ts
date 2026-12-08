@@ -3,6 +3,7 @@
  * Do dokumentu místa, Učení ani veřejného pohledu nepatří.
  */
 
+import { BRANA_SUBDOMENA_HOST } from "@/lib/brana/cesty";
 import { isoDatum, zapisData } from "@/lib/na-kole/admin/provoz";
 import { SPOLUPRACE_MEZE, type SpolupraceDokument, type SpolupraceZaznam } from "@/lib/na-kole/spoluprace/typy";
 
@@ -65,12 +66,18 @@ export function prazdnaSpolupraceFormulare(): SpolupraceVychozi {
   };
 }
 
-export function puvodZHlavicek(host: string | null, proto: string | null): string | null {
+export function puvodZHlavicek(
+  host: string | null,
+  proto: string | null,
+  produkcniBeh = false,
+): string | null {
   if (!host) return null;
   const jmeno = host.split(",")[0]?.trim().toLowerCase() ?? "";
   const schema = (proto ?? "https").split(",")[0]?.trim().toLowerCase() || "https";
   if (!jmeno || jmeno.includes("/") || jmeno.includes(" ")) return null;
-  return jeTestovaciPuvod(`${schema}://${jmeno}`) ? `${schema}://${jmeno}` : null;
+  const puvod = `${schema}://${jmeno}`;
+  if (produkcniBeh) return schema === "https" && PRODUKCNI_HOSTY.has(jmeno) ? puvod : null;
+  return jeTestovaciPuvod(puvod) ? puvod : null;
 }
 
 export function jeTestovaciPuvod(puvod: string): boolean {
@@ -86,9 +93,31 @@ export function jeTestovaciPuvod(puvod: string): boolean {
   return url.protocol === "http:" && (host === "localhost" || host === "127.0.0.1");
 }
 
+/** Ověření smí pokračovat. Hostitel sám úložiště nevybírá. */
+export function jePuvodOvereniOdkazu(puvod: string): boolean {
+  if (jeTestovaciPuvod(puvod)) return true;
+  let url: URL;
+  try {
+    url = new URL(puvod);
+  } catch {
+    return false;
+  }
+  return url.protocol === "https:" && PRODUKCNI_HOSTY.has(url.hostname.toLowerCase());
+}
+
 export function adresaProvozovatele(puvod: string, identifikator: string): string | null {
-  if (!VZOR_IDENTIFIKATORU.test(identifikator) || !jeTestovaciPuvod(puvod)) return null;
-  const url = new URL(puvod);
+  if (!VZOR_IDENTIFIKATORU.test(identifikator)) return null;
+  let url: URL;
+  try {
+    url = new URL(puvod);
+  } catch {
+    return null;
+  }
+  const host = url.hostname.toLowerCase();
+  if (url.protocol === "https:" && PRODUKCNI_HOSTY.has(host)) {
+    return `https://${BRANA_SUBDOMENA_HOST}${SPOLUPRACE_CESTA_PROVOZOVATELE}/${identifikator}`;
+  }
+  if (!jeTestovaciPuvod(puvod)) return null;
   url.pathname = `${SPOLUPRACE_CESTA_PROVOZOVATELE}/${identifikator}`;
   url.search = "";
   url.hash = "";

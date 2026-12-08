@@ -1,15 +1,13 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { SignJWT, jwtVerify } from "jose";
+import { branaVerejnaCesta } from "@/lib/brana/cesty";
 import { jeNahodnyKlic } from "@/lib/na-kole/spoluprace/nahoda";
 
 /** Jedna paměť zastávky. Prohlížeč ji pošle jen formuláři a jeho odeslání. */
 export const NAZEV_COOKIE_ZASTAVKY = "nk-zastavka";
 
-/**
- * Rozsah cookie a čistá adresa /vzkaz na subdoméně zůstávají otevřeným bodem integrace.
- * Teď se nemění.
- */
-export const CESTY_COOKIE_ZASTAVKY = ["/brana/vzkaz", "/api/brana/vzkaz"] as const;
+/** Jen veřejný formulář, jeho testovací cesta a odeslání. Ne celá BRÁNA. */
+export const CESTY_COOKIE_ZASTAVKY = ["/vzkaz", "/brana/vzkaz", "/api/brana/vzkaz"] as const;
 
 /** Paměť telefonu. Platnost odkazu se jí neřídí. */
 export const ZIVOTNOST_PAMETI_ZASTAVKY_SEKUND = 60 * 60 * 24 * 365;
@@ -156,12 +154,14 @@ export function sestavitPresmerovaniVzkazu(
   identifikator: string,
   cookies: readonly string[],
 ): PresmerovaniVzkazu {
-  const cil = new URL("/brana/vzkaz", puvod);
+  const zdroj = new URL(puvod);
+  const cesta = branaVerejnaCesta("vzkaz", zdroj.hostname);
+  const cil = new URL(cesta, zdroj.origin);
   cil.search = "";
   cil.hash = "";
   const slozena = cil.toString();
   const location =
-    identifikator.length > 0 && slozena.includes(identifikator) ? `${cil.origin}/brana/vzkaz` : slozena;
+    identifikator.length > 0 && slozena.includes(identifikator) ? `${cil.origin}${cesta}` : slozena;
   return {
     location,
     headers: {

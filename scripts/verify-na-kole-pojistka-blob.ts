@@ -899,6 +899,43 @@ try {
       }
       continue;
     }
+    if (soubor === "src/lib/na-kole/vzkazy/sit.ts") {
+      const poradi = (cast: string, volani: string) => {
+        const volby = cast.indexOf("volbyVzkazu()");
+        const sit = cast.indexOf(volani);
+        return volby >= 0 && sit > volby;
+      };
+      const cteni = text.slice(text.indexOf("async function nacistJeden"), text.indexOf("async function zalozit"));
+      const zapis = text.slice(text.indexOf("async function zalozit"), text.indexOf("export async function ulozitPrijatyVzkaz"));
+      const ulozeni = text.slice(
+        text.indexOf("export async function ulozitPrijatyVzkaz"),
+        text.indexOf("export async function nacistIdentifikovaneVzkazy"),
+      );
+      const seznam = text.slice(
+        text.indexOf("export async function nacistIdentifikovaneVzkazy"),
+        text.indexOf("export async function smazatIdentifikovanyVzkaz"),
+      );
+      const smazani = text.slice(text.indexOf("export async function smazatIdentifikovanyVzkaz"));
+      if (
+        !poradi(cteni, "get(") ||
+        !poradi(zapis, "put(") ||
+        !poradi(ulozeni, "dokoncitZapisVzkazu") ||
+        !poradi(seznam, "list(") ||
+        !poradi(smazani, "del(") ||
+        !text.includes("return volbySoukromehoUlozisteNaKole()") ||
+        !text.includes('access: "private"') ||
+        !text.includes("allowOverwrite: false") ||
+        text.includes("jeNaKoleTestovaciBeh()") ||
+        text.includes("NA_KOLE_PROD_") ||
+        text.includes("BLOB_READ_WRITE_TOKEN") ||
+        text.includes("volbyVerejnehoUlozisteFacebookNaKole") ||
+        text.includes("prostrediNaKole") ||
+        text.includes("data/brana-vzkazy")
+      ) {
+        chyba(`${soubor} nepoužívá soukromé úložiště NA KOLE`);
+      }
+      continue;
+    }
     if (
       !text.includes("jeNaKoleTestovaciBeh()") ||
       text.includes("NA_KOLE_PROD_") ||
@@ -927,11 +964,21 @@ try {
   ) {
     chyba("správa míst otevírá uzavřenou cestu");
   }
+  const vzkazySit = fs.readFileSync("src/lib/na-kole/vzkazy/sit.ts", "utf8");
+  if (
+    vzkazySit.includes("vytvoritBlobUlozisteNaKoleProSpravu") ||
+    vzkazySit.includes("vytvoritBlobSpolupraceProSpravu") ||
+    vzkazySit.includes("zaznamenatNaKoleHistoriiProSpravu") ||
+    vzkazySit.includes("ulozitNaKolePrikazProSpravu") ||
+    vzkazySit.includes("nacistDokumentMistProSpravu") ||
+    vzkazySit.includes("volbyVerejnehoUlozisteFacebookNaKole")
+  ) {
+    chyba("src/lib/na-kole/vzkazy/sit.ts otevírá správu míst");
+  }
   for (const uzavreny of [
     "src/lib/na-kole/zaloha/sit.ts",
     "src/lib/na-kole/zaloha-spoluprace/sit.ts",
     "src/lib/na-kole/analytika/blob.ts",
-    "src/lib/na-kole/vzkazy/sit.ts",
     "src/lib/na-kole/verejny-zdroj.ts",
   ]) {
     const telo = fs.readFileSync(uzavreny, "utf8");
@@ -978,9 +1025,14 @@ try {
     sitSpoluprace.includes("zaznamenatNaKoleHistoriiProSpravu") ||
     sitSpoluprace.includes("ulozitNaKolePrikazProSpravu") ||
     sitSpoluprace.includes("nacistDokumentMistProSpravu") ||
-    !podklady.includes("vytvoritBlobSpoluprace()") ||
-    !podklady.includes("nacistUlozenyNaKoleDokument") ||
-    podklady.includes("ProSpravu") ||
+    !podklady.includes("vytvoritBlobSpolupraceProSpravu()") ||
+    !podklady.includes("nacistDokumentMistProVerejneCteni()") ||
+    podklady.includes("vytvoritBlobSpoluprace()") ||
+    podklady.includes("nacistUlozenyNaKoleDokument") ||
+    podklady.includes("ulozit") ||
+    podklady.includes("put(") ||
+    podklady.includes("NA_KOLE_PROD_") ||
+    podklady.includes("volbySoukromehoUlozisteNaKole") ||
     spravaKontaktu.some((telo) => !telo.includes("vPovolenemBehu")) ||
     spravaKontaktu.some((telo) => !telo.includes("vytvoritBlobSpolupraceProSpravu")) ||
     !teloSit("ulozitPripravenyKontaktProSpravu").includes("vytvoritBlobUlozisteNaKoleProSpravu") ||

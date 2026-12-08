@@ -700,9 +700,12 @@ async function overitSpravuZivota(misto: NaKoleMisto): Promise<void> {
         sitKontaktu.includes("jenProSpravce") &&
         sitKontaktu.includes("ulozitKontaktProSpravu") &&
         sitKontaktu.includes("vytvoritIdentifikatorProSpravu") &&
-        podkladyOdkazu.includes("vytvoritBlobSpoluprace()") &&
-        podkladyOdkazu.includes("nacistUlozenyNaKoleDokument") &&
-        !podkladyOdkazu.includes("ProSpravu") &&
+        podkladyOdkazu.includes("vytvoritBlobSpolupraceProSpravu()") &&
+        podkladyOdkazu.includes("nacistDokumentMistProVerejneCteni()") &&
+        !podkladyOdkazu.includes("vytvoritBlobSpoluprace()") &&
+        !podkladyOdkazu.includes("nacistUlozenyNaKoleDokument") &&
+        !podkladyOdkazu.includes("ulozit") &&
+        !podkladyOdkazu.includes("NA_KOLE_PROD_") &&
         !sitKontaktu.includes("volbySoukromehoUlozisteNaKole") &&
         !sitKontaktu.includes("volbyVerejnehoUlozisteFacebookNaKole") &&
         !sitKontaktu.includes("BLOB_READ_WRITE_TOKEN") &&
