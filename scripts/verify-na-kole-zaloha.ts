@@ -1292,6 +1292,12 @@ async function hlavni(): Promise<void> {
   const getSdk = sdk.slice(sdk.indexOf("// src/get.ts"), sdk.indexOf("// src/list.ts"));
   const cestaZiveho = "na-kole/dokument.json";
   const cestaZalohy = cestaZalohyNaKole(idUplne);
+  const volbyPred = (od: string, kam: string, volani: string) => {
+    const cast = sit.slice(sit.indexOf(od), sit.indexOf(kam));
+    const volby = cast.indexOf("volbySoukromychZaloh()");
+    const sitni = cast.indexOf(volani);
+    return volby >= 0 && sitni > volby;
+  };
   overit(
     "oddělení od živého dokumentu a kulturních dat",
     povolenaAdministrace &&
@@ -1323,6 +1329,20 @@ async function hlavni(): Promise<void> {
       sit.includes("useCache: false") &&
       sit.includes("vyhradneProSpravce") &&
       sit.includes("jeNaKoleTestovaciBeh") &&
+      sit.includes('prostrediNaKole() !== "produkce"') &&
+      sit.includes("volbySoukromehoUlozisteNaKole()") &&
+      sit.includes("nacistDokumentMistProSpravu") &&
+      sit.includes("vytvoritBlobUlozisteNaKoleProSpravu().ulozit") &&
+      !sit.includes("nacistUlozenyNaKoleDokument") &&
+      !sit.includes("vytvoritBlobUlozisteNaKole()") &&
+      !sit.includes(", {}") &&
+      !sit.includes("BLOB_READ_WRITE_TOKEN") &&
+      !sit.includes('access: "public"') &&
+      volbyPred("nacistZalohu: async", "ulozitZalohu:", "get(") &&
+      volbyPred("ulozitZalohu: async", "seznamId:", "put(") &&
+      volbyPred("seznamId: async", "smazatZalohu:", "list(") &&
+      volbyPred("smazatZalohu: async", "async function sPrihlasenim", "del(") &&
+      volbyPred("async function cistZalohuPodleSdk", "async function cistZalohuProPotvrzeniSmazani", "get(") &&
       !sit.includes(cestaZiveho) &&
       !existsSync(docasnaZkouska) &&
       !existsSync(cteniStavu) &&
@@ -1356,7 +1376,7 @@ async function hlavni(): Promise<void> {
       sit.includes("vytvoritZalohuDokumentuNaKole") &&
       sit.includes("obnovitDokumentNaKoleZeZalohy") &&
       sit.includes("smazatJednuZalohuNaKole") &&
-      sit.includes("nacistUlozenyNaKoleDokument") &&
+      sit.includes("nacistDokumentMistProSpravu") &&
       getSdk.includes("if (response.status === 404)") &&
       getSdk.includes("return null;") &&
       getSdk.includes("if (response.status === 304)") &&

@@ -1048,11 +1048,20 @@ async function hlavni(): Promise<void> {
       sit.includes("allowOverwrite: false") &&
       !sit.includes("allowOverwrite: true") &&
       sit.includes("jeNaKoleTestovaciBeh") &&
+      sit.includes('prostrediNaKole() !== "produkce"') &&
+      sit.includes("volbySoukromehoUlozisteNaKole()") &&
       sit.includes("jeAdminPrihlasen") &&
       sit.includes("vyhradneProSpravceSpoluprace") &&
-      sit.includes("vytvoritBlobSpoluprace().nacist()") &&
-      sit.includes("vytvoritBlobSpoluprace().ulozit") &&
-      sit.includes("nacistUlozenyNaKoleDokument") &&
+      sit.includes("vytvoritBlobSpolupraceProSpravu().nacist()") &&
+      sit.includes("vytvoritBlobSpolupraceProSpravu().ulozit") &&
+      sit.includes("nacistDokumentMistProSpravu") &&
+      !sit.includes("vytvoritBlobSpoluprace()") &&
+      !sit.includes("nacistUlozenyNaKoleDokument") &&
+      !sit.includes(", {}") &&
+      !sit.includes("BLOB_READ_WRITE_TOKEN") &&
+      !sit.includes('access: "public"') &&
+      bezneCteni.indexOf("volbySoukromychZaloh()") >= 0 &&
+      bezneCteni.indexOf("volbySoukromychZaloh()") < bezneCteni.indexOf("get(") &&
       !sit.includes("ulozitNaKolePrikaz") &&
       !sit.includes("vytvoritBlobUlozisteNaKole") &&
       !sit.includes("na-kole/dokument.json") &&

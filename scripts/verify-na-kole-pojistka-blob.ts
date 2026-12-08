@@ -820,7 +820,6 @@ try {
     "src/lib/na-kole/analytika/blob.ts",
     "src/lib/na-kole/upozorneni/blob.ts",
     "src/lib/na-kole/vzkazy/sit.ts",
-    "src/lib/na-kole/zaloha/sit.ts",
   ]) {
     const text = fs.readFileSync(soubor, "utf8");
     if (soubor === "src/lib/na-kole/uloziste/blob.ts") {
@@ -1009,11 +1008,7 @@ try {
   ) {
     chyba("src/lib/na-kole/vzkazy/sit.ts otevírá správu míst");
   }
-  for (const uzavreny of [
-    "src/lib/na-kole/zaloha/sit.ts",
-    "src/lib/na-kole/zaloha-spoluprace/sit.ts",
-    "src/lib/na-kole/verejny-zdroj.ts",
-  ]) {
+  for (const uzavreny of ["src/lib/na-kole/verejny-zdroj.ts"]) {
     const telo = fs.readFileSync(uzavreny, "utf8");
     if (
       telo.includes("vytvoritBlobUlozisteNaKoleProSpravu") ||
@@ -1025,6 +1020,52 @@ try {
       telo.includes("volbyVerejnehoUlozisteFacebookNaKole")
     ) {
       chyba(`${uzavreny} otevírá správu míst`);
+    }
+  }
+  const volbyPredSiti = (text: string, od: string, kam: string, volani: string) => {
+    const cast = text.slice(text.indexOf(od), text.indexOf(kam));
+    const volby = cast.indexOf("volbySoukromychZaloh()");
+    const sitni = cast.indexOf(volani);
+    return volby >= 0 && sitni > volby;
+  };
+  for (const napojeny of [
+    {
+      cesta: "src/lib/na-kole/zaloha/sit.ts",
+      cteni: ["nacistZalohu: async", "ulozitZalohu:"],
+      zapis: ["ulozitZalohu: async", "seznamId:"],
+      seznam: ["seznamId: async", "smazatZalohu:"],
+      smazani: ["smazatZalohu: async", "async function sPrihlasenim"],
+      potvrzeni: ["async function cistZalohuPodleSdk", "async function cistZalohuProPotvrzeniSmazani"],
+    },
+    {
+      cesta: "src/lib/na-kole/zaloha-spoluprace/sit.ts",
+      cteni: ["nacistZalohu: async", "ulozitZalohu:"],
+      zapis: ["ulozitZalohu: async", "seznamId:"],
+      seznam: ["seznamId: async", "smazatZalohu:"],
+      smazani: ["smazatZalohu: async", "async function sPrihlasenim"],
+      potvrzeni: ["async function cistZalohuProPotvrzeniSmazani", "function zdrojeSit"],
+    },
+  ]) {
+    const telo = fs.readFileSync(napojeny.cesta, "utf8");
+    if (
+      !telo.includes("jeNaKoleTestovaciBeh()") ||
+      !telo.includes('prostrediNaKole() !== "produkce"') ||
+      !telo.includes("volbySoukromehoUlozisteNaKole()") ||
+      !telo.includes('access: "private"') ||
+      !telo.includes("allowOverwrite: false") ||
+      telo.includes("allowOverwrite: true") ||
+      telo.includes(", {}") ||
+      telo.includes("BLOB_READ_WRITE_TOKEN") ||
+      telo.includes("NA_KOLE_PROD_") ||
+      telo.includes("volbyVerejnehoUlozisteFacebookNaKole") ||
+      telo.includes('access: "public"') ||
+      !volbyPredSiti(telo, napojeny.cteni[0], napojeny.cteni[1], "get(") ||
+      !volbyPredSiti(telo, napojeny.zapis[0], napojeny.zapis[1], "put(") ||
+      !volbyPredSiti(telo, napojeny.seznam[0], napojeny.seznam[1], "list(") ||
+      !volbyPredSiti(telo, napojeny.smazani[0], napojeny.smazani[1], "del(") ||
+      !volbyPredSiti(telo, napojeny.potvrzeni[0], napojeny.potvrzeni[1], "get(")
+    ) {
+      chyba(`${napojeny.cesta} nepoužívá soukromé úložiště NA KOLE`);
     }
   }
   const sitSpoluprace = fs.readFileSync("src/lib/na-kole/spoluprace/sit.ts", "utf8");

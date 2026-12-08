@@ -8,10 +8,14 @@ import {
   jeNejasnyZapisNaKole,
 } from "@/lib/na-kole/uloziste/klasifikace";
 import {
-  nacistUlozenyNaKoleDokument,
-  vytvoritBlobUlozisteNaKole,
+  nacistDokumentMistProSpravu,
+  vytvoritBlobUlozisteNaKoleProSpravu,
 } from "@/lib/na-kole/uloziste/blob";
-import { jeNaKoleTestovaciBeh } from "@/lib/na-kole/pojistka-blob";
+import {
+  jeNaKoleTestovaciBeh,
+  prostrediNaKole,
+  volbySoukromehoUlozisteNaKole,
+} from "@/lib/na-kole/pojistka-blob";
 import {
   cestaZalohyNaKole,
   idZCestyZalohy,
@@ -35,9 +39,23 @@ import { vyhodnotitTeloGetPriPotvrzeniSmazani } from "./potvrzeni-smazani";
 
 /**
  * Jediné síťové napojení záloh NA KOLE.
- * Mimo přihlášení a testovací běh se Blob nevolá.
- * Pojistka dál pouští jen testovací úložiště této větve. Přístupový údaj se sem nepředává.
+ * Mimo přihlášení, testovací náhled a produkci se Blob nevolá.
+ * Chybějící nebo nesprávné volby se zastaví před sítí. Kulturní token se nepoužije.
  */
+
+function jePovolenyBehZalohy(): boolean {
+  if (!jeNaKoleTestovaciBeh() && prostrediNaKole() !== "produkce") return false;
+  return true;
+}
+
+function volbySoukromychZaloh(): ReturnType<typeof volbySoukromehoUlozisteNaKole> | null {
+  if (!jePovolenyBehZalohy()) return null;
+  try {
+    return volbySoukromehoUlozisteNaKole();
+  } catch {
+    return null;
+  }
+}
 
 function nahodneId(): string {
   return crypto.randomUUID().replace(/-/g, "").slice(0, 8);
@@ -51,13 +69,14 @@ function vytvoritSit(): ZalohaIo {
   return {
     nacistZivy: async () => {
       noStore();
-      return nacistUlozenyNaKoleDokument();
+      if (!jePovolenyBehZalohy()) return { stav: "nedostupne" };
+      return nacistDokumentMistProSpravu();
     },
     ulozitZivy: async (dokument, etag): Promise<VysledekZapisuZiveho> => {
       noStore();
-      if (!jeNaKoleTestovaciBeh() || etag.trim() === "") return { stav: "selhalo" };
+      if (!jePovolenyBehZalohy() || etag.trim() === "") return { stav: "selhalo" };
       try {
-        const vysledek = await vytvoritBlobUlozisteNaKole().ulozit(dokument, etag);
+        const vysledek = await vytvoritBlobUlozisteNaKoleProSpravu().ulozit(dokument, etag);
         if (typeof vysledek.etag !== "string" || vysledek.etag.trim() === "") {
           return { stav: "nejiste" };
         }
@@ -71,9 +90,10 @@ function vytvoritSit(): ZalohaIo {
     nacistZalohu: async (id): Promise<VysledekCteniZalohy> => {
       noStore();
       const cesta = cestaZalohyNaKole(id);
-      if (!cesta || !jeNaKoleTestovaciBeh()) return { stav: "nedostupne" };
+      const volby = volbySoukromychZaloh();
+      if (!cesta || !volby) return { stav: "nedostupne" };
       try {
-        const vysledek = await get(cesta, { access: "private", useCache: false });
+        const vysledek = await get(cesta, { ...volby, access: "private", useCache: false });
         if (vysledek === null || !vysledek.stream) return { stav: "nedostupne" };
         return { stav: "nacteno", text: await precistText(vysledek.stream) };
       } catch (error) {
@@ -84,9 +104,11 @@ function vytvoritSit(): ZalohaIo {
     ulozitZalohu: async (id, text): Promise<VysledekZapisuZalohy> => {
       noStore();
       const cesta = cestaZalohyNaKole(id);
-      if (!cesta || !jeNaKoleTestovaciBeh()) return { stav: "selhalo" };
+      const volby = volbySoukromychZaloh();
+      if (!cesta || !volby) return { stav: "selhalo" };
       try {
         await put(cesta, text, {
+          ...volby,
           access: "private",
           addRandomSuffix: false,
           allowOverwrite: false,
@@ -102,12 +124,13 @@ function vytvoritSit(): ZalohaIo {
     },
     seznamId: async () => {
       noStore();
-      if (!jeNaKoleTestovaciBeh()) return { stav: "nedostupne" };
+      const volby = volbySoukromychZaloh();
+      if (!volby) return { stav: "nedostupne" };
       try {
         const id: string[] = [];
         let cursor: string | undefined;
         do {
-          const stranka = await list({ prefix: NA_KOLE_PREFIX_ZALOH, cursor });
+          const stranka = await list({ ...volby, prefix: NA_KOLE_PREFIX_ZALOH, cursor });
           for (const blob of stranka.blobs) {
             const nalezene = idZCestyZalohy(blob.pathname);
             if (nalezene) id.push(nalezene);
@@ -122,9 +145,10 @@ function vytvoritSit(): ZalohaIo {
     smazatZalohu: async (id) => {
       noStore();
       const cesta = cestaZalohyNaKole(id);
-      if (!cesta || !jeNaKoleTestovaciBeh()) return { stav: "selhalo" };
+      const volby = volbySoukromychZaloh();
+      if (!cesta || !volby) return { stav: "selhalo" };
       try {
-        await del(cesta, {});
+        await del(cesta, volby);
         return { stav: "smazano" };
       } catch (error) {
         if (error instanceof BlobNotFoundError) return { stav: "chybi" };
@@ -136,7 +160,7 @@ function vytvoritSit(): ZalohaIo {
 
 async function sPrihlasenim<T>(operace: () => Promise<T>) {
   return vyhradneProSpravce(jeAdminPrihlasen, async () => {
-    if (!jeNaKoleTestovaciBeh()) {
+    if (!jePovolenyBehZalohy()) {
       return { stav: "nedostupne" as const, hlaska: NA_KOLE_ZALOHA_HLASKY.mimoTest };
     }
     return operace();
@@ -188,7 +212,10 @@ export function obnovitDokumentNaKoleZeSouboru(vstup: {
 
 export function nacistZnackuZivehoDokumentuNaKole() {
   return sPrihlasenim(async () => {
-    const cteni = await nacistUlozenyNaKoleDokument();
+    if (!jePovolenyBehZalohy()) {
+      return { stav: "nedostupne" as const, hlaska: NA_KOLE_ZALOHA_HLASKY.mimoTest };
+    }
+    const cteni = await nacistDokumentMistProSpravu();
     if (cteni.stav === "platny") return { stav: "platny" as const, znacka: cteni.etag };
     if (cteni.stav === "neexistuje") {
       return { stav: "chybi" as const, hlaska: NA_KOLE_ZALOHA_HLASKY.zivyChybi };
@@ -209,9 +236,10 @@ export function nacistZnackuZivehoDokumentuNaKole() {
 async function cistZalohuPodleSdk(id: string): Promise<VysledekCteniZalohy> {
   noStore();
   const cesta = cestaZalohyNaKole(id);
-  if (!cesta || !jeNaKoleTestovaciBeh()) return { stav: "nedostupne" };
+  const volby = volbySoukromychZaloh();
+  if (!cesta || !volby) return { stav: "nedostupne" };
   try {
-    const vysledek = await get(cesta, { access: "private", useCache: false });
+    const vysledek = await get(cesta, { ...volby, access: "private", useCache: false });
     const telo = vyhodnotitTeloGetPriPotvrzeniSmazani(vysledek);
     if (telo === "chybi") return { stav: "chybi" };
     if (telo === "nedostupne" || vysledek === null || !vysledek.stream) {

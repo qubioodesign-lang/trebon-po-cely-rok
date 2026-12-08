@@ -3,7 +3,11 @@ import "server-only";
 import { unstable_noStore as noStore } from "next/cache";
 import { BlobNotFoundError, BlobPreconditionFailedError, get, head, put } from "@/lib/blob-sit";
 import { jeAdminPrihlasen } from "@/lib/autentizace";
-import { jeNaKoleTestovaciBeh, volbySoukromehoUlozisteNaKole } from "@/lib/na-kole/pojistka-blob";
+import {
+  jeNaKoleTestovaciBeh,
+  prostrediNaKole,
+  volbySoukromehoUlozisteNaKole,
+} from "@/lib/na-kole/pojistka-blob";
 import {
   NA_KOLE_CESTA_HISTORIE,
   parsovatNaKoleHistorii,
@@ -17,7 +21,7 @@ import { pripojitZaznamHistorie, provestVyprazdneniHistorie, type VysledekVypraz
 /**
  * Soukromý archiv historie.
  * Prohlížení a stažení berou volby ze společné funkce a nic nezapisují.
- * Vyprázdnění zůstává v testovacím běhu.
+ * Vyprázdnění v testovacím náhledu a produkci používá stejné volby jako čtení.
  * Připisování pro správu míst bere volby ze společné funkce.
  */
 
@@ -130,17 +134,19 @@ export async function zaznamenatNaKoleHistorii(
 
 /**
  * Vyprázdní jen staženou verzi souboru na-kole/historie.json.
- * Mimo testovací běh a bez platného důkazu se nezapisuje.
- * Konflikt se neopakuje proti novější verzi.
+ * Mimo testovací náhled a produkci a bez platného důkazu se nezapisuje.
+ * Špatné volby se zastaví před sítí. Konflikt se neopakuje proti novější verzi.
  */
 export async function vyprazdnitNaKoleHistorii(dukaz: string): Promise<VysledekVyprazdneniHistorie> {
   if (!(await jeAdminPrihlasen())) return { stav: "odmitnuto", duvod: "neprihlasen" };
-  if (!jeNaKoleTestovaciBeh()) return { stav: "odmitnuto", duvod: "mimoTest" };
+  if (!jeNaKoleTestovaciBeh() && prostrediNaKole() !== "produkce") {
+    return { stav: "odmitnuto", duvod: "mimoTest" };
+  }
   try {
     return await provestVyprazdneniHistorie(
       {
-        nacist: nacistZTestovacihoUloziste,
-        ulozit: ulozitDoTestovacihoUloziste,
+        nacist: nacistHistoriiDleProstredi,
+        ulozit: ulozitHistoriiDleProstredi,
         jeKonflikt: jeKonfliktZapisu,
       },
       etagZDukazuStazeni(dukaz),

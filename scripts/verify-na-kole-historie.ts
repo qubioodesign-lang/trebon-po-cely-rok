@@ -802,7 +802,7 @@ async function hlavni(): Promise<void> {
   );
 
   const verejne = ["page.tsx", "tyden/page.tsx", "vikend/page.tsx", "zitra/page.tsx"]
-    .map((cesta) => readFileSync(join(koren, "src/app/na-kole", cesta), "utf8"))
+    .map((cesta) => readFileSync(join(koren, "src/app/na-kole/(verejne)", cesta), "utf8"))
     .join("\n");
   overit("veřejné stránky historii nečtou", !verejne.includes("historie"));
 
@@ -892,23 +892,27 @@ async function hlavni(): Promise<void> {
       !route.includes("vyprazdnitNaKoleHistorii"),
   );
   overit(
-    "zdroj vyprázdnění zůstává jen v testovacím běhu",
+    "zdroj vyprázdnění jde přes společné volby a mimo povolený běh se nezapisuje",
     vyprazdneniZdroj.includes("jeAdminPrihlasen") &&
       vyprazdneniZdroj.indexOf("jeAdminPrihlasen") < vyprazdneniZdroj.indexOf("jeNaKoleTestovaciBeh()") &&
-      vyprazdneniZdroj.includes("ulozitDoTestovacihoUloziste") &&
-      vyprazdneniZdroj.includes("nacistZTestovacihoUloziste") &&
-      !vyprazdneniZdroj.includes("nacistHistoriiDleProstredi") &&
-      !vyprazdneniZdroj.includes("ulozitHistoriiDleProstredi") &&
-      !vyprazdneniZdroj.includes("volbySoukromehoUlozisteNaKole()"),
+      vyprazdneniZdroj.includes('prostrediNaKole() !== "produkce"') &&
+      vyprazdneniZdroj.includes("nacistHistoriiDleProstredi") &&
+      vyprazdneniZdroj.includes("ulozitHistoriiDleProstredi") &&
+      !vyprazdneniZdroj.includes("ulozitDoTestovacihoUloziste") &&
+      !vyprazdneniZdroj.includes("nacistZTestovacihoUloziste") &&
+      !vyprazdneniZdroj.includes("volbySoukromehoUlozisteNaKole()") &&
+      !vyprazdneniZdroj.includes("put(") &&
+      !vyprazdneniZdroj.includes("del("),
   );
   overit(
-    "zdroj záloh čtení historie nevolá",
+    "zdroj záloh čtení historie nevolá a soubory berou společné volby",
     !zalohaMist.includes("nacistNaKoleHistoriiProZobrazeni") &&
       !zalohaMist.includes("nacistHistoriiDleProstredi") &&
-      !zalohaMist.includes("volbySoukromehoUlozisteNaKole") &&
+      zalohaMist.includes("volbySoukromehoUlozisteNaKole()") &&
       zalohaMist.includes("jeNaKoleTestovaciBeh()") &&
       !zalohaSpoluprace.includes("nacistNaKoleHistoriiProZobrazeni") &&
-      !zalohaSpoluprace.includes("volbySoukromehoUlozisteNaKole") &&
+      !zalohaSpoluprace.includes("nacistHistoriiDleProstredi") &&
+      zalohaSpoluprace.includes("volbySoukromehoUlozisteNaKole()") &&
       zalohaSpoluprace.includes("jeNaKoleTestovaciBeh()"),
   );
   await overitVolbyHistorie();
