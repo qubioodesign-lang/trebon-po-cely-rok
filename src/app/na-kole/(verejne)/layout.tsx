@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import Script from "next/script";
+import "../../brana/brana.css";
 import { BRANA_IKONA_LAUNCHER_URL } from "@/lib/brana/pwa-ikony-url";
 import { jeBranaSubdomenaHost } from "@/lib/brana/cesty";
 import { VerejnaInstalaceNaKole } from "./instalace";

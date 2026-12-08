@@ -677,6 +677,23 @@
     var(--na-kole-listovani-easing, cubic-bezier(0.4, 0, 0.2, 1));
 }
 
+/* Od 768 px zůstane atmosféra NA KOLE ve sloupci kulturního rámu. */
+@media (min-width: 768px) {
+  .brana-desktop-mobil .na-kole-root {
+    height: 100%;
+    min-height: 0;
+  }
+
+  .brana-desktop-mobil .na-kole-pozadi {
+    position: absolute;
+  }
+
+  .brana-desktop-mobil .na-kole-obrazovka {
+    max-width: none;
+    height: 100%;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .na-kole-pozadi-vrstva,
   .na-kole-listovani-panel--bezi {

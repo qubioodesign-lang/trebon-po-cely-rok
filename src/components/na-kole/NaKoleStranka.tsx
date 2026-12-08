@@ -1,4 +1,5 @@
 import { cookies, headers } from "next/headers";
+import { BranaDesktopInformacniPanel } from "@/components/brana/BranaDesktopInformacniPanel";
 import { dnesVPraze, formatDenDatum, jeNocniRezimVPraze } from "@/lib/brana/cas";
 import { branaVerejnaCesta } from "@/lib/brana/cesty";
 import { nacistPozvankuPrvnihoProlnuti } from "@/lib/brana/pozvanka-prolnuti-cteni";
@@ -57,6 +58,7 @@ export async function NaKoleStranka({ pohled, vzhled }: NaKoleStrankaProps) {
       odkazVzkazu={odkazVzkazu}
       odkazMesta={branaVerejnaCesta("dnes", host)}
       mereni={jeNaKoleTestovaciBeh()}
+      desktopPanel={<BranaDesktopInformacniPanel />}
     />
   );
 }

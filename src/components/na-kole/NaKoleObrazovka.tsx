@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { BranaDesktopPozadi } from "@/components/brana/BranaDesktopPozadi";
 import { BranaTextAktualizace, BranaAktualizaceProvider } from "@/components/brana/BranaTextAktualizace";
 import { BranaIkonaObalka, BranaIkonaSdileni } from "@/components/brana/BranaIkony";
 import { BranaPrepinacCasti } from "@/components/brana/BranaPrepinacCasti";
@@ -52,6 +53,7 @@ type NaKoleObrazovkaProps = {
   odkazVzkazu: string;
   odkazMesta: string;
   mereni?: boolean;
+  desktopPanel: ReactNode;
 };
 
 function IkonaAbecedy() {
@@ -173,6 +175,7 @@ export function NaKoleObrazovka({
   odkazVzkazu,
   odkazMesta,
   mereni = false,
+  desktopPanel,
 }: NaKoleObrazovkaProps) {
   const [nocRezim, setNocRezim] = useState(vychoziNoc);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -210,6 +213,10 @@ export function NaKoleObrazovka({
 
   return (
     <BranaAktualizaceProvider>
+    <div className="brana-desktop-kontejner">
+      <BranaDesktopPozadi nocRezim={nocRezim} />
+      <div className="brana-desktop-radek">
+        <div className="brana-desktop-mobil">
     <div className="na-kole-root" data-na-kole-vzhled={nocRezim ? "noc" : "den"}>
       {mereni ? <NaKoleRozpoznaniNavstevy pohled={pohled} /> : null}
       <NaKolePozadi nocRezim={nocRezim} />
@@ -378,6 +385,10 @@ export function NaKoleObrazovka({
             </p>
           </footer>
         </NaKoleSwipe>
+      </div>
+    </div>
+        </div>
+        {desktopPanel}
       </div>
     </div>
     </BranaAktualizaceProvider>
