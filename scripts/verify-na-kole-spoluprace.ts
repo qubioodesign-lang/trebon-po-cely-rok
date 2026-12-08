@@ -277,11 +277,12 @@ function zdroje(generace: string[], identifikatory: string[], cas = () => CAS) {
   };
 }
 
-function textSlozky(adresar: string): string {
+function textSlozky(adresar: string, pominout: (cesta: string) => boolean = () => false): string {
   let text = "";
   for (const polozka of readdirSync(adresar, { withFileTypes: true })) {
     const cesta = join(adresar, polozka.name);
-    if (polozka.isDirectory()) text += textSlozky(cesta);
+    if (pominout(cesta)) continue;
+    if (polozka.isDirectory()) text += textSlozky(cesta, pominout);
     else if (polozka.name.endsWith(".ts") || polozka.name.endsWith(".tsx")) {
       text += readFileSync(cesta, "utf8");
     }
@@ -1231,10 +1232,21 @@ async function hlavni(): Promise<void> {
       teloFunkce(sit, "ulozitNoveMisto").includes("zalozitMistoSNovymZivotem") &&
       teloFunkce(sit, "odstranitMisto").includes("odstranitMistoAZneplatnitOdkazy"),
   );
-  const zakazane = ["src/lib/na-kole/historie", "src/lib/na-kole/zaloha", "src/components", "src/app/api", "src/lib/brana/analytika"];
+  const zakazane = ["src/lib/na-kole/historie", "src/lib/na-kole/zaloha", "src/components", "src/lib/brana/analytika"];
+  const souhrnCesta = join(koren, "src/app/api/na-kole/pozornost/souhrn/route.ts");
+  const souhrn = readFileSync(souhrnCesta, "utf8");
+  const getSouhrnu = souhrn.slice(souhrn.indexOf("export async function GET"));
   overit(
     "Učení, zálohy, komponenty, API a analytika spolupráci neimportují",
-    zakazane.every((adresar) => !textSlozky(join(koren, adresar)).includes("na-kole/spoluprace")),
+    zakazane.every((adresar) => !textSlozky(join(koren, adresar)).includes("na-kole/spoluprace")) &&
+      !textSlozky(join(koren, "src/app/api"), (cesta) => cesta === souhrnCesta).includes("na-kole/spoluprace") &&
+      souhrn.includes('from "@/lib/na-kole/spoluprace/blob"') &&
+      souhrn.includes("vytvoritBlobSpolupraceProSpravu()") &&
+      !souhrn.includes("vytvoritBlobSpoluprace()") &&
+      getSouhrnu.indexOf("jeNaKoleProdukcniBeh()") >= 0 &&
+      getSouhrnu.indexOf("jeNaKoleProdukcniBeh()") < getSouhrnu.indexOf("nacistPodkladySouhrnu()") &&
+      !getSouhrnu.includes("telefon") &&
+      !getSouhrnu.includes("put("),
   );
   let nepovoleneVolani = 0;
   const neprihlaseny = await jenProSpravce(
@@ -1484,8 +1496,20 @@ async function hlavni(): Promise<void> {
       teloFunkce(sit, "ulozitZmenuVyberu").includes("ulozitNaKolePrikazProSpravu") &&
       teloFunkce(sit, "ulozitNoveMisto").includes("vytvoritBlobSpolupraceProSpravu") &&
       teloFunkce(sit, "odstranitMisto").includes("vytvoritBlobSpolupraceProSpravu") &&
+      readFileSync(join(koren, "src/lib/na-kole/zaloha-spoluprace/sit.ts"), "utf8").includes(
+        "vytvoritBlobSpolupraceProSpravu().nacist()",
+      ) &&
+      readFileSync(join(koren, "src/lib/na-kole/zaloha-spoluprace/sit.ts"), "utf8").includes(
+        "vytvoritBlobSpolupraceProSpravu().ulozit",
+      ) &&
       !readFileSync(join(koren, "src/lib/na-kole/zaloha-spoluprace/sit.ts"), "utf8").includes(
-        "vytvoritBlobSpolupraceProSpravu",
+        "vytvoritBlobSpoluprace()",
+      ) &&
+      readFileSync(join(koren, "src/lib/na-kole/zaloha-spoluprace/sit.ts"), "utf8").includes(
+        'prostrediNaKole() !== "produkce"',
+      ) &&
+      !readFileSync(join(koren, "src/lib/na-kole/zaloha-spoluprace/sit.ts"), "utf8").includes(
+        "BLOB_READ_WRITE_TOKEN",
       ),
   );
 

@@ -710,10 +710,14 @@ async function overitSpravuZivota(misto: NaKoleMisto): Promise<void> {
         !sitKontaktu.includes("volbyVerejnehoUlozisteFacebookNaKole") &&
         !sitKontaktu.includes("BLOB_READ_WRITE_TOKEN") &&
         zaloha.includes("jeNaKoleTestovaciBeh") &&
-        zaloha.includes("nacistUlozenyNaKoleDokument") &&
+        zaloha.includes("nacistDokumentMistProSpravu") &&
+        zaloha.includes("vytvoritBlobUlozisteNaKoleProSpravu") &&
+        !zaloha.includes("nacistUlozenyNaKoleDokument") &&
+        !zaloha.includes("vytvoritBlobUlozisteNaKole()") &&
         !zaloha.includes("ulozitNaKolePrikazProSpravu") &&
-        zalohaSpoluprace.includes("vytvoritBlobSpoluprace()") &&
-        !zalohaSpoluprace.includes("vytvoritBlobSpolupraceProSpravu") &&
+        zalohaSpoluprace.includes("vytvoritBlobSpolupraceProSpravu().nacist()") &&
+        zalohaSpoluprace.includes("vytvoritBlobSpolupraceProSpravu().ulozit") &&
+        !zalohaSpoluprace.includes("vytvoritBlobSpoluprace()") &&
         !vzkazy.includes("zaznamenatNaKoleHistoriiProSpravu") &&
         !upozorneni
           .slice(0, upozorneni.indexOf("/** Správa podle společných voleb. */"))
@@ -1840,9 +1844,11 @@ async function hlavni(): Promise<void> {
 
   const root = fileURLToPath(new URL("..", import.meta.url));
   const uloziste = textSlozky(join(root, "src/lib/na-kole/uloziste"));
-  const ciziOdkazy = cestySouboru(join(root, "src/app")).filter((cesta) =>
-    readFileSync(cesta, "utf8").includes("na-kole/uloziste"),
+  const souhrnPozornosti = join(root, "src/app/api/na-kole/pozornost/souhrn/route.ts");
+  const ciziOdkazy = cestySouboru(join(root, "src/app")).filter(
+    (cesta) => cesta !== souhrnPozornosti && readFileSync(cesta, "utf8").includes("na-kole/uloziste"),
   );
+  const textSouhrnu = readFileSync(souhrnPozornosti, "utf8");
   const docasnaStranka = join(root, "src/app/na-kole/admin/zkouska-uloziste");
   const napojeniZalohy = join(root, "src/lib/na-kole/zaloha/sit.ts");
   const zkouskaZalohy = join(root, "src/lib/na-kole/zaloha/zkouska.ts");
@@ -1873,10 +1879,19 @@ async function hlavni(): Promise<void> {
       !uloziste.includes("BLOB_READ_WRITE_TOKEN") &&
       !uloziste.includes("vercel_blob") &&
       ciziOdkazy.length === 0 &&
+      textSouhrnu.includes("nacistDokumentMistProSpravu") &&
+      !textSouhrnu.includes("nacistUlozenyNaKoleDokument") &&
+      !textSouhrnu.includes("ulozitNaKolePrikaz") &&
+      !textSouhrnu.includes("put(") &&
+      !textSouhrnu.includes("BLOB_READ_WRITE_TOKEN") &&
+      textSouhrnu.slice(textSouhrnu.indexOf("export async function GET")).indexOf("jeNaKoleProdukcniBeh()") <
+        textSouhrnu.slice(textSouhrnu.indexOf("export async function GET")).indexOf("nacistPodkladySouhrnu()") &&
       !existsSync(docasnaStranka) &&
       !ostatniNaKole.includes("na-kole/uloziste") &&
-      sitZalohy.includes("nacistUlozenyNaKoleDokument") &&
-      sitZalohy.includes("vytvoritBlobUlozisteNaKole") &&
+      sitZalohy.includes("nacistDokumentMistProSpravu") &&
+      sitZalohy.includes("vytvoritBlobUlozisteNaKoleProSpravu") &&
+      !sitZalohy.includes("nacistUlozenyNaKoleDokument") &&
+      !sitZalohy.includes("vytvoritBlobUlozisteNaKole()") &&
       sitZalohy.includes("jeAdminPrihlasen") &&
       sitZalohy.includes("jeNaKoleTestovaciBeh") &&
       readFileSync(spravaMist, "utf8").includes("jeAdminPrihlasen") &&

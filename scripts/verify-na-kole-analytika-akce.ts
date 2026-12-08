@@ -158,11 +158,31 @@ function soubory(): void {
   const brana = cist("src/lib/brana/analytika/navsteva-klient.ts");
   const spendlik = obrazovka.slice(obrazovka.indexOf("misto.odkazMapy ? ("), obrazovka.indexOf("misto.lokalita"));
   const propojeni = obrazovka.slice(obrazovka.indexOf('className="na-kole-propojeni"'), obrazovka.indexOf("castiSeznamu.ostatni"));
+  const nakouknuti = obrazovka.slice(obrazovka.indexOf("function zaznamenatKlikNakouknout"), obrazovka.indexOf("export function NaKoleObrazovka"));
+  const sdileni = obrazovka.slice(obrazovka.indexOf("const handleSdilet"), obrazovka.indexOf('className="na-kole-root"'));
+  const pozvanka = cist("src/lib/brana/pozvanka-prolnuti.ts");
   const zaznam = akce.slice(akce.indexOf("export async function zaznamenatAkciNaKole"));
 
   overit("špendlík zůstal odkazem na uloženou adresu", spendlik.includes('href={misto.odkazMapy}') && spendlik.includes('target="_blank"') && !spendlik.includes("onClick"));
-  overit("Nakouknout zůstalo odstavcem", propojeni.includes("<p className=\"na-kole-propojeni-text\">Nakouknout do Třeboně</p>") && !propojeni.includes("href"));
-  overit("obrazovka nezakládá náhradní tlačítko", !obrazovka.includes("zaznamenatAkciNaKole") && !obrazovka.includes("Sdílet"));
+  overit(
+    "Nakouknout je skutečný odkaz a zápis se nečeká",
+    propojeni.includes("href={odkazTrebon}") &&
+      propojeni.includes("onClick={zaznamenatKlikNakouknout}") &&
+      propojeni.includes("{TEXT_POZVANKY_TREBON}") &&
+      pozvanka.includes('TEXT_POZVANKY_TREBON = "Nakouknout do Třeboně"') &&
+      nakouknuti.includes('void zaznamenatAkciNaKole("nakouknout")') &&
+      !nakouknuti.includes("await "),
+  );
+  overit(
+    "sdílení používá společné tlačítko a zápis se nečeká",
+    sdileni.includes("obslouzitStiskSdileni") &&
+      sdileni.includes('void zaznamenatAkciNaKole("sdileni")') &&
+      obrazovka.includes('aria-label="Sdílet"') &&
+      obrazovka.split('aria-label="Sdílet"').length === 2 &&
+      !sdileni.includes("await zaznamenatAkciNaKole") &&
+      !obrazovka.includes("put(") &&
+      !obrazovka.includes("zaznamenatPlochuNaKole"),
+  );
   overit("klik na špendlík se jen spočítá", mereni.includes('closest(".na-kole-spendlik")') && !mereni.includes("preventDefault"));
   overit("vyloučení je před dokladem akce", zaznam.indexOf("jeBranaAnalytikaVyloucena()") < zaznam.indexOf("novyDokladAnalytiky"));
   overit("kulturní čtení adresy zůstalo", brana.includes('params.get("zdroj")?.toLowerCase() === "desktop-qr"') && !brana.includes("na_kole_analytika"));

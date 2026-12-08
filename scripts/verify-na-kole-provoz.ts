@@ -3,7 +3,7 @@
  * Administrace i veřejný pohled berou stejné řádky.
  * Dnes otevřeno nezná hodinu a nepočítá včerejší přesah.
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { dalsiZmenaAktualizaceVPraze, textAktualizaceVPraze } from "@/lib/brana/aktualizace";
@@ -648,13 +648,16 @@ stejne(
     skryte: false,
   })),
 );
+const pozvanka = readFileSync(join(root, "src/lib/brana/pozvanka-prolnuti.ts"), "utf8");
 stejne(
   "obrazovka předěl váže na obě veřejné části",
   obrazovka.includes("zobrazeniPlovoucihoPredelu(vyber.length, ostatni.length)") &&
     obrazovka.includes("castiSeznamu.vyber") &&
     obrazovka.includes("castiSeznamu.predel") &&
     obrazovka.includes("castiSeznamu.ostatni") &&
-    obrazovka.includes("Nakouknout do Třeboně") &&
+    obrazovka.includes("{TEXT_POZVANKY_TREBON}") &&
+    obrazovka.includes("href={odkazTrebon}") &&
+    pozvanka.includes('TEXT_POZVANKY_TREBON = "Nakouknout do Třeboně"') &&
     obrazovka.includes("Podle názvu") &&
     obrazovka.includes("Podle místa") &&
     obrazovka.includes('id="na-kole-razeni"') &&
@@ -768,16 +771,24 @@ stejne(
   true,
 );
 for (const cesta of [
-  "src/app/na-kole/page.tsx",
-  "src/app/na-kole/zitra/page.tsx",
-  "src/app/na-kole/vikend/page.tsx",
-  "src/app/na-kole/tyden/page.tsx",
+  "src/app/na-kole/(verejne)/page.tsx",
+  "src/app/na-kole/(verejne)/zitra/page.tsx",
+  "src/app/na-kole/(verejne)/vikend/page.tsx",
+  "src/app/na-kole/(verejne)/tyden/page.tsx",
 ]) {
   stejne(
     `${cesta} sdílí stejné údaje`,
     readFileSync(join(root, cesta), "utf8").includes("<NaKoleStranka"),
     true,
   );
+}
+for (const cesta of [
+  "src/app/na-kole/page.tsx",
+  "src/app/na-kole/zitra/page.tsx",
+  "src/app/na-kole/vikend/page.tsx",
+  "src/app/na-kole/tyden/page.tsx",
+]) {
+  stejne(`${cesta} nezakládá druhou veřejnou stránku`, existsSync(join(root, cesta)), false);
 }
 
 const pata = obrazovka.indexOf('className="na-kole-pata"');
@@ -797,12 +808,16 @@ stejne(
     !vyzva.includes("<button"),
   true,
 );
+const prepinac = readFileSync(join(root, "src/components/brana/BranaPrepinacCasti.tsx"), "utf8");
 stejne(
   "hlavička a pata čtou jeden stav Aktualizováno",
   (obrazovka.match(/<BranaAktualizaceProvider>/g) ?? []).length === 1 &&
-    (obrazovka.match(/<BranaTextAktualizace \/>/g) ?? []).length === 2 &&
-    obrazovka.includes('className="na-kole-aktualizace"') &&
+    (obrazovka.match(/<BranaTextAktualizace \/>/g) ?? []).length === 1 &&
+    (prepinac.match(/<BranaTextAktualizace \/>/g) ?? []).length === 1 &&
+    obrazovka.includes("<BranaPrepinacCasti") &&
+    prepinac.includes('className="na-kole-aktualizace"') &&
     !obrazovka.includes("9:40") &&
+    !prepinac.includes("9:40") &&
     !obrazovka.includes("NA_KOLE_UKAZKOVA_AKTUALIZACE"),
   true,
 );
