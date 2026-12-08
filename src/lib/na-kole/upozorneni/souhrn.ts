@@ -29,8 +29,44 @@ export type VysledekSouhrnu =
   | { stav: "jizObsadeno" }
   | { stav: "odeslano"; pocet: number }
   | { stav: "doruceniSelhalo" }
+  | { stav: "doruceniNejiste" }
   | { stav: "zapisPoDoruceniSelhal" }
   | { stav: "nepodariloSe" };
+
+/** Návrat stávajícího kulturního odesílače. Samotný odesílač se nemění. */
+export type VysledekKulturnihoOdeslani =
+  | { uspech: true }
+  | { uspech: false; chyba: string; statusCode?: number };
+
+export type VysledekDoruceni = true | false | "nejiste";
+
+/** Přesná věta odesílače pro chybu, která vznikne ještě před síťovým pokusem. */
+export const CHYBA_VAPID_PRED_ODESLANIM = "VAPID klíče nejsou nakonfigurované.";
+
+/**
+ * Chybějící, vypnutý nebo neplatný odběr znamená, že odesílač se nevolá.
+ * To je jisté neodeslání.
+ */
+export function jeJisteNeodeslanoPredPokusem(odber: {
+  nacteno: boolean;
+  aktivni: boolean;
+  platnaSubscription: boolean;
+}): boolean {
+  return !odber.nacteno || !odber.aktivni || !odber.platnaSubscription;
+}
+
+/**
+ * Kulturní odesílač umí odlišit chybějící klíč a odmítnutou subscription 404/410.
+ * Každý jiný neúspěch po pokusu o doručení je nejistý.
+ */
+export function klasifikovatVysledekKulturnihoOdeslani(
+  vysledek: VysledekKulturnihoOdeslani,
+): VysledekDoruceni {
+  if (vysledek.uspech) return true;
+  if (vysledek.chyba === CHYBA_VAPID_PRED_ODESLANIM && vysledek.statusCode === undefined) return false;
+  if (vysledek.statusCode === 404 || vysledek.statusCode === 410) return false;
+  return "nejiste";
+}
 
 const MAX_POKUSU = 4;
 
@@ -106,16 +142,24 @@ async function zapsat(
   }
 }
 
+function rozhodnoutDoruceni(vysledek: VysledekDoruceni): "odeslano" | "uvolnit" | "podrzet" {
+  if (vysledek === true) return "odeslano";
+  if (vysledek === false) return "uvolnit";
+  return "podrzet";
+}
+
 /**
  * Rezervuje dnešní slot, předá zprávu náhradnímu doručení a teprve potom zapíše odeslání.
  * Nula, okno mimo termín a poškozené podklady se nezapisují.
+ * Jisté neodeslání rezervaci uvolní. Nejistý výsledek i výjimka po pokusu ji ponechá.
+ * Neúspěšný zápis stavu odesláno rezervaci také ponechá, takže stejný slot znovu neodešle.
  * Starší rezervace další pondělí nebo čtvrtek neblokuje.
  */
 export async function vyhodnotitSouhrn(
   io: UpozorneniIo,
   podklady: PodkladySouhrnu,
   okamzik: Date,
-  dorucit: (zprava: ZpravaSouhrnu) => Promise<boolean>,
+  dorucit: (zprava: ZpravaSouhrnu) => Promise<VysledekDoruceni>,
 ): Promise<VysledekSouhrnu> {
   const slot = slotSouhrnu(okamzik);
   if (slot === null) return { stav: "mimoTermin" };
@@ -147,14 +191,15 @@ export async function vyhodnotitSouhrn(
     return { stav: "bezPozornosti" };
   }
 
-  let doruceno = false;
+  let rozhodnuti: "odeslano" | "uvolnit" | "podrzet";
   try {
-    doruceno = (await dorucit(zprava)) === true;
+    rozhodnuti = rozhodnoutDoruceni(await dorucit(zprava));
   } catch {
-    doruceno = false;
+    rozhodnuti = "podrzet";
   }
 
-  if (!doruceno) {
+  if (rozhodnuti === "podrzet") return { stav: "doruceniNejiste" };
+  if (rozhodnuti === "uvolnit") {
     await vratitSouhrn(io, slot, rezervace.predchozi);
     return { stav: "doruceniSelhalo" };
   }

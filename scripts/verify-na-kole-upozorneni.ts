@@ -363,13 +363,18 @@ function overitZdroje() {
   const volajiciTovarny = souboryZdroju(korenSrc).filter((cesta) =>
     readFileSync(cesta, "utf8").includes("vytvoritBlobUpozorneniProSpravu"),
   );
+  const cestaSouhrnu = join("upozorneni", "souhrn.ts");
+  const cestaPlanu = join("api", "na-kole", "pozornost", "souhrn", "route.ts");
   stejne(
-    "automatický souhrn nemá produkční továrnu ani volajícího",
-    volajiciSouhrnu.length === 1 &&
-      volajiciSouhrnu[0]?.endsWith(join("upozorneni", "souhrn.ts")) &&
+    "automatický souhrn volá jen chráněná cesta a rozhodnutí zůstává bez úložiště",
+    volajiciSouhrnu.length === 2 &&
+      volajiciSouhrnu.some((cesta) => cesta.endsWith(cestaSouhrnu)) &&
+      volajiciSouhrnu.some((cesta) => cesta.endsWith(cestaPlanu)) &&
       !readFileSync(join(koren, "src/lib/na-kole/upozorneni/souhrn.ts"), "utf8").includes("vytvoritBlobUpozorneniProSpravu") &&
       !readFileSync(join(koren, "src/lib/na-kole/upozorneni/souhrn.ts"), "utf8").includes("volbySoukromehoUlozisteNaKole") &&
-      volajiciTovarny.length === 2,
+      volajiciTovarny.length === 3 &&
+      volajiciTovarny.some((cesta) => cesta.endsWith(cestaPlanu)) &&
+      volajiciTovarny.filter((cesta) => cesta.endsWith(cestaPlanu)).length === 1,
     true,
   );
 }

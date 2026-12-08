@@ -8,8 +8,12 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { okamzikVPraze, okamzikZPrahy } from "@/lib/brana/cas";
 import { NA_KOLE_DNY, type NaKoleMisto, type NaKoleStavDne, type NaKoleTyden } from "@/lib/na-kole/model";
+import { jeNaKoleProdukcniBeh } from "@/lib/na-kole/pojistka-blob";
 import { ulozitTermin, type CteniUpozorneni, type UpozorneniIo } from "@/lib/na-kole/upozorneni/smycka";
 import {
+  CHYBA_VAPID_PRED_ODESLANIM,
+  jeJisteNeodeslanoPredPokusem,
+  klasifikovatVysledekKulturnihoOdeslani,
   slotSouhrnu,
   textSouhrnu,
   TITULEK_SOUHRNU,
@@ -259,6 +263,65 @@ async function overitSouhrn() {
   });
   overit("podržená rezervace se v tom slotu neopakuje", drzeny.stav === "jizObsadeno" && uvolneni === 0);
 
+  const nejisty = pamet(brezenUlozeny());
+  let volaniNejiste = 0;
+  const poNejistem = await vyhodnotitSouhrn(nejisty, podklady([misto("a")], false), PONDĚLI_ZIMA, async () => {
+    volaniNejiste += 1;
+    return "nejiste";
+  });
+  const opakovaniNejiste = await vyhodnotitSouhrn(nejisty, podklady([misto("a")], false), PONDĚLI_ZIMA, async () => {
+    volaniNejiste += 1;
+    return true;
+  });
+  overit(
+    "nejistý výsledek rezervaci zachová a stejný slot znovu neodešle",
+    poNejistem.stav === "doruceniNejiste" &&
+      dokumentUlozeny(nejisty)?.posledniSouhrn?.stav === "rezervovano" &&
+      opakovaniNejiste.stav === "jizObsadeno" &&
+      volaniNejiste === 1,
+  );
+
+  const vyjimka = pamet(brezenUlozeny());
+  let volaniVyjimky = 0;
+  const poVyjimce = await vyhodnotitSouhrn(vyjimka, podklady([misto("a")], false), PONDĚLI_ZIMA, async () => {
+    volaniVyjimky += 1;
+    throw new Error("pokus o doručení skončil výjimkou");
+  });
+  const opakovaniVyjimky = await vyhodnotitSouhrn(vyjimka, podklady([misto("a")], false), PONDĚLI_ZIMA, async () => {
+    volaniVyjimky += 1;
+    return true;
+  });
+  overit(
+    "výjimka po pokusu rezervaci zachová a stejný slot znovu neodešle",
+    poVyjimce.stav === "doruceniNejiste" &&
+      dokumentUlozeny(vyjimka)?.posledniSouhrn?.stav === "rezervovano" &&
+      opakovaniVyjimky.stav === "jizObsadeno" &&
+      volaniVyjimky === 1,
+  );
+
+  overit("chybějící odběr je jisté neodeslání", jeJisteNeodeslanoPredPokusem({ nacteno: true, aktivni: true, platnaSubscription: false }));
+  overit("vypnutý odběr je jisté neodeslání", jeJisteNeodeslanoPredPokusem({ nacteno: true, aktivni: false, platnaSubscription: true }));
+  overit("nenačtený odběr je jisté neodeslání", jeJisteNeodeslanoPredPokusem({ nacteno: false, aktivni: true, platnaSubscription: true }));
+  overit(
+    "platný aktivní odběr se smí předat odesílači",
+    jeJisteNeodeslanoPredPokusem({ nacteno: true, aktivni: true, platnaSubscription: true }) === false,
+  );
+  overit("úspěch odesílače je doručení", klasifikovatVysledekKulturnihoOdeslani({ uspech: true }) === true);
+  overit(
+    "chybějící klíč před pokusem je jisté neodeslání",
+    klasifikovatVysledekKulturnihoOdeslani({ uspech: false, chyba: CHYBA_VAPID_PRED_ODESLANIM }) === false,
+  );
+  overit(
+    "odmítnutá subscription je jisté neodeslání",
+    klasifikovatVysledekKulturnihoOdeslani({ uspech: false, chyba: "Subscription už není platná.", statusCode: 404 }) === false &&
+      klasifikovatVysledekKulturnihoOdeslani({ uspech: false, chyba: "Subscription už není platná.", statusCode: 410 }) === false,
+  );
+  overit(
+    "nerozlišený neúspěch odesílače je nejistý",
+    klasifikovatVysledekKulturnihoOdeslani({ uspech: false, chyba: "Upozornění se nepodařilo odeslat." }) === "nejiste" &&
+      klasifikovatVysledekKulturnihoOdeslani({ uspech: false, chyba: "Upozornění se nepodařilo odeslat.", statusCode: 500 }) === "nejiste",
+  );
+
   const poskozeny = pamet({ stav: "neplatny", etag: "e-poskozeny" });
   let poskozeni = 0;
   const neposlany = await vyhodnotitSouhrn(poskozeny, podklady([misto("a")], false), PONDĚLI_ZIMA, async () => {
@@ -367,15 +430,66 @@ async function overitSouhrn() {
   const souhrn = readFileSync(join(koren, "src/lib/na-kole/upozorneni/souhrn.ts"), "utf8");
   const slozka = textSlozky(join(koren, "src/lib/na-kole/upozorneni"));
   const vercel = readFileSync(join(koren, "vercel.json"), "utf8");
+  const odesilac = readFileSync(join(koren, "src/lib/brana/admin/odeslat-brana-web-push.ts"), "utf8");
+  const cestaPlanu = readFileSync(join(koren, "src/app/api/na-kole/pozornost/souhrn/route.ts"), "utf8");
+  const plan = JSON.parse(vercel) as { crons: { path: string; schedule: string }[] };
+  const kulturni = plan.crons.filter((radek) => radek.path.startsWith("/api/brana/"));
+  const souhrnove = plan.crons.filter((radek) => radek.path === "/api/na-kole/pozornost/souhrn");
+  const get = cestaPlanu.slice(cestaPlanu.indexOf("export async function GET"));
+  const bran = get.indexOf("if (!jeNaKoleProdukcniBeh())");
+  const doruceniPlanu = cestaPlanu.slice(
+    cestaPlanu.indexOf("async function dorucitSouhrn"),
+    cestaPlanu.indexOf("export async function GET"),
+  );
   overit(
     "souhrn nevolá push, cron ani kulturní odeslání",
-    !slozka.includes("web-push") && !slozka.includes("odeslatBranaWebPush") && !souhrn.includes("cron") && !vercel.includes("na-kole"),
+    !slozka.includes("web-push") && !slozka.includes("odeslatBranaWebPush") && !souhrn.includes("cron"),
   );
   overit(
-    "rozhodnutí není napojené na produkční cestu",
-    !textSlozky(join(koren, "src/app/api")).includes("vyhodnotitSouhrn") &&
-      !textSlozky(join(koren, "src/lib/brana")).includes("vyhodnotitSouhrn"),
+    "chráněná cesta je jediný volající a kulturní knihovna souhrn nezná",
+    textSlozky(join(koren, "src/app/api")).includes("vyhodnotitSouhrn") &&
+      cestaPlanu.includes("vyhodnotitSouhrn") &&
+      !textSlozky(join(koren, "src/lib/brana")).includes("vyhodnotitSouhrn") &&
+      !cestaPlanu.includes("casovy-plan"),
   );
+  overit(
+    "kulturní crony zůstaly a souhrn má jen pondělí a čtvrtek v 7:00 a 8:00 UTC",
+    plan.crons.length === 24 &&
+      kulturni.length === 22 &&
+      kulturni.filter((radek) => radek.path === "/api/brana/casovy-plan").map((radek) => radek.schedule).join(",") === "0 7 * * *,0 8 * * *" &&
+      kulturni.filter((radek) => radek.path === "/api/brana/atmosfera/casovy-plan").length === 20 &&
+      souhrnove.map((radek) => radek.schedule).join(",") === "0 7 * * 1,4,0 8 * * 1,4",
+  );
+  overit(
+    "Preview skončí před úložištěm a společným odběrem",
+    bran >= 0 &&
+      bran < get.indexOf("nacistPodkladySouhrnu") &&
+      bran < get.indexOf("vytvoritBlobUpozorneniProSpravu") &&
+      bran < get.indexOf("vyhodnotitSouhrn") &&
+      get.includes("status: 404") &&
+      !cestaPlanu.includes("nacistUpozorneniNastaveni("),
+  );
+  overit(
+    "chybějící odběr se k odesílači nedostane a nerozlišený výsledek zůstane nejistý",
+    doruceniPlanu.indexOf("jeJisteNeodeslanoPredPokusem") < doruceniPlanu.indexOf("odeslatBranaWebPush") &&
+      doruceniPlanu.indexOf("return false") < doruceniPlanu.indexOf("odeslatBranaWebPush") &&
+      doruceniPlanu.includes('return "nejiste"') &&
+      odesilac.includes(CHYBA_VAPID_PRED_ODESLANIM) &&
+      odesilac.includes("statusCode === 404") &&
+      odesilac.includes("statusCode === 410"),
+  );
+  const puvodniEnv = process.env.VERCEL_ENV;
+  const puvodniVetev = process.env.VERCEL_GIT_COMMIT_REF;
+  process.env.VERCEL_ENV = "preview";
+  process.env.VERCEL_GIT_COMMIT_REF = "na-kole-etapa-1";
+  const nahledNeniProdukce = jeNaKoleProdukcniBeh() === false;
+  process.env.VERCEL_ENV = "production";
+  const produkceJeProdukce = jeNaKoleProdukcniBeh() === true;
+  if (puvodniEnv === undefined) delete process.env.VERCEL_ENV;
+  else process.env.VERCEL_ENV = puvodniEnv;
+  if (puvodniVetev === undefined) delete process.env.VERCEL_GIT_COMMIT_REF;
+  else process.env.VERCEL_GIT_COMMIT_REF = puvodniVetev;
+  overit("chráněný náhled neotevře produkční běh a produkce ano", nahledNeniProdukce && produkceJeProdukce);
 }
 
 overitSouhrn()

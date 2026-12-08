@@ -87,6 +87,14 @@
     {
       "path": "/api/brana/atmosfera/casovy-plan",
       "schedule": "0 23 * * *"
+    },
+    {
+      "path": "/api/na-kole/pozornost/souhrn",
+      "schedule": "0 7 * * 1,4"
+    },
+    {
+      "path": "/api/na-kole/pozornost/souhrn",
+      "schedule": "0 8 * * 1,4"
     }
   ]
 }
