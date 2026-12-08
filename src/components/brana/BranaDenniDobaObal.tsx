@@ -43,6 +43,8 @@ type BranaDenniDobaObalProps = {
   pozvankaProlnuti?: PozvankaProlnuti | null;
   children?: ReactNode;
   desktopPanel?: ReactNode;
+  /** Jen chráněné Preview. Výchozí zavřený směr hlavičky. */
+  smerNaKoleOtevreny?: boolean;
 };
 
 function nastavThemeColor() {
@@ -70,6 +72,7 @@ export function BranaDenniDobaObal({
   pozvankaProlnuti = null,
   children,
   desktopPanel,
+  smerNaKoleOtevreny = false,
 }: BranaDenniDobaObalProps) {
   const [nocRezim, setNocRezim] = useState(vychoziNocRezim);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -134,6 +137,7 @@ export function BranaDenniDobaObal({
                 vychoziViditelneAkciNaVikend={vychoziViditelneAkciNaVikend}
                 vztahPocet={vztahPocet}
                 pozvankaProlnuti={pozvankaProlnuti}
+                smerNaKoleOtevreny={smerNaKoleOtevreny}
               />
             )}
             <BranaVyzvaPlocha nocRezim={nocRezim} />

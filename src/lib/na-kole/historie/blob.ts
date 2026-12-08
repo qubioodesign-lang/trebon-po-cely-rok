@@ -3,7 +3,7 @@ import "server-only";
 import { unstable_noStore as noStore } from "next/cache";
 import { BlobNotFoundError, BlobPreconditionFailedError, get, head, put } from "@/lib/blob-sit";
 import { jeAdminPrihlasen } from "@/lib/autentizace";
-import { jeNaKoleTestovaciBeh } from "@/lib/na-kole/pojistka-blob";
+import { jeNaKoleTestovaciBeh, volbySoukromehoUlozisteNaKole } from "@/lib/na-kole/pojistka-blob";
 import {
   NA_KOLE_CESTA_HISTORIE,
   parsovatNaKoleHistorii,
@@ -15,9 +15,10 @@ import { etagZDukazuStazeni } from "./dukaz";
 import { pripojitZaznamHistorie, provestVyprazdneniHistorie, type VysledekVyprazdneniHistorie } from "./smycka";
 
 /**
- * Soukromý archiv historie v testovacím úložišti.
- * Mimo testovací běh větve na-kole-etapa-1 síť nevolá.
- * Pojistka pustí jen brana-na-kole-test. Token se sem nepředává.
+ * Soukromý archiv historie.
+ * Prohlížení a stažení berou volby ze společné funkce a nic nezapisují.
+ * Vyprázdnění zůstává v testovacím běhu.
+ * Připisování pro správu míst bere volby ze společné funkce.
  */
 
 class HistorieMimoTestError extends Error {
@@ -103,7 +104,7 @@ async function ulozitDoTestovacihoUloziste(
 
 /** Čtení pro záložku Záloha a stažení. Nezakládá ani nepřepisuje soubor. */
 export async function nacistNaKoleHistoriiProZobrazeni(): Promise<CteniNaKoleHistorie> {
-  return nacistZTestovacihoUloziste();
+  return nacistHistoriiDleProstredi();
 }
 
 /**
@@ -146,5 +147,86 @@ export async function vyprazdnitNaKoleHistorii(dukaz: string): Promise<VysledekV
     );
   } catch {
     return { stav: "odmitnuto", duvod: "nedostupne" };
+  }
+}
+
+/** Správa podle společných voleb. */
+async function nacistHistoriiDleProstredi(): Promise<CteniNaKoleHistorie> {
+  noStore();
+  let volby: ReturnType<typeof volbySoukromehoUlozisteNaKole>;
+  try {
+    volby = volbySoukromehoUlozisteNaKole();
+  } catch {
+    return { stav: "nedostupne" };
+  }
+
+  let etag: string;
+  try {
+    const meta = await head(NA_KOLE_CESTA_HISTORIE, volby);
+    if (typeof meta.etag !== "string" || meta.etag.trim() === "") return { stav: "nedostupne" };
+    etag = meta.etag;
+  } catch (error) {
+    if (error instanceof BlobNotFoundError) return { stav: "neexistuje" };
+    return { stav: "nedostupne" };
+  }
+
+  try {
+    const vysledek = await get(NA_KOLE_CESTA_HISTORIE, { ...volby, useCache: false });
+    if (vysledek === null || !vysledek.stream) return { stav: "nedostupne" };
+    const text = await new Response(vysledek.stream).text();
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(text) as unknown;
+    } catch {
+      return { stav: "neplatny" };
+    }
+    const archiv = parsovatNaKoleHistorii(parsed);
+    if (!archiv) return { stav: "neplatny" };
+    return {
+      stav: "platny",
+      archiv,
+      etag,
+      velikostBajtu: new TextEncoder().encode(text).length,
+    };
+  } catch (error) {
+    if (error instanceof BlobNotFoundError) return { stav: "nedostupne" };
+    return { stav: "nedostupne" };
+  }
+}
+
+async function ulozitHistoriiDleProstredi(
+  archiv: NaKoleArchivHistorie,
+  etag: string | null,
+): Promise<void> {
+  noStore();
+  const volby = volbySoukromehoUlozisteNaKole();
+  await put(NA_KOLE_CESTA_HISTORIE, JSON.stringify(archiv), {
+    ...volby,
+    addRandomSuffix: false,
+    allowOverwrite: etag !== null,
+    contentType: "application/json",
+    cacheControlMaxAge: 0,
+    ...(etag !== null ? { ifMatch: etag } : {}),
+  });
+}
+
+/**
+ * Připíše záznam správy míst až po potvrzeném zápisu místa.
+ * Neúspěch vrací selhání a uložené místo nechává být.
+ */
+export async function zaznamenatNaKoleHistoriiProSpravu(
+  zaznam: NaKoleZaznamHistorie,
+): Promise<"zapsano" | "selhalo"> {
+  try {
+    return await pripojitZaznamHistorie(
+      {
+        nacist: nacistHistoriiDleProstredi,
+        ulozit: ulozitHistoriiDleProstredi,
+        jeKonflikt: jeKonfliktZapisu,
+      },
+      zaznam,
+    );
+  } catch {
+    return "selhalo";
   }
 }

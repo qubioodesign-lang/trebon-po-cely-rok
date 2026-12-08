@@ -30,6 +30,7 @@ import {
 import { BranaSwipeObsah, pripravitBranaListovani } from "./BranaSwipeObsah";
 import { BranaIkonaObalka } from "./BranaIkony";
 import { BranaTlacitkoSdileni } from "./BranaTlacitkoSdileni";
+import { BranaPrepinacCasti, odkazNaKoleVHlavicce } from "./BranaPrepinacCasti";
 import { BranaTextAktualizace, BranaAktualizaceProvider } from "./BranaTextAktualizace";
 import {
   odkazNaTrebonSPolozkou,
@@ -86,6 +87,8 @@ type BranaObrazovkaProps = {
   vztahPocet?: number | null;
   /** null = jen stálý řádek, bez parametru polozka. */
   pozvankaProlnuti?: PozvankaProlnuti | null;
+  /** Jen chráněné Preview. Mimo něj směr Na kole v hlavičce cíl nemá. */
+  smerNaKoleOtevreny?: boolean;
 };
 
 function kotvaScrollProStranku(
@@ -173,6 +176,7 @@ export function BranaObrazovka({
   vychoziViditelneAkciNaVikend = false,
   vztahPocet = null,
   pozvankaProlnuti = null,
+  smerNaKoleOtevreny = false,
 }: BranaObrazovkaProps) {
   const pohled = aktivniStranka;
   const data = dataProp ?? nactiBranaSdilenaPohledovaData();
@@ -355,17 +359,12 @@ export function BranaObrazovka({
           </div>
         </header>
 
-        <section className="brana-kotva-blok" aria-label="Kotva dne">
-          <div className="brana-kotva-radek">
-            <span className="brana-kotva-ikona" aria-hidden />
-            <p className="brana-kotva-text">
-              <BranaTextAktualizace />
-            </p>
-            <span className="brana-kotva-ikona" aria-hidden />
-          </div>
-        </section>
-
-        <p className="brana-datum">{formatDenDatum(dnesVPraze())}</p>
+        <BranaPrepinacCasti
+          datum={formatDenDatum(dnesVPraze())}
+          aktivni="mesto"
+          odkazMesta={null}
+          odkazKola={odkazNaKoleVHlavicce(smerNaKoleOtevreny)}
+        />
 
         <nav className="brana-navigace" aria-label="Období">
           {navigace.map((polozka) => (

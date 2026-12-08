@@ -1,19 +1,19 @@
 import "server-only";
 
 import { jeAdminPrihlasen } from "@/lib/autentizace";
-import { zaznamenatNaKoleHistorii } from "@/lib/na-kole/historie/blob";
+import { zaznamenatNaKoleHistoriiProSpravu } from "@/lib/na-kole/historie/blob";
 import type { NaKoleMisto } from "@/lib/na-kole/model";
-import { jeNaKoleTestovaciBeh } from "@/lib/na-kole/pojistka-blob";
+import { jeNaKoleTestovaciBeh, prostrediNaKole } from "@/lib/na-kole/pojistka-blob";
 import { nahodnyKlic } from "@/lib/na-kole/spoluprace/nahoda";
-import { vytvoritBlobSpoluprace } from "@/lib/na-kole/spoluprace/blob";
+import { vytvoritBlobSpolupraceProSpravu } from "@/lib/na-kole/spoluprace/blob";
 import {
   odstranitMistoAZneplatnitOdkazy,
   zalozitMistoSNovymZivotem,
 } from "@/lib/na-kole/spoluprace/zivot-mista";
 import {
-  nacistUlozenyNaKoleDokument,
-  ulozitNaKolePrikaz,
-  vytvoritBlobUlozisteNaKole,
+  nacistDokumentMistProSpravu,
+  ulozitNaKolePrikazProSpravu,
+  vytvoritBlobUlozisteNaKoleProSpravu,
 } from "@/lib/na-kole/uloziste/blob";
 import { prikazNahraditMisto, prikazZmenitVyber } from "@/lib/na-kole/uloziste/prikazy";
 import type { NaKoleAkceVyberu } from "@/lib/na-kole/vyber";
@@ -30,9 +30,9 @@ export type VysledekCteniMist = NacteniNaKoleDokumentu | OdmitnutyPristupAdmin |
   hlaska: string;
 };
 
-async function vTestu<T>(operace: () => Promise<T>): Promise<T | OdmitnutyPristupAdmin | { stav: "nedostupne"; hlaska: string }> {
+async function vPovolenemBehu<T>(operace: () => Promise<T>): Promise<T | OdmitnutyPristupAdmin | { stav: "nedostupne"; hlaska: string }> {
   return jenProSpravce(jeAdminPrihlasen, async () => {
-    if (!jeNaKoleTestovaciBeh()) {
+    if (!jeNaKoleTestovaciBeh() && prostrediNaKole() !== "produkce") {
       return { stav: "nedostupne", hlaska: MIMO_TEST };
     }
     return operace();
@@ -40,18 +40,23 @@ async function vTestu<T>(operace: () => Promise<T>): Promise<T | OdmitnutyPristu
 }
 
 export async function nacistMistaProSpravu(): Promise<VysledekCteniMist> {
-  return vTestu(() => nacistUlozenyNaKoleDokument());
+  return vPovolenemBehu(() => nacistDokumentMistProSpravu());
 }
 
 export async function ulozitNoveMisto(
   misto: NaKoleMisto,
 ): Promise<VysledekNaKoleZapisu | OdmitnutyPristupAdmin | { stav: "nedostupne"; hlaska: string }> {
-  return vTestu(() =>
-    zalozitMistoSNovymZivotem(vytvoritBlobUlozisteNaKole(), vytvoritBlobSpoluprace(), misto, {
-      generace: nahodnyKlic,
-      ted: () => new Date().toISOString(),
-      historie: { zaznamenat: zaznamenatNaKoleHistorii },
-    }),
+  return vPovolenemBehu(() =>
+    zalozitMistoSNovymZivotem(
+      vytvoritBlobUlozisteNaKoleProSpravu(),
+      vytvoritBlobSpolupraceProSpravu(),
+      misto,
+      {
+        generace: nahodnyKlic,
+        ted: () => new Date().toISOString(),
+        historie: { zaznamenat: zaznamenatNaKoleHistoriiProSpravu },
+      },
+    ),
   );
 }
 
@@ -59,24 +64,29 @@ export async function ulozitUpravuMista(
   puvodni: NaKoleMisto,
   nove: NaKoleMisto,
 ): Promise<VysledekNaKoleZapisu | OdmitnutyPristupAdmin | { stav: "nedostupne"; hlaska: string }> {
-  return vTestu(() => ulozitNaKolePrikaz(prikazNahraditMisto(puvodni.id, puvodni, nove)));
+  return vPovolenemBehu(() => ulozitNaKolePrikazProSpravu(prikazNahraditMisto(puvodni.id, puvodni, nove)));
 }
 
 export async function ulozitZmenuVyberu(
   id: string,
   akce: NaKoleAkceVyberu,
 ): Promise<VysledekNaKoleZapisu | OdmitnutyPristupAdmin | { stav: "nedostupne"; hlaska: string }> {
-  return vTestu(() => ulozitNaKolePrikaz(prikazZmenitVyber(id, akce)));
+  return vPovolenemBehu(() => ulozitNaKolePrikazProSpravu(prikazZmenitVyber(id, akce)));
 }
 
 export async function odstranitMisto(
   puvodni: NaKoleMisto,
 ): Promise<VysledekNaKoleZapisu | OdmitnutyPristupAdmin | { stav: "nedostupne"; hlaska: string }> {
-  return vTestu(() =>
-    odstranitMistoAZneplatnitOdkazy(vytvoritBlobUlozisteNaKole(), vytvoritBlobSpoluprace(), puvodni, {
-      ted: () => new Date().toISOString(),
-      historie: { zaznamenat: zaznamenatNaKoleHistorii },
-    }),
+  return vPovolenemBehu(() =>
+    odstranitMistoAZneplatnitOdkazy(
+      vytvoritBlobUlozisteNaKoleProSpravu(),
+      vytvoritBlobSpolupraceProSpravu(),
+      puvodni,
+      {
+        ted: () => new Date().toISOString(),
+        historie: { zaznamenat: zaznamenatNaKoleHistoriiProSpravu },
+      },
+    ),
   );
 }
 

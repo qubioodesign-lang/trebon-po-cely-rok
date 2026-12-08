@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { NaKoleVerejneMisto } from "@/lib/na-kole/model/verejny-pohled";
-import { nacistUlozenyNaKoleDokument } from "@/lib/na-kole/uloziste/blob";
+import { nacistDokumentMistProVerejneCteni } from "@/lib/na-kole/uloziste/blob";
 import { vysledekVerejnehoCteni, type VysledekVerejnehoCteni } from "@/lib/na-kole/vyhodnoceni";
 
 export type NacteniVerejnehoNaKole =
@@ -15,7 +15,7 @@ export type NacteniVerejnehoNaKole =
 
 /** Veřejné čtení dokumentu. Nezapisuje a při chybě nevrací ukázková místa. */
 export async function nacistVerejnyDokumentNaKole(): Promise<NacteniVerejnehoNaKole> {
-  const cteni = await nacistUlozenyNaKoleDokument();
+  const cteni = await nacistDokumentMistProVerejneCteni();
   if (cteni.stav !== "platny") {
     const vysledek = vysledekVerejnehoCteni(cteni.stav, null);
     if (vysledek.stav === "chyba") return vysledek;

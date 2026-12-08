@@ -22,6 +22,13 @@ import {
 } from "../src/lib/na-kole/historie/archiv";
 import { etagZDukazuStazeni, vydatDukazStazeni } from "../src/lib/na-kole/historie/dukaz";
 import {
+  NA_KOLE_PRODUKCNI_ULOZISTE,
+  NA_KOLE_TESTOVACI_ULOZISTE,
+  NA_KOLE_TESTOVACI_VETEV,
+  uplatnitPojistkuVolby,
+  volbySoukromehoUlozisteNaKole,
+} from "../src/lib/na-kole/pojistka-blob";
+import {
   pripojitZaznamHistorie,
   provestVyprazdneniHistorie,
   type NaKoleHistorieIo,
@@ -593,6 +600,37 @@ async function hlavni(): Promise<void> {
       pametBezeZapisu.zapisu() === 0 &&
       pametBezeZapisu.archiv()?.zaznamy.length === 1,
   );
+  const pametChybejici = pametHistorie(null);
+  const cteniChybi = await pametChybejici.io.nacist();
+  const teloChybi = jsonKeStazeniHistorie(cteniChybi);
+  const prehledChybi = prehledZCteniHistorie(cteniChybi);
+  overit(
+    "chybějící archiv je prázdný přehled a prázdné stažení a počet zápisů je nula",
+    cteniChybi.stav === "neexistuje" &&
+      teloChybi.ok &&
+      teloChybi.telo === JSON.stringify(prazdnyArchivHistorie()) &&
+      prehledChybi.stav === "prazdny" &&
+      prehledChybi.pocet === 0 &&
+      pametChybejici.zapisu() === 0,
+  );
+  const pametNeplatnehoCteni = pametHistorie("neplatny");
+  const cteniNeplatne = await pametNeplatnehoCteni.io.nacist();
+  const teloNeplatne = jsonKeStazeniHistorie(cteniNeplatne);
+  overit(
+    "neplatný archiv se nevydá jako prázdný a počet zápisů je nula",
+    cteniNeplatne.stav === "neplatny" &&
+      !teloNeplatne.ok &&
+      prehledZCteniHistorie(cteniNeplatne).stav === "chyba" &&
+      pametNeplatnehoCteni.zapisu() === 0,
+  );
+  const teloNedostupne = jsonKeStazeniHistorie({ stav: "nedostupne" });
+  overit(
+    "nedostupné úložiště není chybějící dokument a počet zápisů je nula",
+    !teloNedostupne.ok &&
+      prehledZCteniHistorie({ stav: "nedostupne" }).stav === "chyba" &&
+      prehledZCteniHistorie({ stav: "neexistuje" }).stav === "prazdny" &&
+      pametChybejici.zapisu() === 0,
+  );
   const dukaz = vydatDukazStazeni("1");
   overit(
     "důkaz patří jen staženému etagu",
@@ -804,6 +842,159 @@ async function hlavni(): Promise<void> {
     "nový záznam Učení interní lokalitu udrží",
     archivLokality?.zaznamy[0]?.misto.interniLokalita === "Lutová",
   );
+
+  const rezHistorie = blob.indexOf("/** Správa podle společných voleb. */");
+  const starsiHistorie = blob.slice(0, rezHistorie);
+  const spravaHistorie = blob.slice(rezHistorie);
+  const cteniSpravy = spravaHistorie.slice(
+    spravaHistorie.indexOf("async function nacistHistoriiDleProstredi"),
+    spravaHistorie.indexOf("async function ulozitHistoriiDleProstredi"),
+  );
+  const zobrazeni = blob.slice(
+    blob.indexOf("export async function nacistNaKoleHistoriiProZobrazeni"),
+    blob.indexOf("export async function zaznamenatNaKoleHistorii("),
+  );
+  const vyprazdneniZdroj = blob.slice(
+    blob.indexOf("export async function vyprazdnitNaKoleHistorii"),
+    blob.indexOf("/** Správa podle společných voleb. */"),
+  );
+  const prihlaseni = route.indexOf("await jeAdminPrihlasen()");
+  const prostredi = route.indexOf("prostrediNaKole()");
+  const poradiNacteni = route.indexOf("nacistNaKoleHistoriiProZobrazeni()");
+  const zalohaMist = readFileSync(join(koren, "src/lib/na-kole/zaloha/sit.ts"), "utf8");
+  const zalohaSpoluprace = readFileSync(join(koren, "src/lib/na-kole/zaloha-spoluprace/sit.ts"), "utf8");
+  overit(
+    "zdroj čtení historie nezapisuje a stažení jde přes společné volby",
+    rezHistorie > 0 &&
+      zobrazeni.includes("return nacistHistoriiDleProstredi()") &&
+      !zobrazeni.includes("put(") &&
+      !zobrazeni.includes("ulozitDoTestovacihoUloziste") &&
+      cteniSpravy.indexOf("volbySoukromehoUlozisteNaKole()") < cteniSpravy.indexOf("head(") &&
+      cteniSpravy.indexOf("head(") < cteniSpravy.indexOf("get(") &&
+      cteniSpravy.includes("BlobNotFoundError") &&
+      !cteniSpravy.includes("put(") &&
+      !cteniSpravy.includes("del(") &&
+      !starsiHistorie.includes("volbySoukromehoUlozisteNaKole()"),
+  );
+  overit(
+    "zdroj stažení nic nezapisuje, přihlášení je první a důkaz zůstává",
+    prihlaseni >= 0 &&
+      prihlaseni < prostredi &&
+      prostredi < poradiNacteni &&
+      route.includes("jeNaKoleTestovaciBeh()") &&
+      route.includes('prostrediNaKole() !== "produkce"') &&
+      route.includes("jsonKeStazeniHistorie") &&
+      route.includes('cteni.stav === "platny" && cteni.archiv.zaznamy.length > 0') &&
+      route.includes("vydatDukazStazeni") &&
+      route.includes("X-Na-Kole-Historie-Dukaz") &&
+      !route.includes("put(") &&
+      !route.includes("del(") &&
+      !route.includes("vyprazdnitNaKoleHistorii"),
+  );
+  overit(
+    "zdroj vyprázdnění zůstává jen v testovacím běhu",
+    vyprazdneniZdroj.includes("jeAdminPrihlasen") &&
+      vyprazdneniZdroj.indexOf("jeAdminPrihlasen") < vyprazdneniZdroj.indexOf("jeNaKoleTestovaciBeh()") &&
+      vyprazdneniZdroj.includes("ulozitDoTestovacihoUloziste") &&
+      vyprazdneniZdroj.includes("nacistZTestovacihoUloziste") &&
+      !vyprazdneniZdroj.includes("nacistHistoriiDleProstredi") &&
+      !vyprazdneniZdroj.includes("ulozitHistoriiDleProstredi") &&
+      !vyprazdneniZdroj.includes("volbySoukromehoUlozisteNaKole()"),
+  );
+  overit(
+    "zdroj záloh čtení historie nevolá",
+    !zalohaMist.includes("nacistNaKoleHistoriiProZobrazeni") &&
+      !zalohaMist.includes("nacistHistoriiDleProstredi") &&
+      !zalohaMist.includes("volbySoukromehoUlozisteNaKole") &&
+      zalohaMist.includes("jeNaKoleTestovaciBeh()") &&
+      !zalohaSpoluprace.includes("nacistNaKoleHistoriiProZobrazeni") &&
+      !zalohaSpoluprace.includes("volbySoukromehoUlozisteNaKole") &&
+      zalohaSpoluprace.includes("jeNaKoleTestovaciBeh()"),
+  );
+  await overitVolbyHistorie();
+}
+
+const TOKEN_PRODUKCE = `vercel_blob_rw_${NA_KOLE_PRODUKCNI_ULOZISTE}_pouzeProTest`;
+const TOKEN_KULTURNI = "vercel_blob_rw_8l4CDeJsxUEt11AJ_pouzeProTest";
+const KULTURNI_ID = "8l4CDeJsxUEt11AJ";
+
+async function overitVolbyHistorie() {
+  const puvodni = new Map<string, string | undefined>();
+  const klice = [
+    "VERCEL_ENV",
+    "VERCEL_GIT_COMMIT_REF",
+    "VERCEL_OIDC_TOKEN",
+    "NA_KOLE_PROD_STORE_ID",
+    "NA_KOLE_PROD_READ_WRITE_TOKEN",
+    "BLOB_READ_WRITE_TOKEN",
+    "BLOB_STORE_ID",
+  ] as const;
+  for (const klic of klice) puvodni.set(klic, process.env[klic]);
+  const smazat = () => {
+    for (const klic of klice) delete process.env[klic];
+  };
+  const zastavit = (nazev: string, operace: () => void) => {
+    try {
+      operace();
+      overit(nazev, false);
+    } catch {
+      overit(nazev, true);
+    }
+  };
+  try {
+    smazat();
+    process.env.VERCEL_ENV = "production";
+    process.env.NA_KOLE_PROD_STORE_ID = NA_KOLE_PRODUKCNI_ULOZISTE;
+    process.env.NA_KOLE_PROD_READ_WRITE_TOKEN = TOKEN_PRODUKCE;
+    process.env.BLOB_READ_WRITE_TOKEN = TOKEN_KULTURNI;
+    process.env.BLOB_STORE_ID = KULTURNI_ID;
+    const produkce = volbySoukromehoUlozisteNaKole();
+    const poProdukci = uplatnitPojistkuVolby(produkce) as { storeId?: string; token?: string };
+    overit(
+      "produkční čtení historie míří na vlastní úložiště a ne na kulturní",
+      produkce.storeId === NA_KOLE_PRODUKCNI_ULOZISTE &&
+        produkce.token === TOKEN_PRODUKCE &&
+        poProdukci.storeId === NA_KOLE_PRODUKCNI_ULOZISTE &&
+        poProdukci.token === TOKEN_PRODUKCE &&
+        !JSON.stringify(poProdukci).includes(KULTURNI_ID),
+    );
+    smazat();
+    process.env.VERCEL_ENV = "production";
+    process.env.NA_KOLE_PROD_STORE_ID = NA_KOLE_PRODUKCNI_ULOZISTE;
+    zastavit("chybějící token historie volby nevrátí", () => {
+      volbySoukromehoUlozisteNaKole();
+    });
+    process.env.NA_KOLE_PROD_READ_WRITE_TOKEN = TOKEN_KULTURNI;
+    zastavit("kulturní token historie volby nevrátí", () => {
+      volbySoukromehoUlozisteNaKole();
+    });
+    smazat();
+    process.env.VERCEL_ENV = "preview";
+    process.env.VERCEL_GIT_COMMIT_REF = NA_KOLE_TESTOVACI_VETEV;
+    process.env.VERCEL_OIDC_TOKEN = "oidc-pro-test";
+    process.env.NA_KOLE_PROD_STORE_ID = NA_KOLE_PRODUKCNI_ULOZISTE;
+    process.env.NA_KOLE_PROD_READ_WRITE_TOKEN = TOKEN_PRODUKCE;
+    process.env.BLOB_READ_WRITE_TOKEN = TOKEN_KULTURNI;
+    process.env.BLOB_STORE_ID = KULTURNI_ID;
+    const nahled = volbySoukromehoUlozisteNaKole();
+    const poNahledu = uplatnitPojistkuVolby(nahled) as { storeId?: string; token?: string; access?: string };
+    overit(
+      "náhled historie zůstane v testovacím úložišti",
+      nahled.access === "private" &&
+        nahled.token === undefined &&
+        nahled.storeId === undefined &&
+        poNahledu.storeId === NA_KOLE_TESTOVACI_ULOZISTE &&
+        poNahledu.token === undefined &&
+        !JSON.stringify(nahled).includes(NA_KOLE_PRODUKCNI_ULOZISTE) &&
+        !JSON.stringify(poNahledu).includes(KULTURNI_ID) &&
+        !JSON.stringify(poNahledu).includes(NA_KOLE_PRODUKCNI_ULOZISTE),
+    );
+  } finally {
+    for (const [klic, hodnota] of puvodni) {
+      if (hodnota === undefined) delete process.env[klic];
+      else process.env[klic] = hodnota;
+    }
+  }
 }
 
 hlavni().catch((chyba: unknown) => {

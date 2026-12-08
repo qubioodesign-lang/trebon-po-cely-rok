@@ -2,8 +2,8 @@ import "server-only";
 
 import { jeAdminPrihlasen } from "@/lib/autentizace";
 import { jenProSpravce, type OdmitnutyPristupAdmin } from "@/lib/na-kole/admin/pristup";
-import { jeNaKoleTestovaciBeh } from "@/lib/na-kole/pojistka-blob";
-import { vytvoritBlobUpozorneni } from "./blob";
+import { jeNaKoleTestovaciBeh, prostrediNaKole } from "@/lib/na-kole/pojistka-blob";
+import { vytvoritBlobUpozorneniProSpravu } from "./blob";
 import {
   terminProVypocet,
   ulozitTermin,
@@ -16,16 +16,18 @@ const MIMO_TEST = "Nastavení upozornění NA KOLE je dostupné jen v testovací
 
 type MimoTest = { stav: "nedostupne"; hlaska: string };
 
-async function vTestu<T>(operace: () => Promise<T>): Promise<T | OdmitnutyPristupAdmin | MimoTest> {
+async function vPovolenemBehu<T>(operace: () => Promise<T>): Promise<T | OdmitnutyPristupAdmin | MimoTest> {
   return jenProSpravce(jeAdminPrihlasen, async () => {
-    if (!jeNaKoleTestovaciBeh()) return { stav: "nedostupne", hlaska: MIMO_TEST };
+    if (!jeNaKoleTestovaciBeh() && prostrediNaKole() !== "produkce") {
+      return { stav: "nedostupne", hlaska: MIMO_TEST };
+    }
     return operace();
   });
 }
 
 export async function nacistUpozorneniProSpravu(): Promise<CteniUpozorneni | OdmitnutyPristupAdmin | MimoTest> {
-  return vTestu(async () => {
-    const cteni = await vytvoritBlobUpozorneni().nacist();
+  return vPovolenemBehu(async () => {
+    const cteni = await vytvoritBlobUpozorneniProSpravu().nacist();
     return cteni;
   });
 }
@@ -41,5 +43,5 @@ export async function ulozitTerminProSpravu(
   den: number,
   ocekavanyEtag: string | null,
 ): Promise<VysledekUlozeniTerminu | OdmitnutyPristupAdmin | MimoTest> {
-  return vTestu(() => ulozitTermin(vytvoritBlobUpozorneni(), mesic, den, ocekavanyEtag));
+  return vPovolenemBehu(() => ulozitTermin(vytvoritBlobUpozorneniProSpravu(), mesic, den, ocekavanyEtag));
 }

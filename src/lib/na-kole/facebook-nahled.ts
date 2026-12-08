@@ -2,13 +2,7 @@ import "server-only";
 
 import { del, list, put } from "@/lib/blob-sit";
 import sharp from "sharp";
-import {
-  maBlobAutentizaciProZapis,
-  pouzivaBlobUloziste,
-  ziskatOidcZHlavicek,
-  ziskatVolbyBlobAsync,
-} from "@/lib/env-blob";
-import { NA_KOLE_FACEBOOK_TESTOVACI_ULOZISTE } from "@/lib/na-kole/pojistka-blob";
+import { volbyVerejnehoUlozisteFacebookNaKole } from "@/lib/na-kole/pojistka-blob";
 import { overitSouborVerejne } from "@/lib/soubory";
 
 /** Veřejné karty NA KOLE. Mimo soukromé dokumenty a mimo kulturní snímky. */
@@ -223,18 +217,46 @@ async function slozitNaKoleFacebookKartu(vstup: Buffer): Promise<Buffer> {
   }
 }
 
-async function volbyVerejneKarty(oidc: string | null) {
-  const volby = await ziskatVolbyBlobAsync(oidc);
-  return {
-    ...volby,
-    access: "public" as const,
-    storeId: NA_KOLE_FACEBOOK_TESTOVACI_ULOZISTE,
-  };
+function hostVerejnehoUloziste(storeId: string): string {
+  return `${storeId.toLowerCase()}.public.blob.vercel-storage.com`;
 }
 
-async function smazatJenTentoNovySoubor(url: string, oidc: string | null): Promise<void> {
+/** Přesná https adresa zvoleného úložiště a očekávané cesty. Podřetězec hostitele nestačí. */
+function jePresnaAdresaKarty(url: string, storeId: string, cesta: string): boolean {
+  if (storeId.trim() === "" || cesta.trim() === "") return false;
+  let parsed: URL;
   try {
-    await del(url, await volbyVerejneKarty(oidc));
+    parsed = new URL(url);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== "https:") return false;
+  if (parsed.username !== "" || parsed.password !== "") return false;
+  if (parsed.port !== "") return false;
+  if (parsed.search !== "" || parsed.hash !== "") return false;
+  if (parsed.hostname !== hostVerejnehoUloziste(storeId)) return false;
+  let cestaZAdresy: string;
+  try {
+    cestaZAdresy = decodeURIComponent(parsed.pathname);
+  } catch {
+    return false;
+  }
+  if (!cestaZAdresy.startsWith("/")) return false;
+  return cestaZAdresy.slice(1) === cesta;
+}
+
+/**
+ * Úklid jen právě ověřené karty v jejím úložišti.
+ * Cizí adresa se jako cíl mazání nepoužije.
+ */
+async function smazatJenOverenouKartu(
+  url: string,
+  volby: ReturnType<typeof volbyVerejnehoUlozisteFacebookNaKole>,
+  cesta: string,
+): Promise<void> {
+  if (!jePresnaAdresaKarty(url, volby.storeId, cesta)) return;
+  try {
+    await del(url, volby);
   } catch {
     // Selhání úklidu nesmí vrátit odkaz.
   }
@@ -242,18 +264,14 @@ async function smazatJenTentoNovySoubor(url: string, oidc: string | null): Promi
 
 /**
  * Uloží širokou kartu a vrátí odkaz až po veřejném ověření.
- * Při chybě smaže jen tento nový soubor. Starší snímky nemění.
+ * Neověřenou, ale přesně vrácenou kartu smaže. Cizí adresa se nemaže.
+ * Selhání put ani úklidu odkaz nevrátí. Starší snímky nemění.
  */
 export async function ulozitNaKoleFacebookNahled(soubor: File): Promise<{
   id: string;
   odkaz: string;
   nahledUrl: string;
 }> {
-  const oidc = await ziskatOidcZHlavicek();
-  if (!pouzivaBlobUloziste() || !maBlobAutentizaciProZapis(oidc)) {
-    throw new Error("Obrázek nelze uložit. Odkaz nebyl vytvořen.");
-  }
-
   if (typeof soubor.size === "number" && soubor.size > MAX_BAJTU) {
     throw new Error("Obrázek je větší než 8 MB. Odkaz nebyl vytvořen.");
   }
@@ -263,23 +281,28 @@ export async function ulozitNaKoleFacebookNahled(soubor: File): Promise<{
   const id = crypto.randomUUID().toLowerCase();
   const cesta = `${NA_KOLE_FACEBOOK_NAHLED_PREFIX}${id}.jpg`;
 
+  let volby: ReturnType<typeof volbyVerejnehoUlozisteFacebookNaKole>;
+  try {
+    volby = volbyVerejnehoUlozisteFacebookNaKole();
+  } catch {
+    throw new Error("Obrázek nelze uložit. Odkaz nebyl vytvořen.");
+  }
+
   const blob = await put(cesta, karta, {
-    ...(await volbyVerejneKarty(oidc)),
+    ...volby,
     addRandomSuffix: false,
     allowOverwrite: false,
     contentType: "image/jpeg",
   });
 
-  const host = `${NA_KOLE_FACEBOOK_TESTOVACI_ULOZISTE.toLowerCase()}.public.blob.vercel-storage.com`;
-  if (blob.pathname !== cesta || !blob.url.toLowerCase().includes(`://${host}/`)) {
-    await smazatJenTentoNovySoubor(blob.url, oidc);
+  if (blob.pathname !== cesta || !jePresnaAdresaKarty(blob.url, volby.storeId, cesta)) {
     throw new Error("Obrázek se nepodařilo uložit. Odkaz nebyl vytvořen.");
   }
 
   try {
     await overitSouborVerejne(blob.url);
   } catch {
-    await smazatJenTentoNovySoubor(blob.url, oidc);
+    await smazatJenOverenouKartu(blob.url, volby, cesta);
     throw new Error("Obrázek zatím není veřejně dostupný. Odkaz nebyl vytvořen.");
   }
 
@@ -299,8 +322,9 @@ export async function najitNaKoleFacebookNahled(
   const cesta = `${NA_KOLE_FACEBOOK_NAHLED_PREFIX}${id.toLowerCase()}.jpg`;
 
   try {
+    const volby = volbyVerejnehoUlozisteFacebookNaKole();
     const nalezene = await list({
-      ...(await volbyVerejneKarty(await ziskatOidcZHlavicek())),
+      ...volby,
       prefix: cesta,
       limit: 2,
     });

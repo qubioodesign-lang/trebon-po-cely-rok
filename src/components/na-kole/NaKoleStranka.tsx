@@ -55,6 +55,7 @@ export async function NaKoleStranka({ pohled, vzhled }: NaKoleStrankaProps) {
       pocetSrdci={textPoctuSrdciNaKole(vztah, jeNaKoleTestovaciBeh())}
       prolnuti={textProlnutiNaKole(pozvanka?.popis)}
       odkazVzkazu={odkazVzkazu}
+      odkazMesta={branaVerejnaCesta("dnes", host)}
       mereni={jeNaKoleTestovaciBeh()}
     />
   );

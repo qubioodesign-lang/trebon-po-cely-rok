@@ -3,18 +3,18 @@ import { jeAdminPrihlasen } from "@/lib/autentizace";
 import { jsonKeStazeniHistorie, nazevSouboruHistorie } from "@/lib/na-kole/historie/archiv";
 import { vydatDukazStazeni } from "@/lib/na-kole/historie/dukaz";
 import { nacistNaKoleHistoriiProZobrazeni } from "@/lib/na-kole/historie/blob";
-import { jeNaKoleTestovaciBeh } from "@/lib/na-kole/pojistka-blob";
+import { jeNaKoleTestovaciBeh, prostrediNaKole } from "@/lib/na-kole/pojistka-blob";
 
 export const dynamic = "force-dynamic";
 
-/** Stažení soukromé historie míst. Jen přihlášený správce a jen testovací náhled. Nic nezapisuje. */
+/** Stažení soukromé historie míst. Jen přihlášený správce. Nic nezapisuje. */
 export async function GET() {
   if (!(await jeAdminPrihlasen())) {
     return NextResponse.json({ chyba: "Přihlášení správce je nutné." }, { status: 401 });
   }
-  if (!jeNaKoleTestovaciBeh()) {
+  if (!jeNaKoleTestovaciBeh() && prostrediNaKole() !== "produkce") {
     return NextResponse.json(
-      { chyba: "Historie je dostupná jen v testovacím náhledu. Soubor nebyl přepsán." },
+      { chyba: "Historie je v tomto běhu nedostupná. Soubor nebyl přepsán." },
       { status: 404 },
     );
   }

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BranaTextAktualizace, BranaAktualizaceProvider } from "@/components/brana/BranaTextAktualizace";
 import { BranaIkonaObalka, BranaIkonaSdileni } from "@/components/brana/BranaIkony";
-import { BranaAtmosferaVez } from "@/components/brana/BranaAtmosferaVez";
+import { BranaPrepinacCasti } from "@/components/brana/BranaPrepinacCasti";
 import {
   dalsiZmenaDenniDobyVPraze,
   jeNocniRezimVPraze,
@@ -50,6 +50,7 @@ type NaKoleObrazovkaProps = {
   pocetSrdci: string | null;
   prolnuti: string | null;
   odkazVzkazu: string;
+  odkazMesta: string;
   mereni?: boolean;
 };
 
@@ -170,6 +171,7 @@ export function NaKoleObrazovka({
   pocetSrdci,
   prolnuti,
   odkazVzkazu,
+  odkazMesta,
   mereni = false,
 }: NaKoleObrazovkaProps) {
   const [nocRezim, setNocRezim] = useState(vychoziNoc);
@@ -232,29 +234,12 @@ export function NaKoleObrazovka({
             </div>
           </header>
 
-          <div className="na-kole-prepinac">
-            <p className="na-kole-aktualizace">
-              <BranaTextAktualizace />
-            </p>
-            <div className="na-kole-prepinac-strana">
-              <span className="na-kole-prepinac-stred">
-                <BranaAtmosferaVez className="na-kole-radnice" />
-                <span className="na-kole-prepinac-popis">
-                  <span className="na-kole-sipka na-kole-sipka--vlevo" aria-hidden>
-                    ←
-                  </span>
-                  Ve městě
-                </span>
-              </span>
-            </div>
-            <p className="na-kole-datum">{datum}</p>
-            <div className="na-kole-prepinac-strana na-kole-prepinac-strana--aktivni">
-              <span className="na-kole-prepinac-stred">
-                <NaKoleIkonaKolo className="na-kole-kolo" />
-                <span className="na-kole-prepinac-popis">Na kole</span>
-              </span>
-            </div>
-          </div>
+          <BranaPrepinacCasti
+            datum={datum}
+            aktivni="kolo"
+            odkazMesta={odkazMesta}
+            odkazKola={null}
+          />
 
           <nav className="na-kole-navigace" aria-label="Období">
             {NA_KOLE_POHLEDY.map((polozka) => (

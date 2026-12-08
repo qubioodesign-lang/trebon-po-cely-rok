@@ -3,19 +3,22 @@ import "server-only";
 import { unstable_noStore as noStore } from "next/cache";
 import { BlobNotFoundError, get, head, put } from "@/lib/blob-sit";
 import { validovatNaKoleDokument, type NaKoleDokument } from "@/lib/na-kole/model";
-import { zaznamenatNaKoleHistorii } from "@/lib/na-kole/historie/blob";
-import { jeNaKoleTestovaciBeh } from "@/lib/na-kole/pojistka-blob";
+import {
+  zaznamenatNaKoleHistorii,
+  zaznamenatNaKoleHistoriiProSpravu,
+} from "@/lib/na-kole/historie/blob";
+import { jeNaKoleTestovaciBeh, volbySoukromehoUlozisteNaKole } from "@/lib/na-kole/pojistka-blob";
 import { NA_KOLE_CESTA_DOKUMENTU } from "./cesta";
+import { nacistSoukromyDokumentMist } from "./cteni-mist";
 import { jeKonfliktZapisuNaKole, jeNejasnyZapisNaKole } from "./klasifikace";
 import { provestNaKolePrikaz, type NaKoleUlozisteIo } from "./smycka";
 import type { NaKolePrikaz } from "./prikazy";
 import type { NacteniNaKoleDokumentu, VysledekNaKoleZapisu } from "./vysledky";
 
 /**
- * Jediné napojení dokumentu NA KOLE na Blob.
- * Mimo testovací běh větve na-kole-etapa-1 síť nevolá.
- * V testovacím běhu jde volání přes pojistku, která pustí jen brana-na-kole-test.
- * Token se sem nepředává.
+ * Napojení dokumentu NA KOLE na Blob.
+ * Záloha a ověření odkazu zůstávají na testovacím čtení a zápisu.
+ * Správa míst bere volby ze společné funkce. Veřejné čtení jen head a get.
  */
 
 class UlozisteMimoTestError extends Error {
@@ -99,12 +102,63 @@ export function vytvoritBlobUlozisteNaKole(): NaKoleUlozisteIo {
   };
 }
 
-/** Načtení, které později použije administrace. Veřejné API to nevolá. */
+/** Načtení pro zálohu a ověření odkazu. Administrace míst ho nevolá. */
 export async function nacistUlozenyNaKoleDokument(): Promise<NacteniNaKoleDokumentu> {
   return nacistZTestovacihoUloziste();
 }
 
-/** Zápis, který později použije administrace. Veřejný endpoint to nevolá. */
+async function nacistDokumentMistDleProstredi(): Promise<NacteniNaKoleDokumentu> {
+  noStore();
+  return nacistSoukromyDokumentMist({
+    volby: volbySoukromehoUlozisteNaKole,
+    head: (cesta, volby) => head(cesta, volby),
+    get: (cesta, volby) => get(cesta, volby),
+    jeNenalezeno: (error) => error instanceof BlobNotFoundError,
+  });
+}
+
+async function ulozitDokumentMistDleProstredi(
+  dokument: NaKoleDokument,
+  etag: string | null,
+): Promise<{ etag: string }> {
+  noStore();
+  const volby = volbySoukromehoUlozisteNaKole();
+  const vysledek = await put(NA_KOLE_CESTA_DOKUMENTU, JSON.stringify(dokument), {
+    ...volby,
+    addRandomSuffix: false,
+    allowOverwrite: etag !== null,
+    contentType: "application/json",
+    cacheControlMaxAge: 60,
+    ...(etag !== null ? { ifMatch: etag } : {}),
+  });
+  return { etag: vysledek.etag };
+}
+
+/** Čtení a zápis dokumentu míst pro administraci. Záloha ho nevolá. */
+export function vytvoritBlobUlozisteNaKoleProSpravu(): NaKoleUlozisteIo {
+  return {
+    nacist: nacistDokumentMistDleProstredi,
+    ulozit: ulozitDokumentMistDleProstredi,
+  };
+}
+
+/** Načtení dokumentu míst pro administraci. Nezapisuje. */
+export async function nacistDokumentMistProSpravu(): Promise<NacteniNaKoleDokumentu> {
+  return nacistDokumentMistDleProstredi();
+}
+
+/** Veřejné čtení dokumentu míst. Nezapisuje. */
+export async function nacistDokumentMistProVerejneCteni(): Promise<NacteniNaKoleDokumentu> {
+  noStore();
+  return nacistSoukromyDokumentMist({
+    volby: volbySoukromehoUlozisteNaKole,
+    head: (cesta, volby) => head(cesta, volby),
+    get: (cesta, volby) => get(cesta, volby),
+    jeNenalezeno: (error) => error instanceof BlobNotFoundError,
+  });
+}
+
+/** Zápis přes testovací úložiště. Administrace míst ho nevolá. */
 export async function ulozitNaKolePrikaz(prikaz: NaKolePrikaz): Promise<VysledekNaKoleZapisu> {
   return provestNaKolePrikaz(
     vytvoritBlobUlozisteNaKole(),
@@ -114,5 +168,18 @@ export async function ulozitNaKolePrikaz(prikaz: NaKolePrikaz): Promise<Vysledek
       jeNejasnyZapis: jeNejasnyZapisNaKole,
     },
     { zaznamenat: zaznamenatNaKoleHistorii },
+  );
+}
+
+/** Úprava místa a Výběru. Historii připisuje až po potvrzeném zápisu místa. */
+export async function ulozitNaKolePrikazProSpravu(prikaz: NaKolePrikaz): Promise<VysledekNaKoleZapisu> {
+  return provestNaKolePrikaz(
+    vytvoritBlobUlozisteNaKoleProSpravu(),
+    prikaz,
+    {
+      jeKonfliktZapisu: jeKonfliktZapisuNaKole,
+      jeNejasnyZapis: jeNejasnyZapisNaKole,
+    },
+    { zaznamenat: zaznamenatNaKoleHistoriiProSpravu },
   );
 }

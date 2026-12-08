@@ -3,15 +3,23 @@
  * Spuštění: npm run test:na-kole-upozorneni
  */
 
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { BranaDatum } from "@/lib/brana/cas";
+import { jenProSpravce, NA_KOLE_ADMIN_ODMITNUTI } from "@/lib/na-kole/admin/pristup";
 import { NA_KOLE_DNY, type NaKoleMisto, type NaKoleStavDne, type NaKoleTyden } from "@/lib/na-kole/model";
+import {
+  NA_KOLE_PRODUKCNI_ULOZISTE,
+  NA_KOLE_TESTOVACI_ULOZISTE,
+  NA_KOLE_TESTOVACI_VETEV,
+  uplatnitPojistkuVolby,
+  volbySoukromehoUlozisteNaKole,
+} from "@/lib/na-kole/pojistka-blob";
 import { sestavitPozornost, type PodkladSpolupracePozornosti } from "@/lib/na-kole/pozornost/vypocet";
 import { terminProVypocet, ulozitTermin, type CteniUpozorneni, type UpozorneniIo } from "@/lib/na-kole/upozorneni/smycka";
-import { HLASKA_TERMIN_POSKOZENY } from "@/lib/na-kole/upozorneni/typy";
-import { dokumentTerminu, jePlatnyTerminKontaktu } from "@/lib/na-kole/upozorneni/validace";
+import { HLASKA_TERMIN_POSKOZENY, UPOZORNENI_CESTA, type UpozorneniDokument } from "@/lib/na-kole/upozorneni/typy";
+import { dokumentTerminu, jePlatnyTerminKontaktu, sestavitDokumentUpozorneni } from "@/lib/na-kole/upozorneni/validace";
 
 const DNES = datum(2026, 4, 1);
 const ZAVRENO: NaKoleStavDne = { stav: "zavreno" };
@@ -113,6 +121,20 @@ async function overitUlozeni() {
   const kontakt = telefon("a");
   const pred = JSON.stringify(kontakt);
   stejne("1. března už nastal", typy(zastavka, [kontakt], DNES, 3, 1), ["kontakt"]);
+  const vychoziTermin = terminProVypocet({ stav: "neexistuje" });
+  stejne(
+    "Pozornost z chybějícího dokumentu dostane 1. březen a čtení nic nezaloží",
+    vychoziTermin.ok === true &&
+      vychoziTermin.etag === null &&
+      typy(
+        zastavka,
+        [kontakt],
+        DNES,
+        vychoziTermin.ok ? vychoziTermin.termin.mesic : 0,
+        vychoziTermin.ok ? vychoziTermin.termin.den : 0,
+      ),
+    ["kontakt"],
+  );
   stejne("15. duben ještě nenastal", typy(zastavka, [kontakt], DNES, 4, 15), []);
   stejne("1. leden už nastal", typy(zastavka, [kontakt], datum(2026, 2, 15), 1, 1), ["kontakt"]);
   stejne("březen v únoru ještě nenastal", typy(zastavka, [kontakt], datum(2026, 2, 15), 3, 1), []);
@@ -187,6 +209,75 @@ async function overitUlozeni() {
     dokument: dokumentTerminu(6, 2),
     etag: "e2",
   });
+
+  const evidence = { slot: "2026-04-06", stav: "odeslano" as const };
+  const jenSouhrn = pamet({ stav: "platny", dokument: dokumentTerminu(3, 1), etag: "e1" });
+  let cteniSouhrnu = 0;
+  const zapisySouhrnu: { dokument: UpozorneniDokument; etag: string | null }[] = [];
+  jenSouhrn.nacist = async () => {
+    cteniSouhrnu += 1;
+    if (cteniSouhrnu === 1) return { stav: "platny", dokument: dokumentTerminu(3, 1), etag: "e1" };
+    return {
+      stav: "platny",
+      dokument: sestavitDokumentUpozorneni(3, 1, evidence),
+      etag: "e2",
+    };
+  };
+  jenSouhrn.ulozit = async (dokument, etag) => {
+    zapisySouhrnu.push({ dokument, etag });
+    if (zapisySouhrnu.length === 1) throw new Error("precondition failed");
+    return { etag: "e3" };
+  };
+  const ulozenyPoSouhrnu = await ulozitTermin(jenSouhrn, 4, 15, "e1");
+  stejne(
+    "změna jen evidence umožní uložit nový termín a evidenci ponechá",
+    ulozenyPoSouhrnu.stav === "ulozeno" &&
+      zapisySouhrnu.length === 2 &&
+      zapisySouhrnu[1]?.etag === "e2" &&
+      zapisySouhrnu[1]?.dokument.terminKontaktu.mesic === 4 &&
+      zapisySouhrnu[1]?.dokument.terminKontaktu.den === 15 &&
+      zapisySouhrnu[1]?.dokument.posledniSouhrn?.slot === evidence.slot &&
+      zapisySouhrnu[1]?.dokument.posledniSouhrn?.stav === evidence.stav,
+    true,
+  );
+
+  const ciziTermin = pamet({ stav: "platny", dokument: dokumentTerminu(3, 1), etag: "e1" });
+  let cteniCiziho = 0;
+  let zapisuCiziho = 0;
+  ciziTermin.nacist = async () => {
+    cteniCiziho += 1;
+    if (cteniCiziho === 1) return { stav: "platny", dokument: dokumentTerminu(3, 1), etag: "e1" };
+    return { stav: "platny", dokument: dokumentTerminu(6, 2), etag: "e2" };
+  };
+  ciziTermin.ulozit = async () => {
+    zapisuCiziho += 1;
+    throw new Error("precondition failed");
+  };
+  const odmitnutyCizi = await ulozitTermin(ciziTermin, 4, 15, "e1");
+  stejne(
+    "změna samotného termínu novější údaj nepřepíše",
+    odmitnutyCizi.stav === "konflikt" && zapisuCiziho === 1 && cteniCiziho >= 2,
+    true,
+  );
+
+  const vycerpany = pamet({ stav: "platny", dokument: dokumentTerminu(3, 1), etag: "e1" });
+  let cteniVycerpaneho = 0;
+  let zapisuVycerpaneho = 0;
+  vycerpany.nacist = async () => {
+    cteniVycerpaneho += 1;
+    if (cteniVycerpaneho === 1) return { stav: "platny", dokument: dokumentTerminu(3, 1), etag: "e1" };
+    return {
+      stav: "platny",
+      dokument: sestavitDokumentUpozorneni(3, 1, evidence),
+      etag: `e-${cteniVycerpaneho}`,
+    };
+  };
+  vycerpany.ulozit = async () => {
+    zapisuVycerpaneho += 1;
+    throw new Error("precondition failed");
+  };
+  const poCtyrech = await ulozitTermin(vycerpany, 4, 15, "e1");
+  stejne("souběh evidence se po čtyřech pokusech vzdá", poCtyrech.stav === "konflikt" && zapisuVycerpaneho === 4, true);
   stejne("dokument spolupráce se nemění", SPOLUPRACE, '{"verze":1,"zaznamy":[]}');
 }
 
@@ -235,9 +326,172 @@ function overitZdroje() {
   const zapis = akce.slice(akce.indexOf("export async function ulozitTerminKontaktuAkce"));
   stejne("obnova seznamů je až po uložení", zapis.indexOf("revalidatePath") > zapis.indexOf('vysledek.stav === "ulozeno"'), true);
   stejne("den a měsíc jsou vedle sebe", css.includes(".nk-termin-rada") && css.includes("flex-wrap: nowrap"), true);
+  stejne("souběh má čtyři pokusy", smycka.includes("for (let pokus = 1; pokus <= 4; pokus += 1)"), true);
+  const rezBlobu = blob.indexOf("/** Správa podle společných voleb. */");
+  const starsiBlob = blob.slice(0, rezBlobu);
+  const spravaBlobu = blob.slice(rezBlobu);
+  stejne(
+    "správcovská továrna předá společné volby a první zápis nepřepíše",
+    UPOZORNENI_CESTA === "na-kole/upozorneni.json" &&
+      rezBlobu > 0 &&
+      starsiBlob.includes("export function vytvoritBlobUpozorneni()") &&
+      starsiBlob.indexOf("vyzadovatTestovaciBeh()") < starsiBlob.indexOf("put(") &&
+      !starsiBlob.includes("volbySoukromehoUlozisteNaKole()") &&
+      spravaBlobu.indexOf("volbySoukromehoUlozisteNaKole()") < spravaBlobu.indexOf("head(") &&
+      spravaBlobu.indexOf("volbySoukromehoUlozisteNaKole()") < spravaBlobu.indexOf("put(") &&
+      spravaBlobu.includes("allowOverwrite: etag !== null") &&
+      spravaBlobu.includes("...(etag !== null ? { ifMatch: etag } : {})") &&
+      spravaBlobu.includes("UPOZORNENI_CESTA") &&
+      sit.includes("jenProSpravce(jeAdminPrihlasen") &&
+      sit.indexOf("jenProSpravce(") < sit.indexOf("prostrediNaKole()") &&
+      sit.indexOf("prostrediNaKole()") < sit.indexOf("vytvoritBlobUpozorneniProSpravu()") &&
+      sit.includes("nacistUpozorneniProSpravu") &&
+      sit.includes("terminUpozorneniProSpravu") &&
+      sit.includes("ulozitTerminProSpravu") &&
+      !sit.includes("vytvoritBlobUpozorneni()") &&
+      !sit.includes("vyhodnotitSouhrn"),
+    true,
+  );
+  const korenSrc = join(koren, "src");
+  const volajiciSouhrnu = souboryZdroju(korenSrc).filter((cesta) =>
+    readFileSync(cesta, "utf8").includes("vyhodnotitSouhrn"),
+  );
+  const volajiciTovarny = souboryZdroju(korenSrc).filter((cesta) =>
+    readFileSync(cesta, "utf8").includes("vytvoritBlobUpozorneniProSpravu"),
+  );
+  stejne(
+    "automatický souhrn nemá produkční továrnu ani volajícího",
+    volajiciSouhrnu.length === 1 &&
+      volajiciSouhrnu[0]?.endsWith(join("upozorneni", "souhrn.ts")) &&
+      !readFileSync(join(koren, "src/lib/na-kole/upozorneni/souhrn.ts"), "utf8").includes("vytvoritBlobUpozorneniProSpravu") &&
+      !readFileSync(join(koren, "src/lib/na-kole/upozorneni/souhrn.ts"), "utf8").includes("volbySoukromehoUlozisteNaKole") &&
+      volajiciTovarny.length === 2,
+    true,
+  );
+}
+
+const TOKEN_PRODUKCE = `vercel_blob_rw_${NA_KOLE_PRODUKCNI_ULOZISTE}_pouzeProTest`;
+const TOKEN_KULTURNI = "vercel_blob_rw_8l4CDeJsxUEt11AJ_pouzeProTest";
+const KULTURNI_ID = "8l4CDeJsxUEt11AJ";
+
+function souboryZdroju(adresar: string, vysledek: string[] = []): string[] {
+  for (const nazev of readdirSync(adresar)) {
+    const cesta = join(adresar, nazev);
+    if (statSync(cesta).isDirectory()) souboryZdroju(cesta, vysledek);
+    else if (nazev.endsWith(".ts") || nazev.endsWith(".tsx")) vysledek.push(cesta);
+  }
+  return vysledek;
+}
+
+async function overitVolbyAPrihlaseni() {
+  let volani = 0;
+  const neprihlaseny = await jenProSpravce(
+    async () => false,
+    async () => {
+      volani += 1;
+      return "zapis";
+    },
+  );
+  const chybaPrihlaseni = await jenProSpravce(
+    async () => {
+      throw new Error("auth");
+    },
+    async () => {
+      volani += 1;
+      return "zapis";
+    },
+  );
+  stejne(
+    "nepřihlášený správce termín nečte ani nezapisuje",
+    neprihlaseny.stav === "odmitnuto" &&
+      neprihlaseny.hlaska === NA_KOLE_ADMIN_ODMITNUTI &&
+      chybaPrihlaseni.stav === "odmitnuto" &&
+      volani === 0,
+    true,
+  );
+
+  const puvodni = new Map<string, string | undefined>();
+  const klice = [
+    "VERCEL_ENV",
+    "VERCEL_GIT_COMMIT_REF",
+    "VERCEL_OIDC_TOKEN",
+    "NA_KOLE_PROD_STORE_ID",
+    "NA_KOLE_PROD_READ_WRITE_TOKEN",
+    "BLOB_READ_WRITE_TOKEN",
+    "BLOB_STORE_ID",
+  ] as const;
+  for (const klic of klice) puvodni.set(klic, process.env[klic]);
+  const smazat = () => {
+    for (const klic of klice) delete process.env[klic];
+  };
+  const zastavit = (nazev: string, operace: () => void) => {
+    try {
+      operace();
+      stejne(nazev, false, true);
+    } catch {
+      stejne(nazev, true, true);
+    }
+  };
+
+  try {
+    smazat();
+    process.env.VERCEL_ENV = "production";
+    process.env.NA_KOLE_PROD_STORE_ID = NA_KOLE_PRODUKCNI_ULOZISTE;
+    process.env.NA_KOLE_PROD_READ_WRITE_TOKEN = TOKEN_PRODUKCE;
+    process.env.BLOB_READ_WRITE_TOKEN = TOKEN_KULTURNI;
+    process.env.BLOB_STORE_ID = KULTURNI_ID;
+    const produkce = volbySoukromehoUlozisteNaKole();
+    const poProdukci = uplatnitPojistkuVolby(produkce) as { storeId?: string; token?: string; access?: string };
+    stejne(
+      "produkční termín míří do vlastního úložiště a ne do kulturního",
+      produkce.access === "private" &&
+        produkce.storeId === NA_KOLE_PRODUKCNI_ULOZISTE &&
+        produkce.token === TOKEN_PRODUKCE &&
+        poProdukci.storeId === NA_KOLE_PRODUKCNI_ULOZISTE &&
+        poProdukci.token === TOKEN_PRODUKCE &&
+        !JSON.stringify(produkce).includes(KULTURNI_ID) &&
+        !JSON.stringify(poProdukci).includes(KULTURNI_ID),
+      true,
+    );
+    delete process.env.NA_KOLE_PROD_READ_WRITE_TOKEN;
+    zastavit("chybějící produkční token volby nevrátí", () => {
+      volbySoukromehoUlozisteNaKole();
+    });
+    process.env.NA_KOLE_PROD_READ_WRITE_TOKEN = TOKEN_KULTURNI;
+    zastavit("kulturní token volby nevrátí", () => {
+      volbySoukromehoUlozisteNaKole();
+    });
+
+    smazat();
+    process.env.VERCEL_ENV = "preview";
+    process.env.VERCEL_GIT_COMMIT_REF = NA_KOLE_TESTOVACI_VETEV;
+    process.env.VERCEL_OIDC_TOKEN = "oidc-pro-test";
+    process.env.NA_KOLE_PROD_STORE_ID = NA_KOLE_PRODUKCNI_ULOZISTE;
+    process.env.NA_KOLE_PROD_READ_WRITE_TOKEN = TOKEN_PRODUKCE;
+    process.env.BLOB_READ_WRITE_TOKEN = TOKEN_KULTURNI;
+    const nahled = volbySoukromehoUlozisteNaKole();
+    const poNahledu = uplatnitPojistkuVolby(nahled) as { storeId?: string; token?: string };
+    stejne(
+      "náhled termínu zůstane v testovacím úložišti",
+      nahled.access === "private" &&
+        nahled.token === undefined &&
+        nahled.storeId === undefined &&
+        poNahledu.storeId === NA_KOLE_TESTOVACI_ULOZISTE &&
+        poNahledu.token === undefined &&
+        !JSON.stringify(nahled).includes(NA_KOLE_PRODUKCNI_ULOZISTE) &&
+        !JSON.stringify(nahled).includes(KULTURNI_ID),
+      true,
+    );
+  } finally {
+    for (const [klic, hodnota] of puvodni) {
+      if (hodnota === undefined) delete process.env[klic];
+      else process.env[klic] = hodnota;
+    }
+  }
 }
 
 overitUlozeni()
+  .then(() => overitVolbyAPrihlaseni())
   .then(() => {
     overitZdroje();
     if (process.exitCode) {

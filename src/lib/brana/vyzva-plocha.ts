@@ -93,12 +93,12 @@ export function zbyvajiciProdlevaVyzvyPlochy(): number {
   return zbyvajiciZdvorilostVyzvyPlochy();
 }
 
-/** Veřejný pohled z pathname (subdoména i /brana). */
+/** Veřejný pohled z pathname. Kulturní cesty i čtyři pohledy NA KOLE. */
 export function pohledVyzvyZPathname(pathname: string): string | null {
   const segmenty = pathname.split("/").filter(Boolean);
   const posledni = segmenty[segmenty.length - 1];
 
-  if (!posledni || posledni === "brana") {
+  if (!posledni || posledni === "brana" || posledni === "na-kole") {
     return "dnes";
   }
 
@@ -109,6 +109,10 @@ export function pohledVyzvyZPathname(pathname: string): string | null {
     posledni === "vyhled"
   ) {
     return posledni;
+  }
+
+  if (posledni === "tyden" && segmenty[0] === "na-kole") {
+    return "tyden";
   }
 
   return null;

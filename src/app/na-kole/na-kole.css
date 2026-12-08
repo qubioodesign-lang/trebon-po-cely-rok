@@ -187,6 +187,14 @@
   font-weight: 500;
 }
 
+.brana-verejna--den .na-kole-prepinac {
+  --na-kole-znacna: #e5ad85;
+}
+
+.brana-verejna--noc .na-kole-prepinac {
+  --na-kole-znacna: #cf9168;
+}
+
 .na-kole-prepinac-stred {
   position: relative;
   display: flex;

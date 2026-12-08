@@ -12,14 +12,19 @@ import {
 } from "@vercel/blob";
 import { put as ulozitSit } from "../src/lib/blob-sit";
 import {
+  NA_KOLE_FACEBOOK_PRODUKCNI_ULOZISTE,
   NA_KOLE_FACEBOOK_TESTOVACI_ULOZISTE,
+  NA_KOLE_PRODUKCNI_ULOZISTE,
   NA_KOLE_TESTOVACI_ULOZISTE,
   NA_KOLE_TESTOVACI_VETEV,
   PojistkaBlobChyba,
   duvodCteniZChyby,
   identitaTokenu,
   jeNaKoleTestovaciBeh,
+  prostrediNaKole,
   rozhodnoutKontroluUloziste,
+  volbySoukromehoUlozisteNaKole,
+  volbyVerejnehoUlozisteFacebookNaKole,
   vykonatAzPoPojistce,
   vykonatFacebookovouKartu,
   vysledekCteniSeznamu,
@@ -62,6 +67,10 @@ function obnovitBeh() {
   nastavitOidc(VYCHOZI_OIDC);
   if (VYCHOZI_FACEBOOK === undefined) delete process.env.NA_KOLE_FACEBOOK_TEST_STORE_ID;
   else process.env.NA_KOLE_FACEBOOK_TEST_STORE_ID = VYCHOZI_FACEBOOK;
+  delete process.env.NA_KOLE_PROD_STORE_ID;
+  delete process.env.NA_KOLE_PROD_READ_WRITE_TOKEN;
+  delete process.env.NA_KOLE_FACEBOOK_PROD_STORE_ID;
+  delete process.env.NA_KOLE_FACEBOOK_PROD_READ_WRITE_TOKEN;
   if (VYCHOZI_KONTEXT === undefined) delete svet[KLIC_POZADAVKU];
   else svet[KLIC_POZADAVKU] = VYCHOZI_KONTEXT;
 }
@@ -501,6 +510,522 @@ try {
   }
   if (sitKarty) chyba("síť propustila soukromý dokument do veřejného úložiště");
   hotovo("zachování původní izolace");
+
+  const tokenSoukromy = token(NA_KOLE_PRODUKCNI_ULOZISTE);
+  const tokenVerejny = token(NA_KOLE_FACEBOOK_PRODUKCNI_ULOZISTE);
+  const soukromyDokument = "na-kole/dokument.json";
+  function nastavitProdukci() {
+    nastavitBeh("production", "main");
+    process.env.NA_KOLE_PROD_STORE_ID = NA_KOLE_PRODUKCNI_ULOZISTE;
+    process.env.NA_KOLE_FACEBOOK_PROD_STORE_ID = NA_KOLE_FACEBOOK_PRODUKCNI_ULOZISTE;
+    delete process.env.NA_KOLE_FACEBOOK_TEST_STORE_ID;
+    nastavitOidc(undefined);
+  }
+  function zastavit(nazev: string, akce: () => void) {
+    let sit = false;
+    let padlo = false;
+    try {
+      akce();
+    } catch (error) {
+      padlo = error instanceof PojistkaBlobChyba;
+    }
+    if (!padlo || sit) chyba(nazev);
+  }
+  nastavitProdukci();
+  for (const operace of ["put", "get", "head", "del", "list"] as const) {
+    let predane: { token?: string; storeId?: string; oidcToken?: string; access?: string } | undefined;
+    const volby = {
+      access: "private" as const,
+      token: tokenSoukromy,
+      storeId: NA_KOLE_PRODUKCNI_ULOZISTE,
+      ...(operace === "list" ? { prefix: "na-kole/" } : {}),
+    };
+    vykonatAzPoPojistce(volby, (vysledek) => {
+      predane = vysledek as typeof predane;
+    });
+    const text = JSON.stringify(predane);
+    if (
+      predane?.token !== tokenSoukromy ||
+      predane?.storeId !== NA_KOLE_PRODUKCNI_ULOZISTE ||
+      predane?.access !== "private" ||
+      predane?.oidcToken !== undefined ||
+      text.includes("8l4CDeJsxUEt11AJ") ||
+      text.includes(NA_KOLE_TESTOVACI_ULOZISTE)
+    ) {
+      chyba(`produkční soukromá operace ${operace} nedrží své úložiště`);
+    }
+  }
+  hotovo("produkční soukromé úložiště přijme jen vlastní token");
+
+  zastavit("produkce bez konfigurace se zastaví", () => {
+    delete process.env.NA_KOLE_PROD_STORE_ID;
+    vykonatAzPoPojistce(
+      { access: "private", token: tokenSoukromy, storeId: NA_KOLE_PRODUKCNI_ULOZISTE },
+      () => {
+        throw new Error("sit");
+      },
+    );
+  });
+  nastavitProdukci();
+  zastavit("prohozený token se zastaví", () => {
+    vykonatAzPoPojistce(
+      { access: "private", token: tokenVerejny, storeId: NA_KOLE_PRODUKCNI_ULOZISTE },
+      () => {
+        throw new Error("sit");
+      },
+    );
+  });
+  zastavit("produkce odmítne testovací úložiště", () => {
+    vykonatAzPoPojistce(
+      { access: "private", token: token(NA_KOLE_TESTOVACI_ULOZISTE), storeId: NA_KOLE_TESTOVACI_ULOZISTE },
+      () => {
+        throw new Error("sit");
+      },
+    );
+  });
+  const kulturni = { token: token("8l4CDeJsxUEt11AJ"), storeId: "8l4CDeJsxUEt11AJ" };
+  let kulturniPredani: unknown;
+  vykonatAzPoPojistce(kulturni, (volby) => {
+    kulturniPredani = volby;
+  });
+  if (kulturniPredani !== kulturni) chyba("produkce změnila kulturní volby");
+  hotovo("produkce nechává kulturní úložiště beze změny");
+
+  for (const operace of ["put", "get", "head", "del", "list"] as const) {
+    let predane: { token?: string; storeId?: string; oidcToken?: string; access?: string } | undefined;
+    const volby = {
+      access: "public" as const,
+      contentType: "image/jpeg",
+      allowOverwrite: false as const,
+      token: tokenVerejny,
+      storeId: NA_KOLE_FACEBOOK_PRODUKCNI_ULOZISTE,
+      ...(operace === "list" ? { prefix: karta } : {}),
+    };
+    const cil = operace === "list" ? undefined : karta;
+    vykonatFacebookovouKartu(operace, cil, volby, (vysledek) => {
+      predane = vysledek as typeof predane;
+    });
+    const text = JSON.stringify(predane);
+    if (
+      predane?.token !== tokenVerejny ||
+      predane?.storeId !== NA_KOLE_FACEBOOK_PRODUKCNI_ULOZISTE ||
+      predane?.oidcToken !== undefined ||
+      text.includes(NA_KOLE_TESTOVACI_ULOZISTE) ||
+      text.includes(NA_KOLE_FACEBOOK_TESTOVACI_ULOZISTE)
+    ) {
+      chyba(`produkční karta ${operace} nedrží veřejné úložiště`);
+    }
+  }
+  hotovo("produkční facebook přijme jen vlastní JPEG kartu");
+  zastavit("produkční facebook odmítne soukromý dokument", () => {
+    vykonatFacebookovouKartu(
+      "put",
+      soukromyDokument,
+      { access: "private", token: tokenVerejny, storeId: NA_KOLE_FACEBOOK_PRODUKCNI_ULOZISTE, contentType: "application/json", allowOverwrite: false },
+      () => {
+        throw new Error("sit");
+      },
+    );
+  });
+
+  nastavitBeh("preview", NA_KOLE_TESTOVACI_VETEV);
+  nastavitOidc("oidc-pro-test");
+  process.env.NA_KOLE_FACEBOOK_TEST_STORE_ID = NA_KOLE_FACEBOOK_TESTOVACI_ULOZISTE;
+  zastavit("náhled odmítne produkční úložiště", () => {
+    vykonatAzPoPojistce(
+      { access: "private", token: tokenSoukromy, storeId: NA_KOLE_PRODUKCNI_ULOZISTE },
+      () => {
+        throw new Error("sit");
+      },
+    );
+  });
+  for (const beh of [
+    ["preview", "jina-vetev"],
+    [undefined, undefined],
+  ] as const) {
+    nastavitBeh(beh[0], beh[1]);
+    const puvodniBeh = { token: token("8l4CDeJsxUEt11AJ"), storeId: "8l4CDeJsxUEt11AJ" };
+    let predani: unknown;
+    vykonatAzPoPojistce(puvodniBeh, (volby) => {
+      predani = volby;
+    });
+    if (predani !== puvodniBeh) chyba("mimo produkci a testovací větev se kulturní volby změnily");
+    zastavit("mimo povolený běh se produkční úložiště NA KOLE neotevře", () => {
+      vykonatAzPoPojistce(
+        { access: "private", token: tokenSoukromy, storeId: NA_KOLE_PRODUKCNI_ULOZISTE },
+        () => {
+          throw new Error("sit");
+        },
+      );
+    });
+  }
+  hotovo("mimo Vercel a jiná preview větev produkční úložiště neotevře");
+
+  function smazatVyberProstredi() {
+    delete process.env.NA_KOLE_PROD_STORE_ID;
+    delete process.env.NA_KOLE_PROD_READ_WRITE_TOKEN;
+    delete process.env.NA_KOLE_FACEBOOK_PROD_STORE_ID;
+    delete process.env.NA_KOLE_FACEBOOK_PROD_READ_WRITE_TOKEN;
+    delete process.env.NA_KOLE_FACEBOOK_TEST_STORE_ID;
+    delete process.env.BLOB_READ_WRITE_TOKEN;
+  }
+  function nastavitVlastniProdukci() {
+    nastavitBeh("production", "main");
+    nastavitOidc(undefined);
+    process.env.NA_KOLE_PROD_STORE_ID = NA_KOLE_PRODUKCNI_ULOZISTE;
+    process.env.NA_KOLE_PROD_READ_WRITE_TOKEN = tokenSoukromy;
+    process.env.NA_KOLE_FACEBOOK_PROD_STORE_ID = NA_KOLE_FACEBOOK_PRODUKCNI_ULOZISTE;
+    process.env.NA_KOLE_FACEBOOK_PROD_READ_WRITE_TOKEN = tokenVerejny;
+    process.env.BLOB_READ_WRITE_TOKEN = token("8l4CDeJsxUEt11AJ");
+  }
+  nastavitVlastniProdukci();
+  if (prostrediNaKole() !== "produkce" || jeNaKoleTestovaciBeh()) {
+    chyba("produkce není oddělená od testovacího náhledu");
+  }
+  const soukromeVolby = volbySoukromehoUlozisteNaKole();
+  const verejneVolby = volbyVerejnehoUlozisteFacebookNaKole();
+  const textVyberu = JSON.stringify({ soukromeVolby, verejneVolby });
+  if (
+    soukromeVolby.access !== "private" ||
+    soukromeVolby.token !== tokenSoukromy ||
+    soukromeVolby.storeId !== NA_KOLE_PRODUKCNI_ULOZISTE ||
+    verejneVolby.access !== "public" ||
+    verejneVolby.token !== tokenVerejny ||
+    verejneVolby.storeId !== NA_KOLE_FACEBOOK_PRODUKCNI_ULOZISTE ||
+    textVyberu.includes("8l4CDeJsxUEt11AJ") ||
+    textVyberu.includes(NA_KOLE_TESTOVACI_ULOZISTE) ||
+    textVyberu.includes(NA_KOLE_FACEBOOK_TESTOVACI_ULOZISTE) ||
+    "oidcToken" in soukromeVolby ||
+    "oidcToken" in verejneVolby
+  ) {
+    chyba("produkční výběr voleb nedrží vlastní úložiště");
+  }
+  let predaneSoukrome: { token?: string; storeId?: string; oidcToken?: string } | undefined;
+  vykonatAzPoPojistce(soukromeVolby, (volby) => {
+    predaneSoukrome = volby as typeof predaneSoukrome;
+  });
+  if (
+    predaneSoukrome?.token !== tokenSoukromy ||
+    predaneSoukrome?.storeId !== NA_KOLE_PRODUKCNI_ULOZISTE ||
+    predaneSoukrome?.oidcToken !== undefined
+  ) {
+    chyba("pojistka změnila vybrané soukromé produkční volby");
+  }
+  hotovo("společný výběr v produkci drží dvě vlastní úložiště");
+
+  zastavit("chybějící soukromá produkční hodnota se zastaví", () => {
+    delete process.env.NA_KOLE_PROD_READ_WRITE_TOKEN;
+    volbySoukromehoUlozisteNaKole();
+  });
+  nastavitVlastniProdukci();
+  zastavit("kulturní token se do soukromého úložiště nedostane", () => {
+    process.env.NA_KOLE_PROD_READ_WRITE_TOKEN = token("8l4CDeJsxUEt11AJ");
+    volbySoukromehoUlozisteNaKole();
+  });
+  nastavitVlastniProdukci();
+  zastavit("prohozený facebookový token se do soukromého úložiště nedostane", () => {
+    process.env.NA_KOLE_PROD_READ_WRITE_TOKEN = tokenVerejny;
+    volbySoukromehoUlozisteNaKole();
+  });
+  nastavitVlastniProdukci();
+  zastavit("kulturní identifikátor se za soukromé úložiště nepřijme", () => {
+    process.env.NA_KOLE_PROD_STORE_ID = "8l4CDeJsxUEt11AJ";
+    process.env.NA_KOLE_PROD_READ_WRITE_TOKEN = token("8l4CDeJsxUEt11AJ");
+    volbySoukromehoUlozisteNaKole();
+  });
+  nastavitVlastniProdukci();
+  zastavit("chybějící veřejná produkční hodnota se zastaví", () => {
+    delete process.env.NA_KOLE_FACEBOOK_PROD_STORE_ID;
+    volbyVerejnehoUlozisteFacebookNaKole();
+  });
+  nastavitVlastniProdukci();
+  zastavit("prohozený soukromý token se do veřejného úložiště nedostane", () => {
+    process.env.NA_KOLE_FACEBOOK_PROD_READ_WRITE_TOKEN = tokenSoukromy;
+    volbyVerejnehoUlozisteFacebookNaKole();
+  });
+  hotovo("chybná produkční konfigurace voleb se zastaví před sítí");
+
+  nastavitBeh("preview", NA_KOLE_TESTOVACI_VETEV);
+  nastavitOidc("oidc-pro-test");
+  process.env.NA_KOLE_FACEBOOK_TEST_STORE_ID = NA_KOLE_FACEBOOK_TESTOVACI_ULOZISTE;
+  process.env.NA_KOLE_PROD_READ_WRITE_TOKEN = tokenSoukromy;
+  process.env.BLOB_READ_WRITE_TOKEN = token("8l4CDeJsxUEt11AJ");
+  if (prostrediNaKole() !== "test" || !jeNaKoleTestovaciBeh()) {
+    chyba("chráněný náhled není testovací běh");
+  }
+  const nahledSoukrome = volbySoukromehoUlozisteNaKole();
+  const nahledVerejne = volbyVerejnehoUlozisteFacebookNaKole();
+  const textNahledu = JSON.stringify({ nahledSoukrome, nahledVerejne });
+  if (
+    nahledSoukrome.access !== "private" ||
+    "token" in nahledSoukrome ||
+    nahledSoukrome.storeId !== undefined ||
+    nahledVerejne.access !== "public" ||
+    "token" in nahledVerejne ||
+    nahledVerejne.storeId !== NA_KOLE_FACEBOOK_TESTOVACI_ULOZISTE ||
+    textNahledu.includes(tokenSoukromy) ||
+    textNahledu.includes("8l4CDeJsxUEt11AJ") ||
+    textNahledu.includes(NA_KOLE_PRODUKCNI_ULOZISTE)
+  ) {
+    chyba("náhled vrátil token nebo produkční úložiště");
+  }
+  let poPojistce: { token?: string; storeId?: string; oidcToken?: string } | undefined;
+  vykonatAzPoPojistce(nahledSoukrome, (volby) => {
+    poPojistce = volby as typeof poPojistce;
+  });
+  if (
+    poPojistce?.token !== undefined ||
+    poPojistce?.storeId !== NA_KOLE_TESTOVACI_ULOZISTE ||
+    poPojistce?.oidcToken !== "oidc-pro-test"
+  ) {
+    chyba("pojistka náhledu nedoplnila testovací úložiště");
+  }
+  hotovo("náhled vrací volby bez tokenu a pojistka doplní testovací úložiště");
+  zastavit("náhled bez OIDC soukromé volby nevrátí", () => {
+    nastavitOidc(undefined);
+    volbySoukromehoUlozisteNaKole();
+  });
+  nastavitOidc("oidc-pro-test");
+  zastavit("náhled s produkčním facebookovým id volby nevrátí", () => {
+    process.env.NA_KOLE_FACEBOOK_TEST_STORE_ID = NA_KOLE_FACEBOOK_PRODUKCNI_ULOZISTE;
+    volbyVerejnehoUlozisteFacebookNaKole();
+  });
+
+  for (const beh of [
+    ["preview", "jina-vetev"],
+    [undefined, undefined],
+  ] as const) {
+    nastavitBeh(beh[0], beh[1]);
+    nastavitVlastniProdukci();
+    nastavitBeh(beh[0], beh[1]);
+    process.env.NA_KOLE_PROD_STORE_ID = NA_KOLE_PRODUKCNI_ULOZISTE;
+    process.env.NA_KOLE_PROD_READ_WRITE_TOKEN = tokenSoukromy;
+    process.env.NA_KOLE_FACEBOOK_PROD_STORE_ID = NA_KOLE_FACEBOOK_PRODUKCNI_ULOZISTE;
+    process.env.NA_KOLE_FACEBOOK_PROD_READ_WRITE_TOKEN = tokenVerejny;
+    if (prostrediNaKole() !== "ostatni") chyba("ostatní běh byl označen jako povolený");
+    zastavit("ostatní běh soukromé volby nevrátí", () => {
+      volbySoukromehoUlozisteNaKole();
+    });
+    zastavit("ostatní běh veřejné volby nevrátí", () => {
+      volbyVerejnehoUlozisteFacebookNaKole();
+    });
+  }
+  smazatVyberProstredi();
+  hotovo("ostatní běh volby NA KOLE neotevře");
+
+  for (const soubor of [
+    "src/lib/na-kole/uloziste/blob.ts",
+    "src/lib/na-kole/historie/blob.ts",
+    "src/lib/na-kole/spoluprace/blob.ts",
+    "src/lib/na-kole/analytika/blob.ts",
+    "src/lib/na-kole/upozorneni/blob.ts",
+    "src/lib/na-kole/vzkazy/sit.ts",
+    "src/lib/na-kole/zaloha/sit.ts",
+  ]) {
+    const text = fs.readFileSync(soubor, "utf8");
+    if (soubor === "src/lib/na-kole/uloziste/blob.ts") {
+      const zapis = text.slice(
+        text.indexOf("async function ulozitDoTestovacihoUloziste"),
+        text.indexOf("export function vytvoritBlobUlozisteNaKole"),
+      );
+      const sprava = text.slice(
+        text.indexOf("async function nacistZTestovacihoUloziste"),
+        text.indexOf("async function ulozitDoTestovacihoUloziste"),
+      );
+      const verejne = text.slice(text.indexOf("export async function nacistDokumentMistProVerejneCteni"));
+      const spravaZapisu = text.slice(
+        text.indexOf("export function vytvoritBlobUlozisteNaKole"),
+        text.indexOf("export async function nacistDokumentMistProVerejneCteni"),
+      );
+      if (
+        !text.includes("jeNaKoleTestovaciBeh()") ||
+        !text.includes("volbySoukromehoUlozisteNaKole") ||
+        text.includes("volbyVerejnehoUlozisteFacebookNaKole") ||
+        text.includes("NA_KOLE_PROD_") ||
+        text.includes("prostrediNaKole") ||
+        text.includes("BLOB_READ_WRITE_TOKEN") ||
+        zapis.indexOf("vyzadovatTestovaciBeh()") < 0 ||
+        zapis.indexOf("put(") < 0 ||
+        zapis.indexOf("vyzadovatTestovaciBeh()") > zapis.indexOf("put(") ||
+        sprava.indexOf("vyzadovatTestovaciBeh()") < 0 ||
+        spravaZapisu.indexOf("volbySoukromehoUlozisteNaKole()") < 0 ||
+        spravaZapisu.indexOf("put(") < 0 ||
+        spravaZapisu.indexOf("volbySoukromehoUlozisteNaKole()") > spravaZapisu.indexOf("put(") ||
+        !spravaZapisu.includes("allowOverwrite: etag !== null") ||
+        !spravaZapisu.includes("ifMatch: etag") ||
+        verejne.includes("put(") ||
+        !verejne.includes("head(") ||
+        !verejne.includes("get(")
+      ) {
+        chyba(`${soubor} otevírá produkční zápis`);
+      }
+      continue;
+    }
+    if (
+      soubor === "src/lib/na-kole/historie/blob.ts" ||
+      soubor === "src/lib/na-kole/spoluprace/blob.ts" ||
+      soubor === "src/lib/na-kole/upozorneni/blob.ts"
+    ) {
+      const rez = text.indexOf("/** Správa podle společných voleb. */");
+      const starsi = text.slice(0, rez);
+      const spravaZapisu = text.slice(rez);
+      const testPut = starsi.indexOf("put(");
+      const testBrana = starsi.indexOf("vyzadovatTestovaciBeh()");
+      const spravaVolby = spravaZapisu.indexOf("volbySoukromehoUlozisteNaKole()");
+      const spravaPut = spravaZapisu.indexOf("put(");
+      if (
+        rez < 0 ||
+        !starsi.includes("jeNaKoleTestovaciBeh()") ||
+        testBrana < 0 ||
+        testPut < 0 ||
+        testBrana > testPut ||
+        starsi.includes("volbySoukromehoUlozisteNaKole()") ||
+        starsi.includes("NA_KOLE_PROD_") ||
+        starsi.includes("BLOB_READ_WRITE_TOKEN") ||
+        spravaVolby < 0 ||
+        spravaPut < 0 ||
+        spravaVolby > spravaPut ||
+        !spravaZapisu.includes("allowOverwrite: etag !== null") ||
+        !spravaZapisu.includes("ifMatch: etag") ||
+        !spravaZapisu.includes("BlobNotFoundError") ||
+        spravaZapisu.includes("volbyVerejnehoUlozisteFacebookNaKole") ||
+        spravaZapisu.includes("NA_KOLE_PROD_") ||
+        spravaZapisu.includes("prostrediNaKole") ||
+        spravaZapisu.includes("BLOB_READ_WRITE_TOKEN") ||
+        spravaZapisu.includes('access: "public"') ||
+        spravaZapisu.includes("del(")
+      ) {
+        chyba(`${soubor} otevírá cizí zápis`);
+      }
+      continue;
+    }
+    if (
+      !text.includes("jeNaKoleTestovaciBeh()") ||
+      text.includes("NA_KOLE_PROD_") ||
+      text.includes("volbySoukromehoUlozisteNaKole") ||
+      text.includes("volbyVerejnehoUlozisteFacebookNaKole") ||
+      text.includes("prostrediNaKole")
+    ) {
+      chyba(`${soubor} otevírá produkční zápis`);
+    }
+  }
+  const spravaMist = fs.readFileSync("src/lib/na-kole/admin/mista-sit.ts", "utf8");
+  if (
+    !spravaMist.includes("prostrediNaKole()") ||
+    !spravaMist.includes("jeNaKoleTestovaciBeh()") ||
+    !spravaMist.includes("vytvoritBlobUlozisteNaKoleProSpravu") ||
+    !spravaMist.includes("vytvoritBlobSpolupraceProSpravu") ||
+    !spravaMist.includes("zaznamenatNaKoleHistoriiProSpravu") ||
+    !spravaMist.includes("ulozitNaKolePrikazProSpravu") ||
+    !spravaMist.includes("nacistDokumentMistProSpravu") ||
+    spravaMist.includes("volbyVerejnehoUlozisteFacebookNaKole") ||
+    spravaMist.includes("NA_KOLE_PROD_") ||
+    spravaMist.includes("BLOB_READ_WRITE_TOKEN") ||
+    spravaMist.includes("vytvoritBlobSpoluprace()") ||
+    spravaMist.includes("vytvoritBlobUlozisteNaKole()") ||
+    spravaMist.includes("nacistUlozenyNaKoleDokument")
+  ) {
+    chyba("správa míst otevírá uzavřenou cestu");
+  }
+  for (const uzavreny of [
+    "src/lib/na-kole/zaloha/sit.ts",
+    "src/lib/na-kole/zaloha-spoluprace/sit.ts",
+    "src/lib/na-kole/analytika/blob.ts",
+    "src/lib/na-kole/vzkazy/sit.ts",
+    "src/lib/na-kole/verejny-zdroj.ts",
+  ]) {
+    const telo = fs.readFileSync(uzavreny, "utf8");
+    if (
+      telo.includes("vytvoritBlobUlozisteNaKoleProSpravu") ||
+      telo.includes("vytvoritBlobSpolupraceProSpravu") ||
+      telo.includes("zaznamenatNaKoleHistoriiProSpravu") ||
+      telo.includes("ulozitNaKolePrikazProSpravu") ||
+      telo.includes("nacistDokumentMistProSpravu") ||
+      telo.includes("volbySoukromehoUlozisteNaKole") ||
+      telo.includes("volbyVerejnehoUlozisteFacebookNaKole")
+    ) {
+      chyba(`${uzavreny} otevírá správu míst`);
+    }
+  }
+  const sitSpoluprace = fs.readFileSync("src/lib/na-kole/spoluprace/sit.ts", "utf8");
+  const teloSit = (nazev: string) => {
+    const zacatek = sitSpoluprace.indexOf(`export async function ${nazev}`);
+    const dalsi = sitSpoluprace.indexOf("\nexport ", zacatek + 10);
+    return sitSpoluprace.slice(zacatek, dalsi === -1 ? undefined : dalsi);
+  };
+  const branaSit = sitSpoluprace.slice(
+    sitSpoluprace.indexOf("async function vPovolenemBehu"),
+    sitSpoluprace.indexOf("function ted"),
+  );
+  const podklady = teloSit("nacistPodkladyOdkazu");
+  const spravaKontaktu = [
+    "nacistSpolupraciProSpravu",
+    "ulozitPripravenyKontaktProSpravu",
+    "ulozitKontaktProSpravu",
+    "vytvoritIdentifikatorProSpravu",
+    "zneplatnitIdentifikatorProSpravu",
+  ].map(teloSit);
+  if (
+    !sitSpoluprace.includes("jenProSpravce") ||
+    !sitSpoluprace.includes("jeNaKoleTestovaciBeh()") ||
+    !sitSpoluprace.includes("prostrediNaKole()") ||
+    branaSit.indexOf("jenProSpravce(") < 0 ||
+    branaSit.indexOf("jenProSpravce(") > branaSit.indexOf("prostrediNaKole()") ||
+    sitSpoluprace.includes("volbySoukromehoUlozisteNaKole") ||
+    sitSpoluprace.includes("volbyVerejnehoUlozisteFacebookNaKole") ||
+    sitSpoluprace.includes("NA_KOLE_PROD_") ||
+    sitSpoluprace.includes("BLOB_READ_WRITE_TOKEN") ||
+    sitSpoluprace.includes("zaznamenatNaKoleHistoriiProSpravu") ||
+    sitSpoluprace.includes("ulozitNaKolePrikazProSpravu") ||
+    sitSpoluprace.includes("nacistDokumentMistProSpravu") ||
+    !podklady.includes("vytvoritBlobSpoluprace()") ||
+    !podklady.includes("nacistUlozenyNaKoleDokument") ||
+    podklady.includes("ProSpravu") ||
+    spravaKontaktu.some((telo) => !telo.includes("vPovolenemBehu")) ||
+    spravaKontaktu.some((telo) => !telo.includes("vytvoritBlobSpolupraceProSpravu")) ||
+    !teloSit("ulozitPripravenyKontaktProSpravu").includes("vytvoritBlobUlozisteNaKoleProSpravu") ||
+    !teloSit("ulozitKontaktProSpravu").includes("vytvoritBlobUlozisteNaKoleProSpravu") ||
+    !teloSit("vytvoritIdentifikatorProSpravu").includes("vytvoritBlobUlozisteNaKoleProSpravu") ||
+    teloSit("zneplatnitIdentifikatorProSpravu").includes("vytvoritBlobUlozisteNaKoleProSpravu")
+  ) {
+    chyba("správa spolupráce otevírá uzavřenou cestu");
+  }
+  const blobUpozorneni = fs.readFileSync("src/lib/na-kole/upozorneni/blob.ts", "utf8");
+  const sitUpozorneni = fs.readFileSync("src/lib/na-kole/upozorneni/sit.ts", "utf8");
+  const souhrnUpozorneni = fs.readFileSync("src/lib/na-kole/upozorneni/souhrn.ts", "utf8");
+  const rezUpozorneni = blobUpozorneni.indexOf("/** Správa podle společných voleb. */");
+  const starsiUpozorneni = blobUpozorneni.slice(0, rezUpozorneni);
+  const spravaUpozorneni = blobUpozorneni.slice(rezUpozorneni);
+  const branaUpozorneni = sitUpozorneni.slice(
+    sitUpozorneni.indexOf("async function vPovolenemBehu"),
+    sitUpozorneni.indexOf("export async function nacistUpozorneniProSpravu"),
+  );
+  if (
+    rezUpozorneni < 0 ||
+    !starsiUpozorneni.includes("export function vytvoritBlobUpozorneni()") ||
+    starsiUpozorneni.includes("volbySoukromehoUlozisteNaKole()") ||
+    !spravaUpozorneni.includes("export function vytvoritBlobUpozorneniProSpravu(") ||
+    spravaUpozorneni.indexOf("volbySoukromehoUlozisteNaKole()") < 0 ||
+    spravaUpozorneni.indexOf("volbySoukromehoUlozisteNaKole()") >
+      spravaUpozorneni.indexOf("put(") ||
+    blobUpozorneni.includes("vytvoritBlobUlozisteNaKoleProSpravu") ||
+    blobUpozorneni.includes("nacistDokumentMistProSpravu") ||
+    !sitUpozorneni.includes("jenProSpravce") ||
+    !sitUpozorneni.includes("jeNaKoleTestovaciBeh()") ||
+    branaUpozorneni.indexOf("jenProSpravce(") < 0 ||
+    branaUpozorneni.indexOf("jenProSpravce(") > branaUpozorneni.indexOf("prostrediNaKole()") ||
+    !sitUpozorneni.includes("vytvoritBlobUpozorneniProSpravu()") ||
+    sitUpozorneni.includes("vytvoritBlobUpozorneni()") ||
+    sitUpozorneni.includes("vyhodnotitSouhrn") ||
+    souhrnUpozorneni.includes("vytvoritBlobUpozorneniProSpravu") ||
+    souhrnUpozorneni.includes("volbySoukromehoUlozisteNaKole") ||
+    blobUpozorneni.includes("volbyVerejnehoUlozisteFacebookNaKole") ||
+    blobUpozorneni.includes("NA_KOLE_PROD_") ||
+    blobUpozorneni.includes("BLOB_READ_WRITE_TOKEN")
+  ) {
+    chyba("správa termínu otevírá uzavřenou cestu");
+  }
+  hotovo("volající dál odmítají zápis mimo testovací běh");
 
   const koren = path.join(process.cwd(), "src");
   const soubory: string[] = [];

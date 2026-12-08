@@ -2,14 +2,17 @@ import "server-only";
 
 import { jeAdminPrihlasen } from "@/lib/autentizace";
 import { jenProSpravce, type OdmitnutyPristupAdmin } from "@/lib/na-kole/admin/pristup";
-import { nacistUlozenyNaKoleDokument, vytvoritBlobUlozisteNaKole } from "@/lib/na-kole/uloziste/blob";
-import { jeNaKoleTestovaciBeh } from "@/lib/na-kole/pojistka-blob";
+import {
+  nacistUlozenyNaKoleDokument,
+  vytvoritBlobUlozisteNaKoleProSpravu,
+} from "@/lib/na-kole/uloziste/blob";
+import { jeNaKoleTestovaciBeh, prostrediNaKole } from "@/lib/na-kole/pojistka-blob";
 import type { KontaktHodnoty } from "@/lib/na-kole/admin/spoluprace-formular";
 import { ulozitKontaktPokudJeTreba } from "@/lib/na-kole/admin/spoluprace-zapis";
 import { nahodnyKlic } from "./nahoda";
 import { podkladyZCteni, type PodkladyOdkazu } from "./rozliseni";
 import { nacistSpolupraci, type CteniSpoluprace, type VysledekSpoluprace } from "./smycka";
-import { vytvoritBlobSpoluprace } from "./blob";
+import { vytvoritBlobSpoluprace, vytvoritBlobSpolupraceProSpravu } from "./blob";
 import {
   ulozitKontaktMista,
   vytvoritIdentifikatorMista,
@@ -21,9 +24,11 @@ const MIMO_TEST = "Spolupráce NA KOLE je dostupná jen v testovacím náhledu. 
 
 type MimoTest = { stav: "nedostupne"; hlaska: string };
 
-async function vTestu<T>(operace: () => Promise<T>): Promise<T | OdmitnutyPristupAdmin | MimoTest> {
+async function vPovolenemBehu<T>(operace: () => Promise<T>): Promise<T | OdmitnutyPristupAdmin | MimoTest> {
   return jenProSpravce(jeAdminPrihlasen, async () => {
-    if (!jeNaKoleTestovaciBeh()) return { stav: "nedostupne", hlaska: MIMO_TEST };
+    if (!jeNaKoleTestovaciBeh() && prostrediNaKole() !== "produkce") {
+      return { stav: "nedostupne", hlaska: MIMO_TEST };
+    }
     return operace();
   });
 }
@@ -49,7 +54,7 @@ export async function nacistPodkladyOdkazu(): Promise<PodkladyOdkazu> {
 export async function nacistSpolupraciProSpravu(): Promise<
   CteniSpoluprace | OdmitnutyPristupAdmin | MimoTest
 > {
-  return vTestu(() => nacistSpolupraci(vytvoritBlobSpoluprace()));
+  return vPovolenemBehu(() => nacistSpolupraci(vytvoritBlobSpolupraceProSpravu()));
 }
 
 export async function ulozitPripravenyKontaktProSpravu(
@@ -58,10 +63,10 @@ export async function ulozitPripravenyKontaktProSpravu(
   snapshot: KontaktHodnoty | null,
   nacteno: boolean,
 ): Promise<"preskoceno" | "ulozeno" | "selhalo" | OdmitnutyPristupAdmin | MimoTest> {
-  return vTestu(() =>
+  return vPovolenemBehu(() =>
     ulozitKontaktPokudJeTreba(
-      vytvoritBlobUlozisteNaKole(),
-      vytvoritBlobSpoluprace(),
+      vytvoritBlobUlozisteNaKoleProSpravu(),
+      vytvoritBlobSpolupraceProSpravu(),
       mistoId,
       pripraveny,
       snapshot,
@@ -79,8 +84,8 @@ export async function ulozitKontaktProSpravu(
     overeniKontaktu: string | null;
   },
 ): Promise<VysledekSpoluprace | OdmitnutyPristupAdmin | MimoTest> {
-  return vTestu(() =>
-    ulozitKontaktMista(vytvoritBlobUlozisteNaKole(), vytvoritBlobSpoluprace(), mistoId, kontakt, {
+  return vPovolenemBehu(() =>
+    ulozitKontaktMista(vytvoritBlobUlozisteNaKoleProSpravu(), vytvoritBlobSpolupraceProSpravu(), mistoId, kontakt, {
       generace: nahodnyKlic,
     }),
   );
@@ -89,8 +94,8 @@ export async function ulozitKontaktProSpravu(
 export async function vytvoritIdentifikatorProSpravu(
   mistoId: string,
 ): Promise<VysledekNovehoIdentifikatoru | OdmitnutyPristupAdmin | MimoTest> {
-  return vTestu(() =>
-    vytvoritIdentifikatorMista(vytvoritBlobUlozisteNaKole(), vytvoritBlobSpoluprace(), mistoId, {
+  return vPovolenemBehu(() =>
+    vytvoritIdentifikatorMista(vytvoritBlobUlozisteNaKoleProSpravu(), vytvoritBlobSpolupraceProSpravu(), mistoId, {
       generace: nahodnyKlic,
       identifikator: nahodnyKlic,
       ted,
@@ -101,5 +106,7 @@ export async function vytvoritIdentifikatorProSpravu(
 export async function zneplatnitIdentifikatorProSpravu(
   identifikator: string,
 ): Promise<VysledekSpoluprace | OdmitnutyPristupAdmin | MimoTest> {
-  return vTestu(() => zneplatnitUlozenyIdentifikator(vytvoritBlobSpoluprace(), identifikator, ted));
+  return vPovolenemBehu(() =>
+    zneplatnitUlozenyIdentifikator(vytvoritBlobSpolupraceProSpravu(), identifikator, ted),
+  );
 }

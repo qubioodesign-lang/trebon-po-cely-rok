@@ -5,6 +5,7 @@ import type {
   BranaSdilenaPohledovaData,
 } from "@/lib/brana/pohledy-data";
 import { nacistVztahPocet } from "@/lib/brana/vztah-uloziste";
+import { jeNaKoleTestovaciBeh } from "@/lib/na-kole/pojistka-blob";
 import type { PozvankaProlnuti } from "@/lib/brana/pozvanka-prolnuti";
 import { BranaDesktopInformacniPanel } from "./BranaDesktopInformacniPanel";
 import { BranaDenniDobaObal } from "./BranaDenniDobaObal";
@@ -74,6 +75,7 @@ export async function BranaHlavni({
         vychoziViditelneAkciNaVikend={vychoziViditelneAkciNaVikend}
         vztahPocet={vztahPocet}
         pozvankaProlnuti={pozvankaProlnuti}
+        smerNaKoleOtevreny={jeNaKoleTestovaciBeh()}
         desktopPanel={<BranaDesktopInformacniPanel />}
       />
     </>
