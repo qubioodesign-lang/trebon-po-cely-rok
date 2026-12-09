@@ -1,63 +1,7 @@
 {
-  "vytvoreno": "2026-11-21T05:52:04.269Z",
+  "vytvoreno": "2026-12-07T07:55:37.409Z",
   "zdrojUrl": "https://www.itrebon.cz/kalendar.html",
   "kandidati": [
-    {
-      "nazev": "Kalif čáp - loutkové představení",
-      "datumOd": "2026-11-21",
-      "datumDo": "2026-11-21",
-      "cas": "15:00",
-      "mistoNeboTyp": "Divadlo J. K. Tyla",
-      "zdrojIdentita": "itrebon|20778"
-    },
-    {
-      "nazev": "Céline show - benefiční koncert pro kostel v Krabonoši",
-      "datumOd": "2026-11-26",
-      "datumDo": "2026-11-26",
-      "cas": "19:00",
-      "mistoNeboTyp": "Divadlo J. K. Tyla",
-      "zdrojIdentita": "itrebon|20618"
-    },
-    {
-      "nazev": "S čerty nejsou žádné žerty",
-      "datumOd": "2026-11-28",
-      "datumDo": "2026-11-28",
-      "cas": "15:00",
-      "mistoNeboTyp": "Divadlo J. K. Tyla",
-      "zdrojIdentita": "itrebon|20335"
-    },
-    {
-      "nazev": "CAVEMAN- one man show",
-      "datumOd": "2026-11-28",
-      "datumDo": "2026-11-28",
-      "cas": "19:30",
-      "mistoNeboTyp": "Divadlo J. K. Tyla",
-      "zdrojIdentita": "itrebon|19896"
-    },
-    {
-      "nazev": "Presidenti aneb sex, drogy a trampoty",
-      "datumOd": "2026-12-03",
-      "datumDo": "2026-12-03",
-      "cas": "19:30",
-      "mistoNeboTyp": "Divadlo J. K. Tyla",
-      "zdrojIdentita": "itrebon|20355"
-    },
-    {
-      "nazev": "OT: Vánoce s Bárkou",
-      "datumOd": "2026-12-04",
-      "datumDo": "2026-12-04",
-      "cas": "19:00",
-      "mistoNeboTyp": "Divadlo J. K. Tyla",
-      "zdrojIdentita": "itrebon|20907"
-    },
-    {
-      "nazev": "Mikulášská pohádka - Jak se čert polepšil - Divadlo Procity",
-      "datumOd": "2026-12-05",
-      "datumDo": "2026-12-05",
-      "cas": "16:00",
-      "mistoNeboTyp": "Divadlo J. K. Tyla",
-      "zdrojIdentita": "itrebon|20843"
-    },
     {
       "nazev": "Vánoční miniturné XIV. - vystoupení žáků ZUŠ Třeboň",
       "datumOd": "2026-12-15",
@@ -81,6 +25,14 @@
       "cas": "17:00",
       "mistoNeboTyp": "Divadlo J. K. Tyla",
       "zdrojIdentita": "itrebon|20935"
+    },
+    {
+      "nazev": "Vánoční hra - loutková pohádka od STLD",
+      "datumOd": "2026-12-19",
+      "datumDo": "2026-12-19",
+      "cas": "15:00",
+      "mistoNeboTyp": "Divadlo J. K. Tyla",
+      "zdrojIdentita": "itrebon|21065"
     },
     {
       "nazev": "Šplouch - předsilvestr v Divadle :)",
@@ -115,12 +67,28 @@
       "zdrojIdentita": "itrebon|20356"
     },
     {
+      "nazev": "Rande na slepo - činoherní komedie",
+      "datumOd": "2027-02-25",
+      "datumDo": "2027-02-25",
+      "cas": "19:30",
+      "mistoNeboTyp": "Divadlo J. K. Tyla",
+      "zdrojIdentita": "itrebon|21026"
+    },
+    {
       "nazev": "Smokie the Best Tribute Band",
       "datumOd": "2027-02-27",
       "datumDo": "2027-02-27",
       "cas": "19:00",
       "mistoNeboTyp": "Divadlo J. K. Tyla",
       "zdrojIdentita": "itrebon|20776"
+    },
+    {
+      "nazev": "Symfonie světových hitů - Trio Eterea v Třeboni",
+      "datumOd": "2027-03-17",
+      "datumDo": "2027-03-17",
+      "cas": "19:00",
+      "mistoNeboTyp": "Divadlo J. K. Tyla",
+      "zdrojIdentita": "itrebon|21066"
     },
     {
       "nazev": "Koncert filmové hudby - Symfonický orchestr Dalibora Havlíčka",
@@ -134,7 +102,7 @@
       "nazev": "Ani za milion! - činohra Komorního divadla Kalich",
       "datumOd": "2027-06-17",
       "datumDo": "2027-06-17",
-      "cas": "19:30",
+      "cas": "19:00",
       "mistoNeboTyp": "Divadlo J. K. Tyla",
       "zdrojIdentita": "itrebon|21020"
     },
