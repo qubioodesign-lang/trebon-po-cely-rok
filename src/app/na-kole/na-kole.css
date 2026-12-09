@@ -2,6 +2,12 @@
  * Veřejná část Na kole. Kulturní brana.css se nemění.
  * Ladění probarvení a denního závoje je jen v proměnných níže.
  */
+
+/* Nabídka Přidat na plochu je mimo .brana-root. Stejná měď jako kulturní BRÁNA, den i noc. */
+.brana-vyzva-plocha-obal {
+  --brand-accent: #cf9168;
+}
+
 .na-kole-root {
   --na-kole-akcent: #cf9168;
   /* Uložená zeleň. Návrat: --na-kole-znacna: var(--na-kole-zelena); */
