@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { BRANA_SUBDOMENA_HOST, TREBON_PRODUKCNI_URL } from "@/lib/brana/cesty";
+import { jeVerejneOtevreniNaKole } from "@/lib/na-kole/verejne-otevreni";
 
 export const SEO_HOST_WWW = new URL(TREBON_PRODUKCNI_URL).host;
 export const SEO_HOST_BRANA = BRANA_SUBDOMENA_HOST;
@@ -75,8 +76,15 @@ export function urlSitemapProHost(host: string | null | undefined): string[] {
     return [];
   }
   const zaklad = zakladProdukce(druh);
-  const cesty = druh === "brana" ? SEO_CESTY_BRANA : SEO_CESTY_WWW;
+  const cesty =
+    druh === "brana" ? cestyBranyPodleOtevreni() : SEO_CESTY_WWW;
   return cesty.map((cesta) => (cesta === "/" ? `${zaklad}/` : `${zaklad}${cesta}`));
+}
+
+/** Čtyři pohledy NA KOLE vstupují do sitemap až s veřejným otevřením. */
+function cestyBranyPodleOtevreni(): readonly string[] {
+  if (jeVerejneOtevreniNaKole()) return SEO_CESTY_BRANA;
+  return SEO_CESTY_BRANA.filter((cesta) => !cesta.startsWith("/na-kole"));
 }
 
 export function sitemapProHost(

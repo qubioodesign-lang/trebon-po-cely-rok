@@ -4,6 +4,7 @@ import Script from "next/script";
 import "../../brana/brana.css";
 import { BRANA_IKONA_LAUNCHER_URL } from "@/lib/brana/pwa-ikony-url";
 import { jeBranaSubdomenaHost } from "@/lib/brana/cesty";
+import { jeVerejneOtevreniNaKole } from "@/lib/na-kole/verejne-otevreni";
 import { VerejnaInstalaceNaKole } from "./instalace";
 
 const THEME_COLOR = "#FAF8F5";
@@ -34,7 +35,7 @@ export async function generateMetadata(): Promise<Metadata> {
       ],
       apple: BRANA_IKONA_LAUNCHER_URL,
     },
-    robots: ROBOTS_VEREJNYCH_POHLEDU,
+    ...(jeVerejneOtevreniNaKole() ? { robots: ROBOTS_VEREJNYCH_POHLEDU } : {}),
   };
 }
 

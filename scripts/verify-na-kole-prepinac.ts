@@ -70,7 +70,14 @@ stejne("srdce zustava", obrazovka.includes("BranaVztahKTrebone"));
 stejne("kotva rada je pryc", !obrazovka.includes("brana-kotva-blok"));
 
 stejne("obal vychozi zavreno", obal.includes("smerNaKoleOtevreny = false"));
-stejne("hlavni cte testovaci beh", hlavni.includes("jeNaKoleTestovaciBeh()"));
+stejne(
+  "hlavni cte spolecne otevreni",
+  hlavni.includes("smerNaKoleOtevreny={jeVerejneOtevreniNaKole()}"),
+);
+stejne(
+  "otevreni vraci testovaci beh",
+  cist("src/lib/na-kole/verejne-otevreni.ts").includes("return jeNaKoleTestovaciBeh()"),
+);
 stejne("informace prepinac nemaji", !informace.includes("BranaPrepinacCasti"));
 stejne("vzkaz prepinac nema", !vzkaz.includes("BranaPrepinacCasti"));
 

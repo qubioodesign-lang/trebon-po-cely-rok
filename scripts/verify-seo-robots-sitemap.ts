@@ -62,21 +62,79 @@ function robotiZakazuji(cesta: string, host: string): boolean {
   return zakazano;
 }
 
+function vProstredi(
+  prostredi: Record<string, string | undefined>,
+  telo: () => void,
+): void {
+  const puvodni = new Map<string, string | undefined>();
+  for (const klic of Object.keys(prostredi)) {
+    puvodni.set(klic, process.env[klic]);
+    const hodnota = prostredi[klic];
+    if (hodnota === undefined) delete process.env[klic];
+    else process.env[klic] = hodnota;
+  }
+  try {
+    telo();
+  } finally {
+    for (const [klic, hodnota] of puvodni) {
+      if (hodnota === undefined) delete process.env[klic];
+      else process.env[klic] = hodnota;
+    }
+  }
+}
+
 const WWW = `https://${SEO_HOST_WWW}`;
 const BRANA = `https://${SEO_HOST_BRANA}`;
+const absolutni = (cesty: readonly string[]) =>
+  cesty.map((cesta) => (cesta === "/" ? `${BRANA}/` : `${BRANA}${cesta}`));
 
 const sitemapWww = urlSitemapProHost(SEO_HOST_WWW);
-const sitemapBrana = urlSitemapProHost(SEO_HOST_BRANA);
+let sitemapBrana: string[] = [];
+vProstredi({ VERCEL_ENV: undefined, VERCEL_GIT_COMMIT_REF: undefined }, () => {
+  sitemapBrana = urlSitemapProHost(SEO_HOST_BRANA);
+  assert(
+    stejne(sitemapBrana, absolutni(SEO_CESTY_BRANA.slice(0, 6))),
+    "zavřené otevření ponechá v sitemap subdomény jen šest kulturních adres",
+  );
+  assert(
+    !sitemapBrana.some((url) => url.includes("/na-kole")),
+    "zavřená sitemap subdomény nemá pohledy NA KOLE",
+  );
+});
+vProstredi({ VERCEL_ENV: "production", VERCEL_GIT_COMMIT_REF: "main" }, () => {
+  assert(
+    !urlSitemapProHost(SEO_HOST_BRANA).some((url) => url.includes("/na-kole")),
+    "produkční běh má sitemap bez pohledů NA KOLE",
+  );
+});
+vProstredi({ VERCEL_ENV: "preview", VERCEL_GIT_COMMIT_REF: "na-kole-etapa-1" }, () => {
+  assert(
+    stejne(urlSitemapProHost(SEO_HOST_BRANA), absolutni(SEO_CESTY_BRANA)),
+    "otevření zařadí do sitemap subdomény i čtyři pohledy NA KOLE",
+  );
+  assert(
+    stejne(
+      urlSitemapProHost(SEO_HOST_WWW),
+      SEO_CESTY_WWW.map((cesta) => (cesta === "/" ? `${WWW}/` : `${WWW}${cesta}`)),
+    ),
+    "otevření nemění sitemap www",
+  );
+  assert(
+    urlSitemapProHost("trebon-po-cely-rok.vercel.app").length === 0 &&
+      urlSitemapProHost("localhost:3000").length === 0,
+    "otevřený Preview a localhost mají prázdnou sitemap",
+  );
+  const otevrenePreview = robotsProHost("trebon-po-cely-rok.vercel.app");
+  assert(
+    (otevrenePreview.rules as { disallow?: string }).disallow === "/" &&
+      (otevrenePreview.rules as { allow?: string }).allow === undefined &&
+      otevrenePreview.sitemap === undefined,
+    "otevřený Preview má jen Disallow: /",
+  );
+});
 assert(
   stejne(sitemapWww, SEO_CESTY_WWW.map((cesta) => (cesta === "/" ? `${WWW}/` : `${WWW}${cesta}`))),
   "www sitemap má / a /informace",
-);
-assert(
-  stejne(
-    sitemapBrana,
-    SEO_CESTY_BRANA.map((cesta) => (cesta === "/" ? `${BRANA}/` : `${BRANA}${cesta}`)),
-  ),
-  "brana sitemap má šest kulturních cest a čtyři pohledy NA KOLE",
 );
 assert(
   stejne(SEO_CESTY_BRANA.slice(0, 6), [
@@ -268,8 +326,18 @@ for (const [cesta, titulek, canonical] of pohledy) {
   );
 }
 assert(
-  verejne.includes("index: true") && verejne.includes("follow: true"),
-  "veřejné pohledy NA KOLE jsou určené k indexaci",
+  verejne.includes("jeVerejneOtevreniNaKole()") &&
+    verejne.includes("jeBranaSubdomenaHost") &&
+    verejne.includes('manifest: "/brana/manifest.webmanifest"') &&
+    verejne.includes("index: true") &&
+    verejne.includes("follow: true"),
+  "indexace čtyř pohledů je vázaná na veřejné otevření a subdoménu",
+);
+assert(
+  readFileSync(resolve(root, "src/lib/seo-verejne-adresy.ts"), "utf8").includes(
+    "jeVerejneOtevreniNaKole()",
+  ),
+  "sitemap čte společné veřejné otevření",
 );
 assert(rodic.includes("index: false"), "rodič NA KOLE zůstává zavřený");
 assert(admin.includes("index: false"), "administrace NA KOLE zůstává noindex");
