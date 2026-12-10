@@ -8,11 +8,35 @@ import {
   sestavitNaKoleFacebookOdkaz,
 } from "@/lib/na-kole/facebook-nahled";
 
+const NAZEV_DNES = "Na kole dnes – zastávky v okolí Třeboně | BRÁNA";
+const POPIS_DNES =
+  "Kde se dnes můžete zastavit na kole v okolí Třeboně? BRÁNA do Třeboně – trebondnes.cz.";
+const OBRAZEK_BEZNEHO_SDILENI = "https://www.trebonpocelyrok.cz/brana/apple-icon";
+
 const METADATA_DNES: Metadata = {
-  title: { absolute: "Na kole dnes – zastávky v okolí Třeboně | BRÁNA" },
-  description:
-    "Kde se dnes můžete zastavit na kole v okolí Třeboně? BRÁNA do Třeboně – trebondnes.cz.",
+  title: { absolute: NAZEV_DNES },
+  description: POPIS_DNES,
   alternates: { canonical: "https://brana.trebonpocelyrok.cz/na-kole" },
+  openGraph: {
+    title: NAZEV_DNES,
+    description: POPIS_DNES,
+    type: "website",
+    locale: "cs_CZ",
+    images: [
+      {
+        url: OBRAZEK_BEZNEHO_SDILENI,
+        width: 512,
+        height: 512,
+        alt: "BRÁNA do Třeboně",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary",
+    title: NAZEV_DNES,
+    description: POPIS_DNES,
+    images: [OBRAZEK_BEZNEHO_SDILENI],
+  },
 };
 
 /** Platný fbk doplní jen náhled pro Facebook. Pohled stránky zůstává Dnes. */
