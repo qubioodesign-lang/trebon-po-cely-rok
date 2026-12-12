@@ -55,7 +55,11 @@ export async function NaKoleStranka({ pohled, vzhled }: NaKoleStrankaProps) {
       vyber={sestava?.vyber ?? []}
       ostatni={sestava?.ostatni ?? []}
       razeni={razeni}
-      pocetSrdci={textPoctuSrdciNaKole(vztah, jeNaKoleTestovaciBeh())}
+      pocetSrdci={
+        textPoctuSrdciNaKole(vztah, jeNaKoleTestovaciBeh()) === null || vztah.stav !== "ok"
+          ? null
+          : vztah.pocet
+      }
       prolnuti={textProlnutiNaKole(pozvanka?.popis)}
       odkazTrebon={odkazNaTrebonSPolozkou(branaOdkazNaTrebon(host), pozvanka?.id)}
       odkazVzkazu={odkazVzkazu}

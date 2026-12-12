@@ -31,6 +31,7 @@ import {
 } from "@/lib/na-kole/razeni";
 import { NA_KOLE_UVOD_DODATEK, NA_KOLE_UVOD_RADEK } from "@/lib/na-kole/ukazkova-data";
 import { NaKoleRozpoznaniNavstevy } from "./NaKoleRozpoznaniNavstevy";
+import { NaKoleSrdce } from "./NaKoleSrdce";
 import {
   NaKoleIkonaJidlo,
   NaKoleIkonaKava,
@@ -52,7 +53,7 @@ type NaKoleObrazovkaProps = {
   vyber: NaKoleVypisMista[];
   ostatni: NaKoleVypisMista[];
   razeni: NaKoleRazeni;
-  pocetSrdci: string | null;
+  pocetSrdci: number | null;
   prolnuti: string | null;
   odkazTrebon: string;
   odkazVzkazu: string;
@@ -298,27 +299,7 @@ export function NaKoleObrazovka({
           <hr className="na-kole-oddelovac" aria-hidden />
           <p className="na-kole-orientace">
             <span className="na-kole-orientace-den">{orientace}</span>
-            <span className="na-kole-orientace-vztah">
-              <span className="na-kole-orientace-vztah-text">Třeboň v</span>
-              <svg
-                className="na-kole-orientace-srdce"
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-                focusable="false"
-              >
-                <path
-                  d="M12 19.6s-6.6-4.1-6.6-8.2C5.4 8.6 7.2 7 9.1 7c1.2 0 2.2.6 2.9 1.6.7-1 1.7-1.6 2.9-1.6 1.9 0 3.7 1.6 3.7 4.4 0 4.1-6.6 8.2-6.6 8.2z"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.253"
-                  strokeLinejoin="round"
-                  strokeLinecap="round"
-                />
-              </svg>
-              {pocetSrdci ? (
-                <span className="na-kole-orientace-pocet">{pocetSrdci}</span>
-              ) : null}
-            </span>
+            <NaKoleSrdce pocet={pocetSrdci} />
           </p>
         </div>
 

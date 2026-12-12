@@ -31,6 +31,10 @@ import {
 } from "@/lib/na-kole/razeni";
 import { textPoctuSrdciNaKole, textProlnutiNaKole } from "@/lib/na-kole/spolecne-udaje";
 import {
+  pocetPoChybeZapisuSrdce,
+  rozhodnoutKlepnutiSrdce,
+} from "@/lib/na-kole/srdce-klepnuti";
+import {
   NA_KOLE_HLASKA_VEREJNY_NEDOSTUPNY,
   NA_KOLE_HLASKA_VEREJNY_NEPLATNY,
   pocetDnesOtevreno,
@@ -667,7 +671,8 @@ stejne(
     !obrazovka.includes("interniLokalita") &&
     !obrazovka.includes("window.scrollTo") &&
     obrazovka.includes("na-kole-propojeni-znacka") &&
-    obrazovka.includes("na-kole-orientace-srdce") &&
+    obrazovka.includes("<NaKoleSrdce") &&
+    !obrazovka.includes("/api/brana/vztah") &&
     obrazovka.includes("{prolnuti ? <p className=\"na-kole-propojeni-popis\">{prolnuti}</p> : null}") &&
     !obrazovka.includes("NA_KOLE_UKAZKOVE_PROLNUTI") &&
     !obrazovka.includes("NA_KOLE_UKAZKOVY_VZTAH") &&
@@ -753,6 +758,45 @@ stejne(
   true,
 );
 stejne("formát počtu je stejný jako v kulturní BRÁNĚ", spolecne.includes(formatPoctu) && kulturniSrdce.includes(formatPoctu), true);
+
+const srdceZdroj = readFileSync(join(root, "src/components/na-kole/NaKoleSrdce.tsx"), "utf8");
+const prvni = rozhodnoutKlepnutiSrdce(1758, false);
+stejne(
+  "první klepnutí přičte jedničku",
+  prvni.zapis && prvni.pred === 1758 && prvni.zobrazeny === 1759,
+  true,
+);
+stejne(
+  "opakované klepnutí téhož otevření už nezapisuje",
+  rozhodnoutKlepnutiSrdce(1759, true).zapis === false,
+  true,
+);
+stejne(
+  "chyba zápisu vrátí počet před klepnutím",
+  prvni.zapis && pocetPoChybeZapisuSrdce(prvni.pred) === 1758,
+  true,
+);
+stejne(
+  "skrytý počet se nezapíše",
+  rozhodnoutKlepnutiSrdce(null, false).zapis === false,
+  true,
+);
+stejne(
+  "srdíčko NA KOLE používá společné počítadlo a kulturní dech",
+  srdceZdroj.includes("rozhodnoutKlepnutiSrdce") &&
+    srdceZdroj.includes("pocetPoChybeZapisuSrdce") &&
+    srdceZdroj.includes('fetch("/api/brana/vztah", { method: "POST" })') &&
+    srdceZdroj.includes("na-kole-orientace-srdce") &&
+    srdceZdroj.includes("na-kole-srdce-pulz") &&
+    srdceZdroj.includes('aria-label="Třeboň v srdci"') &&
+    !srdceZdroj.includes("pricistVztah") &&
+    !srdceZdroj.includes("analytika") &&
+    !srdceZdroj.includes("zapocitanoRef.current = false") &&
+    styl.includes("na-kole-srdce-dech") &&
+    styl.includes("na-kole-srdce-pulz") &&
+    styl.includes("na-kole-srdce-barva"),
+  true,
+);
 stejne(
   "ukázkové společné údaje jsou pryč",
   !ukazky.includes("NA_KOLE_UKAZKOVY_VZTAH") &&
