@@ -894,7 +894,9 @@ function spolecnyPanel(): void {
     "město posílá společnou návštěvu jen při zapnutém měření",
     hlavni.includes("spolecneOdeslani={jeSpolecneMereniZapnute()}") &&
       hlavni.includes("smerNaKoleOtevreny={jeVerejneOtevreniNaKole()}") &&
-      cist("src/lib/na-kole/verejne-otevreni.ts").includes("return jeNaKoleTestovaciBeh()") &&
+      cist("src/lib/na-kole/verejne-otevreni.ts").includes(
+        "return jeNaKoleTestovaciBeh() || jeNaKoleProdukcniBeh()",
+      ) &&
       !hlavni.includes("na-kole/analytika") &&
       rozpoznaniMesta.includes("spolecneOdeslani = false") &&
       napojeni.includes("spolecneOdeslani = false"),

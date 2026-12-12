@@ -103,8 +103,12 @@ vProstredi({ VERCEL_ENV: undefined, VERCEL_GIT_COMMIT_REF: undefined }, () => {
 });
 vProstredi({ VERCEL_ENV: "production", VERCEL_GIT_COMMIT_REF: "main" }, () => {
   assert(
-    !urlSitemapProHost(SEO_HOST_BRANA).some((url) => url.includes("/na-kole")),
-    "produkční běh má sitemap bez pohledů NA KOLE",
+    stejne(urlSitemapProHost(SEO_HOST_BRANA), absolutni(SEO_CESTY_BRANA)),
+    "produkční běh zařadí do sitemap subdomény i čtyři pohledy NA KOLE",
+  );
+  assert(
+    !urlSitemapProHost(SEO_HOST_WWW).some((url) => url.includes("/na-kole")),
+    "produkční otevření nemění sitemap www",
   );
 });
 vProstredi({ VERCEL_ENV: "preview", VERCEL_GIT_COMMIT_REF: "na-kole-etapa-1" }, () => {

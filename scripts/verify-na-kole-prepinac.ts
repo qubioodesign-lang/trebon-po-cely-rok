@@ -75,8 +75,10 @@ stejne(
   hlavni.includes("smerNaKoleOtevreny={jeVerejneOtevreniNaKole()}"),
 );
 stejne(
-  "otevreni vraci testovaci beh",
-  cist("src/lib/na-kole/verejne-otevreni.ts").includes("return jeNaKoleTestovaciBeh()"),
+  "otevreni vraci produkci i testovaci beh",
+  cist("src/lib/na-kole/verejne-otevreni.ts").includes(
+    "return jeNaKoleTestovaciBeh() || jeNaKoleProdukcniBeh()",
+  ),
 );
 stejne("informace prepinac nemaji", !informace.includes("BranaPrepinacCasti"));
 stejne("vzkaz prepinac nema", !vzkaz.includes("BranaPrepinacCasti"));
