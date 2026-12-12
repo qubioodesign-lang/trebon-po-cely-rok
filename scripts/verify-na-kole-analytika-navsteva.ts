@@ -922,9 +922,9 @@ function spolecnyPanel(): void {
   );
   const zapnuti = cist("src/lib/na-kole/analytika/zapnuti.ts");
   overit(
-    "zkušební den je pevný a produkční datum v příjmu zůstává prázdné",
+    "zkušební den je pevný a produkční zahájení je 12. 12. 2026",
     SPOLECNE_ZKUSEBNI_OD === "2026-12-08" &&
-      SPOLECNE_MERENI_OD === null &&
+      SPOLECNE_MERENI_OD === "2026-12-12" &&
       zapnuti.includes("SPOLECNE_ZKUSEBNI_OD") &&
       zapnuti.includes("SPOLECNE_MERENI_OD !== null") &&
       trasa.includes("hraniceSpolecnehoMereni()") &&
@@ -940,7 +940,7 @@ async function spolecneUlozeni(): Promise<void> {
   const doklad = "abcdef0123456789";
   const klice = kliceSpolecnychUkazatelu();
   const ma = (klic: string) => klice.includes(klic);
-  overit("produkční datum zahájení zůstává prázdné", SPOLECNE_MERENI_OD, null);
+  overit("produkční datum zahájení je 12. 12. 2026", SPOLECNE_MERENI_OD, "2026-12-12");
   overit(
     "společný den umí CELKEM, části a oba přechody",
     ma("celkem") && ma("casti.mesto") && ma("casti.kolo") && ma("prechody.mesto-kolo") && ma("prechody.kolo-mesto"),

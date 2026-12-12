@@ -154,14 +154,14 @@ function rady(): void {
 }
 
 function exportHistorie(): void {
-  overit("produkční zahájení zůstává prázdné", SPOLECNE_MERENI_OD, null);
+  overit("produkční zahájení je 12. 12. 2026", SPOLECNE_MERENI_OD, "2026-12-12");
   const cela = sestavitZalohuZCteni([], TED);
   if (!cela.ok) {
     overit("prázdné čtení se sestaví", false);
     return;
   }
   overit("export je verze 2", cela.zaloha.verzeFormatu, 2);
-  overit("zahájení v exportu zůstává prázdné", cela.zaloha.zahajeniSpolecne, null);
+  overit("zahájení v exportu je 12. 12. 2026", cela.zaloha.zahajeniSpolecne, "2026-12-12");
   overit("nepřipojená kulturní historie se neoznačí za dokument", cela.zaloha.kulturni.stav, "nepripojena");
 
   const dokument = prazdnyDokumentAnalytiky();
@@ -276,9 +276,9 @@ function behZapnuti(): void {
 
     process.env.VERCEL_ENV = "production";
     delete process.env.VERCEL_GIT_COMMIT_REF;
-    overit("produkce s prázdným datem nezapisuje", jeSpolecneMereniZapnute() === false && jeSpolecneCteniPovolene());
-    overit("produkce s prázdným datem nemá hranici", hraniceSpolecnehoMereni(), null);
-    overit("konstanta zahájení zůstala prázdná", SPOLECNE_MERENI_OD, null);
+    overit("produkce se schváleným datem zapisuje", jeSpolecneMereniZapnute() === true && jeSpolecneCteniPovolene());
+    overit("produkce má hranici 12. 12. 2026", hraniceSpolecnehoMereni(), "2026-12-12");
+    overit("konstanta zahájení je 12. 12. 2026", SPOLECNE_MERENI_OD, "2026-12-12");
   } finally {
     obnovit();
   }

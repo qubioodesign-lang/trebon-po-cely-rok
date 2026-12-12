@@ -13,7 +13,7 @@ import {
  * Pražský den zahájení společného produkčního měření.
  * Prázdné, dokud není schválený konkrétní den. Není to začátek každého ukazatele zvlášť.
  */
-export const SPOLECNE_MERENI_OD: string | null = null;
+export const SPOLECNE_MERENI_OD: string | null = "2026-12-12";
 
 export const ANALYTIKA_VERZE = 1;
 
