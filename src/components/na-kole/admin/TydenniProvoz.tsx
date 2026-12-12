@@ -57,7 +57,7 @@ export function TydenniProvoz({
     <>
       {napoveda ? (
         <p className="text-sm text-text-jemny">
-          Od–do je celý interval. Od znamená známý začátek a neznámý konec. Nezjištěno není zavřeno.
+          Od–do je celý interval. Od znamená známý začátek a neznámý konec. Neověřeno není zavřeno.
         </p>
       ) : null}
       <fieldset className="nk-pole-obal">
@@ -77,7 +77,7 @@ export function TydenniProvoz({
             Zavřeno všude
           </button>
           <button type="button" className="nk-tlacitko" onClick={() => vsude("nezjisteno")}>
-            Nezjištěno všude
+            Neověřeno všude
           </button>
         </div>
       </fieldset>
@@ -128,7 +128,7 @@ export function RadekDne({
           <option value="otevreno">Od–do</option>
           <option value="od">Od</option>
           <option value="zavreno">Zavřeno</option>
-          <option value="nezjisteno">Nezjištěno</option>
+          <option value="nezjisteno">Neověřeno</option>
         </select>
       </div>
       {den.stav === "od" ? (

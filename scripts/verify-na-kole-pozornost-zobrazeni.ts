@@ -207,12 +207,12 @@ overit(
   "počet Nezjištěno je u nadpisu, z celého seznamu a i při nule",
   mista.includes("pocetNezjistenoDnes(mista, dnes)") &&
     !mista.includes("pocetNezjistenoDnes(zobrazena") &&
-    mista.includes("Nezjištěno {nezjisteno}") &&
+    mista.includes("Neověřeno {nezjisteno}") &&
     mista.includes("{mista.length}") &&
     !mista.includes("nezjisteno > 0") &&
     !mista.includes("nezjisteno === 0"),
 );
-const nezjisteno = mista.slice(mista.indexOf("Nezjištěno {nezjisteno}") - 180, mista.indexOf("Nezjištěno {nezjisteno}"));
+const nezjisteno = mista.slice(mista.indexOf("Neověřeno {nezjisteno}") - 180, mista.indexOf("Neověřeno {nezjisteno}"));
 overit("počet Nezjištěno není odkaz", !nezjisteno.includes("<Link") && !nezjisteno.includes("<a"));
 overit(
   "návrat z detailu vede na kotvu v pozornosti",

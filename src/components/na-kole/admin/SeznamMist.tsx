@@ -87,7 +87,7 @@ export function SeznamMist({
         <h2 id="na-kole-admin-mista" className="brana-nadpis-sekce">
           Místa
           <span className="ml-2 font-light text-text-jemny">{mista.length}</span>
-          <span className="ml-3 text-xs font-normal text-text-velmiJemny">Nezjištěno {nezjisteno}</span>
+          <span className="ml-3 text-xs font-normal text-text-velmiJemny">Neověřeno {nezjisteno}</span>
         </h2>
         <Link href={noveHref} className="nk-tlacitko">
           Přidat místo

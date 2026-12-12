@@ -377,7 +377,7 @@ const streda = datum(2026, 4, 15);
 stejne("15. dubna 2026 je středa a provoz je Zavřeno", stavDne(jenCtvrtek, streda), ZAVRENO);
 stejne(
   "týdenní pohled Nezjištěno ukáže a dnešní počet ho nebere",
-  radkyPohledu(jenCtvrtek, "tyden", streda).some((radek) => radek.includes("Nezjištěno")) &&
+  radkyPohledu(jenCtvrtek, "tyden", streda).some((radek) => radek.includes("Neověřeno")) &&
     pocetNezjistenoDnes([jenCtvrtek], streda) === 0,
   true,
 );

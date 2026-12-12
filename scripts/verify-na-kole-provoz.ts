@@ -134,7 +134,7 @@ stejne(
 );
 stejne("známý začátek", textStavu({ stav: "od", od: "11:00" }), "Od 11");
 stejne("zavřeno", textStavu(zavreno), "Zavřeno");
-stejne("nezjištěno", textStavu({ stav: "nezjisteno" }), "Nezjištěno");
+stejne("nezjištěno", textStavu({ stav: "nezjisteno" }), "Neověřeno");
 
 stejne("výjimka má přednost", radkyPohledu(hlavni, "dnes", datum(2026, 7, 15)), ["Zavřeno"]);
 stejne("po výjimce sezona", radkyPohledu(hlavni, "dnes", datum(2026, 7, 17)), [`10${POMLCKA}16`]);
@@ -142,7 +142,7 @@ stejne("poslední den sezony", radkyPohledu(hlavni, "dnes", datum(2026, 8, 31)),
 stejne("den po sezoně běžný provoz", radkyPohledu(hlavni, "dnes", datum(2026, 9, 1)), [`8${POMLCKA}20`]);
 stejne("první den platnosti", radkyPohledu(hlavni, "dnes", datum(2026, 1, 1)), [`8${POMLCKA}20`]);
 stejne("poslední den platnosti", radkyPohledu(hlavni, "dnes", datum(2026, 12, 31)), [`8${POMLCKA}20`]);
-stejne("po platnosti nezjištěno", radkyPohledu(hlavni, "dnes", datum(2027, 1, 1)), ["Nezjištěno"]);
+stejne("po platnosti nezjištěno", radkyPohledu(hlavni, "dnes", datum(2027, 1, 1)), ["Neověřeno"]);
 stejne("propadlý termín kontroly nemění provoz", radkyPohledu(hlavni, "tyden", ctvrtek), radkyPohledu(bezKontroly, "tyden", ctvrtek));
 stejne("vánoční výjimka", radkyPohledu(hlavni, "dnes", datum(2026, 12, 24)), ["Zavřeno"]);
 stejne("návrat po výjimce", radkyPohledu(hlavni, "dnes", datum(2026, 12, 27)), [`8${POMLCKA}20`]);

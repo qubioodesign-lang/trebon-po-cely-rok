@@ -274,7 +274,7 @@ export function textRozsahu(od: string, konec: string): string {
 
 export function textDneProPrehled(den: DenFormulare): string {
   if (den.stav === "zavreno") return "zavřeno";
-  if (den.stav === "nezjisteno") return "nezjištěno";
+  if (den.stav === "nezjisteno") return "neověřeno";
   if (den.stav === "od") return den.od.trim() === "" ? "od" : `od ${den.od.trim()}`;
   if (den.intervaly.length !== 1) return den.intervaly.length > 1 ? "více intervalů" : "od–do";
   const prvni = den.intervaly[0];
@@ -284,12 +284,12 @@ export function textDneProPrehled(den: DenFormulare): string {
 
 export function textTydneProPrehled(tyden: TydenFormulare): string {
   const dny = NA_KOLE_DNY.map((den) => textDneProPrehled(tyden[den]));
-  const prvni = dny[0] ?? "nezjištěno";
+  const prvni = dny[0] ?? "neověřeno";
   if (dny.every((text) => text === prvni)) return `Po–Ne ${prvni}`;
   const vsedni = dny.slice(0, 5);
   const vikend = dny.slice(5);
-  const prvniVsedni = vsedni[0] ?? "nezjištěno";
-  const prvniVikend = vikend[0] ?? "nezjištěno";
+  const prvniVsedni = vsedni[0] ?? "neověřeno";
+  const prvniVikend = vikend[0] ?? "neověřeno";
   if (vsedni.every((text) => text === prvniVsedni) && vikend.every((text) => text === prvniVikend)) {
     return `Po–Pá ${prvniVsedni}, So–Ne ${prvniVikend}`;
   }
@@ -364,7 +364,7 @@ function uvodZCesty(cesta: string, obdobi?: ObdobiHlaseni): string {
 
 function textHlaseni(zprava: string, uvod: string): string {
   if (zprava.includes("přes půlnoc")) {
-    return `${uvod} pokračuje provoz po půlnoci a kryje se s dalším dnem. Posuňte začátek dalšího dne, nebo u něj zvolte Zavřeno či Nezjištěno.`;
+    return `${uvod} pokračuje provoz po půlnoci a kryje se s dalším dnem. Posuňte začátek dalšího dne, nebo u něj zvolte Zavřeno či Neověřeno.`;
   }
   if (zprava.includes("překrývají")) {
     return `${uvod} se intervaly překrývají. Upravte je tak, aby se nekryly.`;

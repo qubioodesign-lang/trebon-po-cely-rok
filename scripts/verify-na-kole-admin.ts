@@ -1194,9 +1194,9 @@ overit(
     obsluha.includes("Po–Pá") &&
     obsluha.includes("So–Ne") &&
     obsluha.includes("Zavřeno všude") &&
-    obsluha.includes("Nezjištěno všude") &&
+    obsluha.includes("Neověřeno všude") &&
     obsluha.includes("Další interval") &&
-    obsluha.includes("Nezjištěno není zavřeno") &&
+    obsluha.includes("Neověřeno není zavřeno") &&
     obsluha.includes('inputMode="numeric"') &&
     obsluha.includes("PoleCasu") &&
     !obsluha.includes('type="time"'),

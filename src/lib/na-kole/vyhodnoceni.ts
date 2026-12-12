@@ -102,7 +102,7 @@ export function textStavu(stav: NaKoleStavDne): string {
   }
   if (stav.stav === "od") return `Od ${textHodiny(stav.od)}`;
   if (stav.stav === "zavreno") return "Zavřeno";
-  return "Nezjištěno";
+  return "Neověřeno";
 }
 
 /** Potvrzený začátek provozu v daný den. Včerejší přesah se nepočítá. */
@@ -157,9 +157,9 @@ export function radkyPohledu(
     zkratka: ZKRATKY[indexDneOdPondeli(datum)],
     text: textStavu(stavDne(misto, datum)),
   }));
-  if (pohled === "dnes" || pohled === "zitra") return [radky[0]?.text ?? "Nezjištěno"];
+  if (pohled === "dnes" || pohled === "zitra") return [radky[0]?.text ?? "Neověřeno"];
   const skupiny = sloucit(radky);
-  if (pohled === "tyden" && skupiny.length === 1) return [`Denně ${skupiny[0]?.text ?? "Nezjištěno"}`];
+  if (pohled === "tyden" && skupiny.length === 1) return [`Denně ${skupiny[0]?.text ?? "Neověřeno"}`];
   return skupiny.map(textSkupiny);
 }
 
