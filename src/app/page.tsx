@@ -39,11 +39,12 @@ export async function generateMetadata({
     fbk?: string;
     s?: string;
     v?: string;
+    vlastni?: string;
   }>;
 
 }): Promise<Metadata> {
 
-  const { polozka, nahled, fbtest, fbk, s, v } = await searchParams;
+  const { polozka, nahled, fbtest, fbk, s, v, vlastni } = await searchParams;
 
   const hlavicky = await headers();
 
@@ -59,7 +60,9 @@ export async function generateMetadata({
 
     fbtest,
 
-    { fbk, s, v }
+    { fbk, s, v },
+
+    vlastni
 
   );
 

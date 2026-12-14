@@ -66,6 +66,7 @@ import {
   zkratitUrlProLog,
 } from "@/lib/prolnuti-log";
 import { smazatVzkaz } from "@/lib/vzkaz-treboni";
+import { ulozitTrebonFacebookNahled } from "@/lib/trebon-facebook-nahled";
 
 type AkceVysledek =
   | { uspech: true; novaUrlSouboru?: string; diagProlnuti?: DiagProlnutiNahrani }
@@ -1159,6 +1160,40 @@ export async function smazatVzkazAdmin(id: string): Promise<AkceVysledek> {
     return {
       chyba: error instanceof Error ? error.message : "Chyba při mazání vzkazu",
       diagnoza: admin.diagnoza,
+    };
+  }
+}
+
+export type TrebonFacebookNahledAkceVysledek =
+  | { uspech: true; odkaz: string; nahledUrl: string }
+  | { uspech: false; chyba: string };
+
+/** Uloží vlastní kartu Třeboně. Galerii, rotaci ani výběr 1, 2, 3 nemění. */
+export async function nahratTrebonFacebookNahledAkce(
+  soubor: File,
+): Promise<TrebonFacebookNahledAkceVysledek> {
+  if (!(await jeAdminPrihlasen())) {
+    return { uspech: false, chyba: "Nejste přihlášeni." };
+  }
+
+  if (!(soubor instanceof File)) {
+    return { uspech: false, chyba: "Chybí obrázek. Odkaz nebyl vytvořen." };
+  }
+
+  try {
+    const ulozeno = await ulozitTrebonFacebookNahled(soubor);
+    return {
+      uspech: true,
+      odkaz: ulozeno.odkaz,
+      nahledUrl: ulozeno.nahledUrl,
+    };
+  } catch (error) {
+    const detail = error instanceof Error ? error.message.trim() : "";
+    return {
+      uspech: false,
+      chyba: detail.endsWith("Odkaz nebyl vytvořen.")
+        ? detail
+        : "Obrázek se nepodařilo nahrát. Odkaz nebyl vytvořen.",
     };
   }
 }

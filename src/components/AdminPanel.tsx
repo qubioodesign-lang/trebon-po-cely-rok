@@ -31,6 +31,7 @@ import { AdminSeznamPolozek } from "./admin/AdminSeznamPolozek";
 import { AdminNahledProlnuti } from "./admin/AdminNahledProlnuti";
 import { AdminNahledFotografie } from "./admin/AdminNahledFotografie";
 import { AdminDilna } from "./admin/dilna/AdminDilna";
+import { TrebonAdminFacebook } from "./admin/TrebonAdminFacebook";
 import type { UpravaPolozkyStav } from "./admin/AdminFormularUpravy";
 import { AdminPanelUpravy } from "./admin/AdminPanelUpravy";
 import { AdminAnalyticsDetail } from "./admin/AdminAnalyticsDetail";
@@ -861,7 +862,10 @@ export function AdminPanel({ jePrihlasen, data, chyby }: AdminPanelProps) {
         </div>
 
         {zalozka === "dilna" ? (
-          <AdminDilna />
+          <div className="grid gap-8 md:grid-cols-2 md:items-start">
+            <AdminDilna />
+            <TrebonAdminFacebook />
+          </div>
         ) : (
           <>
         {probihaNahradiFotografii && (

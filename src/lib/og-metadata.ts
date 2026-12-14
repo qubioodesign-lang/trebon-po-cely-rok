@@ -11,6 +11,11 @@ import { ziskatAktivniPolozky, ziskatPolozku } from "@/lib/polozky";
 import { ziskatHlavniSouborPolozky } from "@/lib/polozka-soubory";
 import { SDILENI_TEXT, SDILENI_TITULEK } from "@/lib/sdileni";
 import { sestavitUrlPolozky } from "@/lib/url-polozky";
+import {
+  jeTrebonFacebookVlastni,
+  najitTrebonFacebookNahled,
+  sestavitMetadataVlastnihoFacebookNahledu,
+} from "@/lib/trebon-facebook-nahled";
 
 /** Absolutní URL pro og:image a og:url */
 export function sestavitAbsolutniUrl(cesta: string, zakladUrl: string): string {
@@ -90,7 +95,8 @@ export async function ziskatMetadataGalerie(
   hlavicky: Headers,
   nahledId?: string,
   fbtest?: string,
-  facebookKarta?: { fbk?: string; s?: string; v?: string }
+  facebookKarta?: { fbk?: string; s?: string; v?: string },
+  vlastniNahledId?: string
 ): Promise<Metadata> {
   const zakladUrl = sestavitZakladUrl(hlavicky);
 
@@ -128,6 +134,11 @@ export async function ziskatMetadataGalerie(
     if (karta) return karta;
   }
 
+  if (!polozkaId && !nahledId && fbtest !== "1" && vlastniNahledId) {
+    const vlastni = await metadataVlastnihoNahledu(vlastniNahledId);
+    if (vlastni) return vlastni;
+  }
+
   const polozky = await ziskatAktivniPolozky(oidcZHeaderu);
   if (polozky.length > 0) {
     const prvniUrl = polozky[0].url ?? polozky[0].urls?.[0];
@@ -138,6 +149,21 @@ export async function ziskatMetadataGalerie(
   }
 
   return metadataProObrazek(`${zakladUrl}/apple-icon`, zakladUrl);
+}
+
+/** Vlastní nahraná karta. Čte jen svůj parametr a do galerie nesahá. */
+async function metadataVlastnihoNahledu(
+  id: string
+): Promise<Metadata | null> {
+  if (!jeTrebonFacebookVlastni(id)) return null;
+
+  try {
+    const nahled = await najitTrebonFacebookNahled(id);
+    if (!nahled) return null;
+    return sestavitMetadataVlastnihoFacebookNahledu(id, nahled.url);
+  } catch {
+    return null;
+  }
 }
 
 /** Široká karta jen když adresa pořád ukazuje na uloženou fotografii. */
