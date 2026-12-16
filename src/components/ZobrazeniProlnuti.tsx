@@ -17,6 +17,7 @@ import {
 import { zaznamenatDiag } from "@/lib/diag-inicializace";
 import { PROLNUTI_EASING, PROLNUTI_EASING_FADEOUT_DRUHE } from "@/lib/prolnuti-konstanty";
 import type { ProlnutiCasovaniNastaveni } from "@/lib/prolnuti-casovani";
+import { casNabidkyPredDokoncenimMs } from "@/lib/prolnuti-nabidka-cas";
 import {
   jePlatnyPocetSnimkuProlnuti,
   pocetKrokuProlnuti,
@@ -98,6 +99,7 @@ export function ZobrazeniProlnuti({
     () => new Set()
   );
   const [zobrazitSipku, setZobrazitSipku] = useState(false);
+  const [nabidkaCasna, setNabidkaCasna] = useState(false);
   const [chyba, setChyba] = useState(false);
   const [behProlnuti, setBehProlnuti] = useState(0);
 
@@ -181,6 +183,15 @@ export function ZobrazeniProlnuti({
         });
       });
 
+      const prodlevaDokonceno = prodlevaDoDalsihoKrokuMs(casovani, pocet, krok);
+
+      if (krok === pocetProlnuti - 1) {
+        naplanovat(() => {
+          if (behRef.current !== beh) return;
+          setNabidkaCasna(true);
+        }, casNabidkyPredDokoncenimMs(prodlevaDokonceno));
+      }
+
       naplanovat(() => {
         if (behRef.current !== beh) return;
 
@@ -194,7 +205,7 @@ export function ZobrazeniProlnuti({
           if (behRef.current !== beh) return;
           setZobrazitSipku(true);
         }, casovani.replayZpozdeniMs);
-      }, prodlevaDoDalsihoKrokuMs(casovani, pocet, krok));
+      }, prodlevaDokonceno);
     },
     [casovani, naplanovat, pocet, pocetProlnuti]
   );
@@ -249,6 +260,7 @@ export function ZobrazeniProlnuti({
       probihajiciKrokRef.current = 0;
 
       setZobrazitSipku(false);
+      setNabidkaCasna(false);
       setFaze("cekani");
       vynulovatAktivniFade();
       resetVrstev(pocet);
@@ -289,6 +301,7 @@ export function ZobrazeniProlnuti({
       prolinutiZahajenoRef.current = false;
       probihajiciKrokRef.current = 0;
       setZobrazitSipku(false);
+      setNabidkaCasna(false);
       setFaze("cekani");
       vynulovatAktivniFade();
       setVrstvaOpacity(vytvoritVychoziOpacity(pocet));
@@ -313,12 +326,13 @@ export function ZobrazeniProlnuti({
   useEffect(() => {
     onProlnutiOvladani?.({
       zobrazitSipku,
+      nabidkaCasna,
       prehratZnovu,
       faze,
       behProlnuti,
     });
     return () => onProlnutiOvladani?.(null);
-  }, [onProlnutiOvladani, prehratZnovu, zobrazitSipku, faze, behProlnuti]);
+  }, [onProlnutiOvladani, prehratZnovu, zobrazitSipku, nabidkaCasna, faze, behProlnuti]);
 
   useLayoutEffect(() => {
     setChyba(false);
@@ -330,6 +344,7 @@ export function ZobrazeniProlnuti({
     if (!jeAktivni || !jePlatnyPocetSnimkuProlnuti(pocet)) {
       vycistitCasovace();
       vynulovatAktivniFade();
+      setNabidkaCasna(false);
       return;
     }
 

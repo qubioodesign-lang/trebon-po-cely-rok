@@ -60,6 +60,8 @@ export function SipkaPrehratProlnuti({
 
 export interface ProlnutiOvladani {
   zobrazitSipku: boolean;
+  /** Jen veřejná galerie. Náhled v administraci tento příznak nečte. */
+  nabidkaCasna: boolean;
   prehratZnovu: () => void;
   faze: "cekani" | "prolinuti" | "dokonceno";
   /** Inkrement při startu prolínání A→B – restart animace bodu na lince */

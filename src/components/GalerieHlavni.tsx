@@ -23,6 +23,10 @@ import {
 import { useMetriky } from "@/hooks/useMetriky";
 import { useAnalytics } from "@/hooks/useAnalytics";
 import { useChovaniNavstevnika } from "@/hooks/useChovaniNavstevnika";
+import {
+  maZacitReplay,
+  maZacitSdileniOkamziku,
+} from "@/lib/prolnuti-nabidka-cas";
 import { LinkaPodPopisem } from "./LinkaPodPopisem";
 import {
   maViceRadkuPopisu,
@@ -191,21 +195,23 @@ export function GalerieHlavni({
   aktualniIndexRef.current = aktualniIndex;
 
   const polozkaProSdileni = polozky[aktualniIndex];
+  const nabidkaUzBezi = maZacitSdileniOkamziku(
+    polozkaProSdileni?.typ,
+    prolnutiOvladani
+  );
+  const replayUzBezi = maZacitReplay(prolnutiOvladani);
 
   useEffect(() => {
-    if (
-      polozkaProSdileni?.typ !== "prolnuti" ||
-      prolnutiOvladani?.faze !== "dokonceno"
-    ) {
+    if (polozkaProSdileni?.typ !== "prolnuti" || !nabidkaUzBezi) {
       setSdileniOkamzikuViditelne(false);
       return;
     }
 
     setSdileniOkamzikuViditelne(true);
-  }, [polozkaProSdileni?.id, polozkaProSdileni?.typ, prolnutiOvladani?.faze]);
+  }, [polozkaProSdileni?.id, polozkaProSdileni?.typ, nabidkaUzBezi]);
 
   useEffect(() => {
-    if (!prolnutiOvladani?.zobrazitSipku) {
+    if (!replayUzBezi) {
       setReplayViditelne(false);
       return;
     }
@@ -217,7 +223,7 @@ export function GalerieHlavni({
     return () => {
       window.clearTimeout(id);
     };
-  }, [polozkaProSdileni?.id, prolnutiOvladani?.zobrazitSipku]);
+  }, [polozkaProSdileni?.id, replayUzBezi]);
 
   // Obnovení pozice po návratu (odkaz, systémové Zpět, gesto na iPhonu)
   useEffect(() => {
