@@ -1,39 +1,7 @@
 {
-  "vytvoreno": "2026-12-07T07:55:37.409Z",
+  "vytvoreno": "2026-12-20T06:38:06.676Z",
   "zdrojUrl": "https://www.itrebon.cz/kalendar.html",
   "kandidati": [
-    {
-      "nazev": "Vánoční miniturné XIV. - vystoupení žáků ZUŠ Třeboň",
-      "datumOd": "2026-12-15",
-      "datumDo": "2026-12-15",
-      "cas": "18:00",
-      "mistoNeboTyp": "Divadlo J. K. Tyla",
-      "zdrojIdentita": "itrebon|20931"
-    },
-    {
-      "nazev": "Pohádka tisíce a jedné noci - baletní vystoupení Pražské taneční konzervatoře",
-      "datumOd": "2026-12-16",
-      "datumDo": "2026-12-16",
-      "cas": "19:00",
-      "mistoNeboTyp": "Divadlo J. K. Tyla",
-      "zdrojIdentita": "itrebon|20841"
-    },
-    {
-      "nazev": "Vánoční show Victory dance company",
-      "datumOd": "2026-12-18",
-      "datumDo": "2026-12-18",
-      "cas": "17:00",
-      "mistoNeboTyp": "Divadlo J. K. Tyla",
-      "zdrojIdentita": "itrebon|20935"
-    },
-    {
-      "nazev": "Vánoční hra - loutková pohádka od STLD",
-      "datumOd": "2026-12-19",
-      "datumDo": "2026-12-19",
-      "cas": "15:00",
-      "mistoNeboTyp": "Divadlo J. K. Tyla",
-      "zdrojIdentita": "itrebon|21065"
-    },
     {
       "nazev": "Šplouch - předsilvestr v Divadle :)",
       "datumOd": "2026-12-30",
