@@ -5,6 +5,7 @@ import { CteciStrankaMeziBazinou } from "@/components/CteciStrankaMeziBazinou";
 import {
   CteniMeziBazinouChciSeVracet,
   CteniMeziBazinouSdileni,
+  CteniMeziBazinouZavrit,
   CteniMeziBazinouZpet,
 } from "@/components/CteniMeziBazinouAkce";
 import { ziskatVerejneCteniMeziBazinou } from "@/lib/cteni-mezi-bazinou";
@@ -36,6 +37,7 @@ export default async function StrankaMeziBazinouAKavarnou({
           autorskyText={cteni.autorskyText}
           pouzeNahled={false}
           akceSdileni={<CteniMeziBazinouSdileni polozkaId={cteni.id} />}
+          akceZavrit={<CteniMeziBazinouZavrit polozkaId={cteni.id} />}
           akceChciSeVracet={
             <CteniMeziBazinouChciSeVracet
               polozkaId={cteni.id}

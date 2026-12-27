@@ -54,7 +54,7 @@ export function CteniMeziBazinouSdileni({ polozkaId }: { polozkaId: string }) {
   };
 
   return (
-    <div className="absolute right-3 top-3 text-text-jemny">
+    <div className="absolute left-3 top-3 text-text-jemny">
       <button
         type="button"
         onClick={() => void handleSdilet()}
@@ -65,7 +65,7 @@ export function CteniMeziBazinouSdileni({ polozkaId }: { polozkaId: string }) {
         <IkonaSdileniCteni />
       </button>
       {potvrzeni ? (
-        <p className="pointer-events-none absolute right-0 top-full mt-1 whitespace-nowrap text-right text-[0.625rem] text-text-velmiJemny">
+        <p className="pointer-events-none absolute left-0 top-full mt-1 whitespace-nowrap text-left text-[0.625rem] text-text-velmiJemny">
           {potvrzeni}
         </p>
       ) : null}
@@ -105,6 +105,18 @@ export function CteniMeziBazinouZpet({ polozkaId }: { polozkaId: string }) {
       className="inline-flex min-h-11 min-w-11 items-center justify-center text-sm tracking-wide text-text-velmiJemny"
     >
       Zpět
+    </Link>
+  );
+}
+
+export function CteniMeziBazinouZavrit({ polozkaId }: { polozkaId: string }) {
+  return (
+    <Link
+      href={`/?polozka=${encodeURIComponent(polozkaId)}`}
+      aria-label="Zavřít"
+      className="odkaz-jemny absolute right-3 top-3 inline-flex min-h-11 min-w-11 items-center justify-center"
+    >
+      zavřít
     </Link>
   );
 }

@@ -41,9 +41,10 @@ function IkonaSdileniCteni() {
 
 interface PropsCteciStrankaMeziBazinou {
   autorskyText: string;
-  /** Náhled nechává sdílení, návrat i Chci se vracet jen vizuální. */
+  /** Náhled nechává sdílení, zavření, návrat i Chci se vracet jen vizuální. */
   pouzeNahled?: boolean;
   akceSdileni?: ReactNode;
+  akceZavrit?: ReactNode;
   akceChciSeVracet?: ReactNode;
   akceZpet?: ReactNode;
 }
@@ -56,6 +57,7 @@ export function CteciStrankaMeziBazinou({
   autorskyText,
   pouzeNahled = true,
   akceSdileni,
+  akceZavrit,
   akceChciSeVracet,
   akceZpet,
 }: PropsCteciStrankaMeziBazinou) {
@@ -67,7 +69,7 @@ export function CteciStrankaMeziBazinou({
         <div className="relative flex min-h-full flex-col">
           {nahled || !akceSdileni ? (
             <div
-              className="pointer-events-none absolute right-3 top-3 text-text-jemny"
+              className="pointer-events-none absolute left-3 top-3 text-text-jemny"
               aria-hidden={nahled ? true : undefined}
             >
               <span className="flex h-11 w-11 items-center justify-center">
@@ -76,6 +78,18 @@ export function CteciStrankaMeziBazinou({
             </div>
           ) : (
             akceSdileni
+          )}
+          {nahled || !akceZavrit ? (
+            <div
+              className="pointer-events-none absolute right-3 top-3"
+              aria-hidden={nahled ? true : undefined}
+            >
+              <span className="odkaz-jemny inline-flex min-h-11 min-w-11 items-center justify-center">
+                zavřít
+              </span>
+            </div>
+          ) : (
+            akceZavrit
           )}
 
           <div className="flex flex-1 flex-col px-6 pb-6 pt-14">
