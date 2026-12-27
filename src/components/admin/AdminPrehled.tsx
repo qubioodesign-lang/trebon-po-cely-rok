@@ -97,7 +97,8 @@ export function AdminPrehled({
                   <th className="py-1.5 pr-3 font-light">zobrazení</th>
                   <th className="py-1.5 pr-3 font-light">replay</th>
                   <th className="py-1.5 pr-3 font-light">replay %</th>
-                  <th className="py-1.5 font-light">sdílení</th>
+                  <th className="py-1.5 pr-3 font-light">sdílení</th>
+                  <th className="py-1.5 font-light">Číst dál</th>
                 </tr>
               </thead>
               <tbody>
@@ -135,7 +136,8 @@ export function AdminPrehled({
                       <td className="py-2 pr-3 tabular-nums">
                         {textProcentaReplay(radek.zobrazeni, radek.replay)}
                       </td>
-                      <td className="py-2 tabular-nums">{radek.sdileni}</td>
+                      <td className="py-2 pr-3 tabular-nums">{radek.sdileni}</td>
+                      <td className="py-2 tabular-nums">{radek.cistDal ?? 0}</td>
                     </tr>
                   );
                 })}

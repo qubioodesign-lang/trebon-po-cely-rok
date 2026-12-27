@@ -22,6 +22,8 @@ interface PropsAdminPolePopisu {
   className?: string;
   /** Živý mobilní náhled jen u textu prolnutí. */
   zivyNahledProlnuti?: boolean;
+  /** Volitelná nabídka Číst dál jen v živém náhledu. Editor popisu nemění. */
+  zobrazitCistDal?: boolean;
 }
 
 /**
@@ -35,6 +37,7 @@ export function AdminPolePopisu({
   onChange,
   className = "w-full border border-text-velmiJemny/30 bg-transparent px-3 py-2 text-sm text-text outline-none focus:border-text-jemny/50",
   zivyNahledProlnuti = false,
+  zobrazitCistDal = false,
 }: PropsAdminPolePopisu) {
   const [vnitrni, setVnitrni] = useState(value ?? defaultValue);
   const popis = value !== undefined ? value : vnitrni;
@@ -121,6 +124,14 @@ export function AdminPolePopisu({
             >
               {popis || "\u00a0"}
             </p>
+            {zobrazitCistDal ? (
+              <p className="mt-2 text-center text-sm font-normal tracking-wide text-white">
+                Číst dál{" "}
+                <span aria-hidden="true" className="font-light">
+                  →
+                </span>
+              </p>
+            ) : null}
           </div>
         </div>
       ) : null}

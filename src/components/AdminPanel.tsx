@@ -27,8 +27,10 @@ import { formatovatVelikost } from "@/lib/zaloha/pomocne";
 import { BlokDiagnozy } from "./admin/BlokDiagnozy";
 import { AdminPrehled } from "./admin/AdminPrehled";
 import { AdminMetrikyPoDnech } from "./admin/AdminMetrikyPoDnech";
+import { AdminCistDalPoDnech } from "./admin/AdminCistDalPoDnech";
 import { AdminSeznamPolozek } from "./admin/AdminSeznamPolozek";
 import { AdminNahledProlnuti } from "./admin/AdminNahledProlnuti";
+import { AdminNahledCteni } from "./admin/AdminNahledCteni";
 import { AdminNahledFotografie } from "./admin/AdminNahledFotografie";
 import { AdminDilna } from "./admin/dilna/AdminDilna";
 import { TrebonAdminFacebook } from "./admin/TrebonAdminFacebook";
@@ -80,6 +82,12 @@ function vytvoritPocatecniUpravu(polozka: Polozka): UpravaPolozkyStav {
     popis: polozka.popis,
     datumPorizeni: polozka.datumPorizeni?.slice(0, 10) ?? "",
     aktivni: polozka.aktivni,
+    autorskyText:
+      polozka.typ === "prolnuti" && typeof polozka.autorskyText === "string"
+        ? polozka.autorskyText
+        : "",
+    cistDalAktivni:
+      polozka.typ === "prolnuti" && polozka.cistDalAktivni === true,
   };
 }
 
@@ -112,6 +120,7 @@ export function AdminPanel({ jePrihlasen, data, chyby }: AdminPanelProps) {
     snimek: "A" | "B" | "C";
   } | null>(null);
   const [nahledId, setNahledId] = useState<string | null>(null);
+  const [nahledCteni, setNahledCteni] = useState(false);
   const [zalozka, setZalozka] = useState<"galerie" | "dilna">("galerie");
   const [potvrzeniAkce, setPotvrzeniAkce] = useState("");
   const [potvrzeniUrlSouboru, setPotvrzeniUrlSouboru] = useState<string | null>(
@@ -487,14 +496,22 @@ export function AdminPanel({ jePrihlasen, data, chyby }: AdminPanelProps) {
     setChybaAkce("");
 
     try {
+      const polozka = polozky.find((p) => p.id === id);
       const vysledek = await ulozitUpravyPolozky(id, {
         popis: uprava.popis,
         datumPorizeni: uprava.datumPorizeni || null,
         aktivni: uprava.aktivni,
+        ...(polozka?.typ === "prolnuti"
+          ? {
+              autorskyText: uprava.autorskyText,
+              cistDalAktivni: uprava.cistDalAktivni,
+            }
+          : {}),
       });
       if (zpracovatChybuAkce(vysledek)) {
         setPotvrzeniAkce("Změny položky byly uloženy.");
         setUpravovanyId(null);
+        setNahledCteni(false);
         obnovit();
       }
     } catch (error) {
@@ -788,6 +805,7 @@ export function AdminPanel({ jePrihlasen, data, chyby }: AdminPanelProps) {
 
   const handleZrusitUpravy = () => {
     setUpravovanyId(null);
+    setNahledCteni(false);
   };
 
   const handleZmenaUpravy = (
@@ -953,6 +971,8 @@ export function AdminPanel({ jePrihlasen, data, chyby }: AdminPanelProps) {
 
         <AdminMetrikyPoDnech podklady={data?.metrikyPoDnech} />
 
+        <AdminCistDalPoDnech podklady={data?.cistDalPoDnech} />
+
         <AdminPanelUpravy
           polozka={upravovanaPolozka}
           uprava={upravaPolozky}
@@ -974,6 +994,7 @@ export function AdminPanel({ jePrihlasen, data, chyby }: AdminPanelProps) {
               void handleNahraditSnimekProlnuti(upravovanyId, snimek, soubor);
             }
           }}
+          onNahledCteni={() => setNahledCteni(true)}
         />
 
         <section className="space-y-2 border border-text-velmiJemny/20 p-4">
@@ -1264,9 +1285,21 @@ export function AdminPanel({ jePrihlasen, data, chyby }: AdminPanelProps) {
           <AdminNahledProlnuti
             polozka={polozky.find((polozka) => polozka.id === nahledId)!}
             casovani={data?.prolnutiCasovani ?? PROLNUTI_CASOVANI_VYCHOZI}
+            cistDalAktivni={
+              upravovanyId === nahledId && upravaPolozky
+                ? upravaPolozky.cistDalAktivni
+                : undefined
+            }
             onZavrit={() => setNahledId(null)}
           />
         )}
+
+      {zalozka === "galerie" && nahledCteni && upravaPolozky && (
+        <AdminNahledCteni
+          autorskyText={upravaPolozky.autorskyText}
+          onZavrit={() => setNahledCteni(false)}
+        />
+      )}
 
       {zalozka === "galerie" &&
         nahledId &&

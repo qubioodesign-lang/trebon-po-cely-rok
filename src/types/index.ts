@@ -23,6 +23,10 @@ export interface Polozka {
   datumPublikace: string;
   poradi: number;
   aktivni: boolean;
+  /** Celý autorský text prolnutí. U fotografie se nepoužívá. */
+  autorskyText?: string;
+  /** Nabídka Číst dál. Chybějící hodnota znamená vypnuto. */
+  cistDalAktivni?: boolean;
 }
 
 /** Veřejná reprezentace položky pro frontend */
@@ -34,6 +38,8 @@ export interface PolozkaVerejna {
   /** URL více souborů – prolnutí */
   urls?: string[];
   popis: string;
+  /** Nabídka Číst dál. Chybějící hodnota znamená vypnuto. Celý autorský text se sem neposílá. */
+  cistDalAktivni?: boolean;
 }
 
 /** Souhrn metriky komunity – noví vs. vracející se návštěvníci */
@@ -167,7 +173,40 @@ export interface AnalyticsFotografieRadek {
   zobrazeni: number;
   sdileni: number;
   replay: number;
+  /** Kliknutí na Číst dál. Chybějící starší počítadlo se ukáže jako nula. */
+  cistDal: number;
 }
+
+/** Jeden bod samostatného grafu Číst dál. Null znamená neměřený den, ne nulu. */
+export interface BodCistDalDne {
+  od: string;
+  do: string;
+  rok: number;
+  mesic: number;
+  den: number | null;
+  pocetDnu: number;
+  nedostupnychDnu: number;
+  klikCistDal: number | null;
+}
+
+export interface CistDalDnuSoucty {
+  klikCistDal: number | null;
+}
+
+export interface CistDalDnuObdobiPodklady {
+  obdobi: MetrikyDnuObdobi;
+  rozliseni: "den" | "mesic";
+  /** Pražský den první zaznamenané události Číst dál. Null znamená, že měření ještě nezačalo. */
+  merenoOd: string | null;
+  okno: { od: string; do: string };
+  predchoziOkno: { od: string; do: string } | null;
+  body: BodCistDalDne[];
+  soucty: CistDalDnuSoucty;
+  souctyPredchozi: CistDalDnuSoucty | null;
+  zmenaProcent: CistDalDnuSoucty | null;
+}
+
+export type CistDalPoDnechGrafy = Record<MetrikyDnuObdobi, CistDalDnuObdobiPodklady>;
 
 /** Typy událostí pro měření návratů */
 export type TypUdalostiMetriky =
@@ -182,6 +221,7 @@ export type TypUdalostiMetriky =
   | "klik_pridat_na_plochu"
   | "navsteva_standalone"
   | "replay_prolnuti"
+  | "klik_cist_dal"
   | "odchod_navstevy";
 
 /** Kategorie místa odchodu návštěvníka ze stránky */
@@ -264,6 +304,8 @@ export interface AdminData {
   polozkaPosledniPublikace: Polozka | null;
   /** Denní řady pěti ukazatelů. Chybějící začátek měření není nula. */
   metrikyPoDnech: MetrikyPoDnechGrafy;
+  /** Samostatná denní řada kliknutí na Číst dál. Chybějící začátek měření není nula. */
+  cistDalPoDnech: CistDalPoDnechGrafy;
 }
 
 /** Chyby při načítání jednotlivých částí administrace */

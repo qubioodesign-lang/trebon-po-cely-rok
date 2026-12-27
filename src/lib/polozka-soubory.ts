@@ -97,6 +97,7 @@ export function mapovatPolozkuVerejnou(polozka: Polozka): PolozkaVerejna {
       typ: "prolnuti",
       urls: soubory.map(sestavitUrlPolozky),
       popis: polozka.popis,
+      ...(polozka.cistDalAktivni === true ? { cistDalAktivni: true } : {}),
     };
   }
 

@@ -20,6 +20,7 @@ export interface AnalyticsFotografie {
   zobrazeni: number;
   sdileni: number;
   replay: number;
+  cistDal?: number;
 }
 
 /** Agregovaná analytics v uloziste.json */
@@ -59,6 +60,7 @@ export function prazdnySouhrnAnalytics(): AnalyticsSouhrn {
 
 function normalizovatFotografii(countery: AnalyticsFotografie): AnalyticsFotografie {
   countery.replay ??= 0;
+  countery.cistDal ??= 0;
   return countery;
 }
 
@@ -67,7 +69,7 @@ function zajistitFotografii(
   polozkaId: string
 ): AnalyticsFotografie {
   if (!analytics.fotografie[polozkaId]) {
-    analytics.fotografie[polozkaId] = { zobrazeni: 0, sdileni: 0, replay: 0 };
+    analytics.fotografie[polozkaId] = { zobrazeni: 0, sdileni: 0, replay: 0, cistDal: 0 };
   }
   return normalizovatFotografii(analytics.fotografie[polozkaId]);
 }
@@ -99,6 +101,7 @@ export function zajistitAnalytics(uloziste: UlozisteDat): AnalyticsAgregovane {
   }
   for (const countery of Object.values(uloziste.analyticsAgregovane.fotografie)) {
     countery.replay ??= 0;
+    countery.cistDal ??= 0;
   }
   zajistitZdrojeNavstev(uloziste.analyticsAgregovane);
   zajistitPocitadlaZarizeni(uloziste.analyticsAgregovane);
@@ -139,6 +142,12 @@ export function aplikovatAnalytics(
     case "replay_prolnuti":
       if (payload.polozkaId) {
         zajistitFotografii(analytics, payload.polozkaId).replay += 1;
+      }
+      break;
+    case "klik_cist_dal":
+      if (payload.polozkaId) {
+        const fotografie = zajistitFotografii(analytics, payload.polozkaId);
+        fotografie.cistDal = (fotografie.cistDal ?? 0) + 1;
       }
       break;
   }
@@ -183,6 +192,7 @@ export function ziskatSouhrnAnalytics(
       zobrazeni: countery?.zobrazeni ?? 0,
       sdileni: countery?.sdileni ?? 0,
       replay: countery?.replay ?? 0,
+      cistDal: countery?.cistDal ?? 0,
     };
   });
 

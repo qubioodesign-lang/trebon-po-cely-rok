@@ -29,6 +29,10 @@ import {
 } from "@/lib/prolnuti-nabidka-cas";
 import { LinkaPodPopisem } from "./LinkaPodPopisem";
 import {
+  BlokPopisuCistDalGalerie,
+  maZobrazitCistDalGalerie,
+} from "./OdkazCistDalGalerie";
+import {
   maViceRadkuPopisu,
   stylMobilnihoPopisuProlnuti,
   tridyMobilnihoPopisuProlnuti,
@@ -506,20 +510,31 @@ export function GalerieHlavni({
 
           {/* Popis a odkaz přes fotografií – pouze mobil, nad gradientem (z-20) */}
           <div className="absolute inset-x-0 bottom-0 z-20 flex flex-col items-center px-6 pb-[calc(2.75rem+env(safe-area-inset-bottom,0px))] text-center md:hidden">
-            <p
-              className={
-                aktualniPolozka.typ === "prolnuti"
-                  ? tridyMobilnihoPopisuProlnuti(aktualniPolozka.popis)
-                  : tridyPopisuGalerie(aktualniPolozka.popis, "mobil")
-              }
-              style={
-                aktualniPolozka.typ === "prolnuti"
-                  ? stylMobilnihoPopisuProlnuti(aktualniPolozka.popis)
-                  : undefined
-              }
-            >
-              {aktualniPolozka.popis}
-            </p>
+            {maZobrazitCistDalGalerie(aktualniPolozka) ? (
+              <BlokPopisuCistDalGalerie polozkaId={aktualniPolozka.id}>
+                <p
+                  className={tridyMobilnihoPopisuProlnuti(aktualniPolozka.popis)}
+                  style={stylMobilnihoPopisuProlnuti(aktualniPolozka.popis)}
+                >
+                  {aktualniPolozka.popis}
+                </p>
+              </BlokPopisuCistDalGalerie>
+            ) : (
+              <p
+                className={
+                  aktualniPolozka.typ === "prolnuti"
+                    ? tridyMobilnihoPopisuProlnuti(aktualniPolozka.popis)
+                    : tridyPopisuGalerie(aktualniPolozka.popis, "mobil")
+                }
+                style={
+                  aktualniPolozka.typ === "prolnuti"
+                    ? stylMobilnihoPopisuProlnuti(aktualniPolozka.popis)
+                    : undefined
+                }
+              >
+                {aktualniPolozka.popis}
+              </p>
+            )}
             <div className="relative my-3 flex w-full items-center justify-center">
               {aktualniIndex >= 1 && (
                 <div className="absolute left-[2%] top-1/2 -translate-y-1/2">

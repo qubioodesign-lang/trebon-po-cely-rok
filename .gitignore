@@ -13,6 +13,7 @@
 /data/uloziste.json
 /data/uloziste.json.tmp
 /data/backups/
+/data/izolace/
 /public/uploads/*
 !/public/uploads/.gitkeep
 !/public/uploads/vzorova-fotografie.svg

@@ -24,6 +24,7 @@ import {
   nahraditSouborPolozky,
   nahraditSnimekProlnuti,
   spustitRotaciProlnuti,
+  ulozitAutorskyTextProlnuti,
 } from "@/lib/polozky";
 import { ulozitSoubor, smazatSoubor, overitSouborVerejne } from "@/lib/soubory";
 import { smazatNepouzivaneSoubory } from "@/lib/bezpecne-mazani-souboru";
@@ -695,12 +696,55 @@ export async function zmenitPopisPolozky(
   }
 }
 
+export async function ulozitAutorskyTextProlnutiAdmin(
+  id: string,
+  data: {
+    autorskyText?: string;
+    cistDalAktivni?: boolean;
+  }
+): Promise<AkceVysledek> {
+  const admin = await overitAdmina();
+  if ("chyba" in admin) return { chyba: admin.chyba, diagnoza: admin.diagnoza };
+
+  try {
+    await ulozitAutorskyTextProlnuti(id, data, admin.oidcHeader);
+    await potvrditAUvolnitWeb((uloziste) => {
+      const polozka = uloziste.polozky.find((p) => p.id === id);
+      if (!polozka || polozka.typ !== "prolnuti") return false;
+      if (
+        data.autorskyText !== undefined &&
+        polozka.autorskyText !== data.autorskyText
+      ) {
+        return false;
+      }
+      if (
+        data.cistDalAktivni !== undefined &&
+        polozka.cistDalAktivni !== (data.cistDalAktivni === true)
+      ) {
+        return false;
+      }
+      return true;
+    });
+    return { uspech: true };
+  } catch (error) {
+    return {
+      chyba:
+        error instanceof Error
+          ? error.message
+          : "Chyba při ukládání autorského textu",
+      diagnoza: admin.diagnoza,
+    };
+  }
+}
+
 export async function ulozitUpravyPolozky(
   id: string,
   data: {
     popis: string;
     datumPorizeni: string | null;
     aktivni: boolean;
+    autorskyText?: string;
+    cistDalAktivni?: boolean;
   }
 ): Promise<AkceVysledek> {
   const admin = await overitAdmina();
@@ -712,24 +756,62 @@ export async function ulozitUpravyPolozky(
       return { chyba: "Položka nebyla nalezena", diagnoza: admin.diagnoza };
     }
 
+    const ukladatAutorskyText =
+      polozka.typ === "prolnuti" &&
+      (data.autorskyText !== undefined || data.cistDalAktivni !== undefined);
+    if (
+      polozka.typ !== "prolnuti" &&
+      (data.autorskyText !== undefined || data.cistDalAktivni !== undefined)
+    ) {
+      return {
+        chyba: "Autorský text lze uložit jen u prolnutí",
+        diagnoza: admin.diagnoza,
+      };
+    }
+
     await aktualizovatPolozku(
       id,
       {
         popis: data.popis,
         datumPorizeni: data.datumPorizeni,
         aktivni: data.aktivni,
+        ...(ukladatAutorskyText
+          ? {
+              ...(data.autorskyText !== undefined
+                ? { autorskyText: data.autorskyText }
+                : {}),
+              ...(data.cistDalAktivni !== undefined
+                ? { cistDalAktivni: data.cistDalAktivni === true }
+                : {}),
+            }
+          : {}),
       },
       admin.oidcHeader
     );
 
     await potvrditAUvolnitWeb((uloziste) => {
-      const polozka = uloziste.polozky.find((p) => p.id === id);
-      if (!polozka) return false;
-      return (
-        polozka.popis === data.popis &&
-        polozka.datumPorizeni === data.datumPorizeni &&
-        polozka.aktivni === data.aktivni
-      );
+      const ulozena = uloziste.polozky.find((p) => p.id === id);
+      if (!ulozena) return false;
+      if (
+        ulozena.popis !== data.popis ||
+        ulozena.datumPorizeni !== data.datumPorizeni ||
+        ulozena.aktivni !== data.aktivni
+      ) {
+        return false;
+      }
+      if (
+        data.autorskyText !== undefined &&
+        ulozena.autorskyText !== data.autorskyText
+      ) {
+        return false;
+      }
+      if (
+        data.cistDalAktivni !== undefined &&
+        ulozena.cistDalAktivni !== (data.cistDalAktivni === true)
+      ) {
+        return false;
+      }
+      return true;
     });
 
     return { uspech: true };

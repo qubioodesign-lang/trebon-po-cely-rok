@@ -129,5 +129,18 @@ export function useMetriky() {
     []
   );
 
-  return { odeslat };
+  const odeslatAVypravit = useCallback(
+    (
+      typ: TypUdalostiMetriky,
+      polozkaId?: string,
+      zdroj?: ZdrojNavstevnika,
+      zarizeni?: TypZarizeni
+    ) => {
+      odeslat(typ, polozkaId, zdroj, zarizeni);
+      void odeslatFrontu();
+    },
+    [odeslat]
+  );
+
+  return { odeslat, odeslatAVypravit };
 }

@@ -15,6 +15,10 @@ import {
   sestavitMetrikyPoDnechGrafy,
 } from "./trebon-metriky-dny";
 import {
+  prazdneGrafyCistDalPoDnech,
+  sestavitCistDalPoDnechGrafy,
+} from "./cist-dal-po-dnech";
+import {
   prazdnySouhrnChovaniNavstevniku,
   spocitatSouhrnChovaniNavstevniku,
 } from "./chovani-navstevniku";
@@ -72,6 +76,7 @@ export async function nacistAdminData(): Promise<AdminVysledek> {
   let polozkaPosledniPublikace: AdminVysledek["data"]["polozkaPosledniPublikace"] =
     null;
   let metrikyPoDnech = prazdneGrafyMetrikPoDnech();
+  let cistDalPoDnech = prazdneGrafyCistDalPoDnech();
 
   try {
     const uloziste = await nacistData(oidcHeader);
@@ -92,6 +97,11 @@ export async function nacistAdminData(): Promise<AdminVysledek> {
       metrikyPoDnech = sestavitMetrikyPoDnechGrafy(uloziste.metrikyPoDnech);
     } catch {
       metrikyPoDnech = prazdneGrafyMetrikPoDnech();
+    }
+    try {
+      cistDalPoDnech = sestavitCistDalPoDnechGrafy(uloziste.cistDalPoDnech);
+    } catch {
+      cistDalPoDnech = prazdneGrafyCistDalPoDnech();
     }
     komunita = spocitatSouhrnKomunity(uloziste);
     analytics = ziskatSouhrnAnalytics(uloziste, zakladniPoradi);
@@ -141,6 +151,7 @@ export async function nacistAdminData(): Promise<AdminVysledek> {
       rotaceProlnutiOd,
       polozkaPosledniPublikace,
       metrikyPoDnech,
+      cistDalPoDnech,
     },
     chyby,
   };

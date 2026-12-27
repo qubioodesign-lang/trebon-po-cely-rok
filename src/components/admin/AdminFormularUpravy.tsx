@@ -6,6 +6,8 @@ export interface UpravaPolozkyStav {
   popis: string;
   datumPorizeni: string;
   aktivni: boolean;
+  autorskyText: string;
+  cistDalAktivni: boolean;
 }
 
 interface PropsAdminFormularUpravy {
@@ -17,6 +19,7 @@ interface PropsAdminFormularUpravy {
   onUlozit: () => void;
   onZrusit: () => void;
   onNahraditSnimek: (snimek: "A" | "B" | "C", soubor: File) => void;
+  onNahledCteni: () => void;
 }
 
 function NahraditSnimekProlnuti({
@@ -68,11 +71,21 @@ export function AdminFormularUpravy({
   onUlozit,
   onZrusit,
   onNahraditSnimek,
+  onNahledCteni,
 }: PropsAdminFormularUpravy) {
+  const ulozenyText =
+    polozka.typ === "prolnuti" && typeof polozka.autorskyText === "string"
+      ? polozka.autorskyText
+      : "";
+  const ulozenaNabidka =
+    polozka.typ === "prolnuti" && polozka.cistDalAktivni === true;
   const maZmenu =
     uprava.popis !== polozka.popis ||
     (uprava.datumPorizeni || "") !== (polozka.datumPorizeni?.slice(0, 10) ?? "") ||
-    uprava.aktivni !== polozka.aktivni;
+    uprava.aktivni !== polozka.aktivni ||
+    (polozka.typ === "prolnuti" &&
+      (uprava.autorskyText !== ulozenyText ||
+        uprava.cistDalAktivni !== ulozenaNabidka));
 
   return (
     <div className="space-y-3">
@@ -82,6 +95,9 @@ export function AdminFormularUpravy({
           value={uprava.popis}
           onChange={(popis) => onZmena({ popis })}
           zivyNahledProlnuti={polozka.typ === "prolnuti"}
+          zobrazitCistDal={
+            polozka.typ === "prolnuti" && uprava.cistDalAktivni
+          }
         />
       </label>
 
@@ -104,6 +120,41 @@ export function AdminFormularUpravy({
         />
         viditelné v galerii
       </label>
+
+      {polozka.typ === "prolnuti" && (
+        <div className="space-y-3 rounded border border-text-velmiJemny/15 p-3">
+          <label className="flex items-center gap-2 text-xs text-text-jemny">
+            <input
+              type="checkbox"
+              checked={uprava.cistDalAktivni}
+              onChange={(e) => onZmena({ cistDalAktivni: e.target.checked })}
+              className="h-3.5 w-3.5 accent-text"
+            />
+            Číst dál
+          </label>
+
+          {uprava.cistDalAktivni && (
+            <>
+              <label className="block space-y-1 text-xs text-text-velmiJemny">
+                autorský text
+                <textarea
+                  value={uprava.autorskyText}
+                  onChange={(e) => onZmena({ autorskyText: e.target.value })}
+                  rows={10}
+                  className="min-h-[12rem] w-full resize-y whitespace-pre-wrap break-words border border-text-velmiJemny/30 bg-transparent px-3 py-2 text-sm text-text outline-none focus:border-text-jemny/50"
+                />
+              </label>
+              <button
+                type="button"
+                onClick={onNahledCteni}
+                className="text-xs text-text"
+              >
+                náhled čtecí stránky
+              </button>
+            </>
+          )}
+        </div>
+      )}
 
       {polozka.typ === "prolnuti" && polozka.soubory && (
         <div className="space-y-3 rounded border border-text-velmiJemny/15 p-3">

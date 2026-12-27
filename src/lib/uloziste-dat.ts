@@ -96,6 +96,20 @@ export interface MetrikyPoDnech {
   dny: Record<string, MetrikyDenPoDnech>;
 }
 
+/** Jeden pražský den kliknutí na Číst dál. */
+export interface CistDalDenPoDnech {
+  klikCistDal: number;
+}
+
+/**
+ * Samostatná denní řada Číst dál od první zaznamenané události.
+ * `merenoOd` se nastaví jednou. Dny před ním nejsou měřené.
+ */
+export interface CistDalPoDnech {
+  merenoOd: string;
+  dny: Record<string, CistDalDenPoDnech>;
+}
+
 /** Struktura celého úložiště */
 export interface UlozisteDat {
   polozky: Polozka[];
@@ -123,6 +137,11 @@ export interface UlozisteDat {
    * Chybějící blok znamená, že se ještě neměřilo. Nejsou to celoživotní karty.
    */
   metrikyPoDnech?: MetrikyPoDnech;
+  /**
+   * Denní součty kliknutí na Číst dál od první zaznamenané události.
+   * Chybějící blok znamená, že se ještě neměřilo. Není to řada stávajících grafů.
+   */
+  cistDalPoDnech?: CistDalPoDnech;
   /**
    * Začátek aktuálního 24hodinového okna rotace viditelných prolnutí.
    * Chybí nebo je neplatný = galerie se netočí a pořadí zůstává uložené.

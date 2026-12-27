@@ -302,6 +302,18 @@ export function AdminSeznamPolozek({
 
                       </span>
 
+                      <span className="tabular-nums text-text-velmiJemny">
+
+                        Číst dál{" "}
+
+                        {polozka.typ === "prolnuti"
+
+                          ? (metriky?.cistDal ?? 0)
+
+                          : "—"}
+
+                      </span>
+
                     </div>
 
 

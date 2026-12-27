@@ -14,6 +14,7 @@ interface PropsAdminPanelUpravy {
   onUlozit: () => void;
   onZrusit: () => void;
   onNahraditSnimek: (snimek: "A" | "B" | "C", soubor: File) => void;
+  onNahledCteni: () => void;
 }
 
 export function AdminPanelUpravy({
@@ -25,6 +26,7 @@ export function AdminPanelUpravy({
   onUlozit,
   onZrusit,
   onNahraditSnimek,
+  onNahledCteni,
 }: PropsAdminPanelUpravy) {
   if (!polozka || !uprava) return null;
 
@@ -47,6 +49,7 @@ export function AdminPanelUpravy({
         onUlozit={onUlozit}
         onZrusit={onZrusit}
         onNahraditSnimek={onNahraditSnimek}
+        onNahledCteni={onNahledCteni}
       />
     </section>
   );

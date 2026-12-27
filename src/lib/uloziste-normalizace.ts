@@ -17,6 +17,7 @@ export function normalizovatUloziste(data: UlozisteDat): UlozisteDat {
     verzeUloziste: data.verzeUloziste,
     geografieNavstev: data.geografieNavstev,
     metrikyPoDnech: data.metrikyPoDnech,
+    cistDalPoDnech: data.cistDalPoDnech,
     rotaceProlnutiOd: jePlatnyCasRotaceProlnuti(data.rotaceProlnutiOd)
       ? data.rotaceProlnutiOd.trim()
       : undefined,

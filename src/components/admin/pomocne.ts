@@ -31,7 +31,7 @@ export function soucetSdileni(analytics: AnalyticsSouhrn | null): number {
 export function mapaMetrikPolozek(analytics: AnalyticsSouhrn | null) {
   const mapa = new Map<
     string,
-    { zobrazeni: number; sdileni: number; replay: number }
+    { zobrazeni: number; sdileni: number; replay: number; cistDal: number }
   >();
   if (!analytics) return mapa;
   for (const radek of analytics.fotografie) {
@@ -39,6 +39,7 @@ export function mapaMetrikPolozek(analytics: AnalyticsSouhrn | null) {
       zobrazeni: radek.zobrazeni,
       sdileni: radek.sdileni,
       replay: radek.replay,
+      cistDal: radek.cistDal ?? 0,
     });
   }
   return mapa;

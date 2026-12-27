@@ -16,6 +16,7 @@ import {
 interface PropsAdminNahledProlnuti {
   polozka: Polozka;
   casovani: ProlnutiCasovaniNastaveni;
+  cistDalAktivni?: boolean;
   onZavrit: () => void;
 }
 
@@ -33,8 +34,11 @@ const MERITKO = `min(1, calc((100vw - 2rem) / ${REFERENCNI_SIRKA_NAHLEDU_PX}px),
 export function AdminNahledProlnuti({
   polozka,
   casovani,
+  cistDalAktivni,
   onZavrit,
 }: PropsAdminNahledProlnuti) {
+  const ukazatCistDal =
+    cistDalAktivni ?? (polozka.typ === "prolnuti" && polozka.cistDalAktivni === true);
   const [ovladani, setOvladani] = useState<ProlnutiOvladani | null>(null);
   const startRef = useRef<string | null>(null);
   const verejna = mapovatPolozkuVerejnou(polozka);
@@ -126,6 +130,14 @@ export function AdminNahledProlnuti({
               >
                 {verejna.popis}
               </p>
+              {ukazatCistDal ? (
+                <p className="mt-2 text-center text-sm font-normal tracking-wide text-white">
+                  Číst dál{" "}
+                  <span aria-hidden="true" className="font-light">
+                    →
+                  </span>
+                </p>
+              ) : null}
             </div>
           </div>
         </div>

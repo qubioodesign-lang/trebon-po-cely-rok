@@ -31,6 +31,7 @@ import {
   type StavRotacePolozek,
 } from "./rotace-prolnuti";
 import type { UlozisteDat } from "./uloziste-dat";
+import { lzeUlozitAutorskyText } from "./autorsky-text-prolnuti";
 
 function zapsatStavRotace(uloziste: UlozisteDat, stav: StavRotacePolozek): void {
   uloziste.polozky = stav.polozky;
@@ -280,6 +281,8 @@ export async function aktualizovatPolozku(
     popis?: string;
     datumPorizeni?: string | null;
     aktivni?: boolean;
+    autorskyText?: string;
+    cistDalAktivni?: boolean;
   },
   oidcZHeaderu?: string | null
 ): Promise<void> {
@@ -289,13 +292,39 @@ export async function aktualizovatPolozku(
         uloziste.polozky,
         uloziste.rotaceProlnutiOd,
         id,
-        data,
+        {
+          popis: data.popis,
+          datumPorizeni: data.datumPorizeni,
+          aktivni: data.aktivni,
+        },
         Date.now()
       );
       if (!stav) {
         throw new Error("Položka nebyla nalezena");
       }
       zapsatStavRotace(uloziste, stav);
+
+      if (
+        data.autorskyText !== undefined ||
+        data.cistDalAktivni !== undefined
+      ) {
+        const polozka = uloziste.polozky.find((p) => p.id === id);
+        if (!polozka) {
+          throw new Error("Položka nebyla nalezena");
+        }
+        if (!lzeUlozitAutorskyText(polozka)) {
+          throw new Error("Autorský text lze uložit jen u prolnutí");
+        }
+        if (data.autorskyText !== undefined) {
+          if (typeof data.autorskyText !== "string") {
+            throw new Error("Autorský text musí být text");
+          }
+          polozka.autorskyText = data.autorskyText;
+        }
+        if (data.cistDalAktivni !== undefined) {
+          polozka.cistDalAktivni = data.cistDalAktivni === true;
+        }
+      }
     },
     oidcZHeaderu,
     {
@@ -312,6 +341,18 @@ export async function aktualizovatPolozku(
           return false;
         }
         if (data.aktivni !== undefined && polozka.aktivni !== data.aktivni) {
+          return false;
+        }
+        if (
+          data.autorskyText !== undefined &&
+          polozka.autorskyText !== data.autorskyText
+        ) {
+          return false;
+        }
+        if (
+          data.cistDalAktivni !== undefined &&
+          polozka.cistDalAktivni !== (data.cistDalAktivni === true)
+        ) {
           return false;
         }
         return true;
@@ -374,6 +415,60 @@ export async function nahraditSnimekProlnuti(
   );
 
   return nahrazena;
+}
+
+/**
+ * Uloží autorský text a příznak Číst dál u konkrétního prolnutí.
+ * Vypnutí nabídky text nemaže. Krátký popis se nepřebírá.
+ */
+export async function ulozitAutorskyTextProlnuti(
+  id: string,
+  data: {
+    autorskyText?: string;
+    cistDalAktivni?: boolean;
+  },
+  oidcZHeaderu?: string | null
+): Promise<void> {
+  await upravitData(
+    (uloziste) => {
+      const polozka = uloziste.polozky.find((p) => p.id === id);
+      if (!polozka) {
+        throw new Error("Položka nebyla nalezena");
+      }
+      if (!lzeUlozitAutorskyText(polozka)) {
+        throw new Error("Autorský text lze uložit jen u prolnutí");
+      }
+      if (data.autorskyText !== undefined) {
+        if (typeof data.autorskyText !== "string") {
+          throw new Error("Autorský text musí být text");
+        }
+        polozka.autorskyText = data.autorskyText;
+      }
+      if (data.cistDalAktivni !== undefined) {
+        polozka.cistDalAktivni = data.cistDalAktivni === true;
+      }
+    },
+    oidcZHeaderu,
+    {
+      overitPoUlozeni: (uloziste) => {
+        const polozka = uloziste.polozky.find((p) => p.id === id);
+        if (!polozka || polozka.typ !== "prolnuti") return false;
+        if (
+          data.autorskyText !== undefined &&
+          polozka.autorskyText !== data.autorskyText
+        ) {
+          return false;
+        }
+        if (
+          data.cistDalAktivni !== undefined &&
+          polozka.cistDalAktivni !== (data.cistDalAktivni === true)
+        ) {
+          return false;
+        }
+        return true;
+      },
+    }
+  );
 }
 
 /** Přepne viditelnost položky */

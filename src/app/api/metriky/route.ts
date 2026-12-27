@@ -23,6 +23,7 @@ const POVOLENE_TYPY: TypUdalostiMetriky[] = [
   "klik_pridat_na_plochu",
   "navsteva_standalone",
   "replay_prolnuti",
+  "klik_cist_dal",
   "odchod_navstevy",
 ];
 
@@ -43,6 +44,10 @@ function jePlatnaUdalost(payload: PayloadMetriky): boolean {
       payload.delkaMs <= 3_600_000 &&
       jePlatnyOdchod(payload.odchod)
     );
+  }
+
+  if (payload.typ === "klik_cist_dal") {
+    return typeof payload.polozkaId === "string" && payload.polozkaId.trim() !== "";
   }
 
   return true;

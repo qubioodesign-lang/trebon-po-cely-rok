@@ -6,6 +6,10 @@ import {
 } from "@/lib/popis-radky";
 import { GalerieKritickyCss } from "./GalerieKritickyCss";
 import { LinkaPodPopisem } from "./LinkaPodPopisem";
+import {
+  BlokPopisuCistDalGalerie,
+  maZobrazitCistDalGalerie,
+} from "./OdkazCistDalGalerie";
 import { OdkazInformace } from "./OdkazInformace";
 import { OdkazNaBranu } from "./OdkazNaBranu";
 import { ZobrazeniPolozkyServer } from "./ZobrazeniPolozkyServer";
@@ -138,20 +142,31 @@ export function GaleriePocatecniServer({
             </div>
 
             <div className="absolute inset-x-0 bottom-0 z-20 flex flex-col items-center px-6 pb-[calc(2.75rem+env(safe-area-inset-bottom,0px))] text-center md:hidden">
-              <p
-                className={
-                  polozka.typ === "prolnuti"
-                    ? tridyMobilnihoPopisuProlnuti(polozka.popis)
-                    : tridyPopisuGalerie(polozka.popis, "mobil")
-                }
-                style={
-                  polozka.typ === "prolnuti"
-                    ? stylMobilnihoPopisuProlnuti(polozka.popis)
-                    : undefined
-                }
-              >
-                {polozka.popis}
-              </p>
+              {maZobrazitCistDalGalerie(polozka) ? (
+                <BlokPopisuCistDalGalerie polozkaId={polozka.id}>
+                  <p
+                    className={tridyMobilnihoPopisuProlnuti(polozka.popis)}
+                    style={stylMobilnihoPopisuProlnuti(polozka.popis)}
+                  >
+                    {polozka.popis}
+                  </p>
+                </BlokPopisuCistDalGalerie>
+              ) : (
+                <p
+                  className={
+                    polozka.typ === "prolnuti"
+                      ? tridyMobilnihoPopisuProlnuti(polozka.popis)
+                      : tridyPopisuGalerie(polozka.popis, "mobil")
+                  }
+                  style={
+                    polozka.typ === "prolnuti"
+                      ? stylMobilnihoPopisuProlnuti(polozka.popis)
+                      : undefined
+                  }
+                >
+                  {polozka.popis}
+                </p>
+              )}
               <div className="relative my-3 flex w-full items-center justify-center">
                 {aktualniIndex >= 1 && (
                   <div className="absolute left-[2%] top-1/2 -translate-y-1/2" aria-hidden="true">

@@ -28,6 +28,7 @@ import type { PushOdber } from "./uloziste-dat";
 import { aplikovatAnalyticsBatch } from "./analytics";
 import { aplikovatKomunitaNavstevu } from "./komunita";
 import { pricistSledovanouMetrikuDne } from "./trebon-metriky-dny";
+import { pricistKlikCistDalDne } from "./cist-dal-po-dnech";
 import { aplikovatOdchodNavstevy } from "./chovani-navstevniku";
 import { nacistData, upravitData } from "./uloziste-dat";
 
@@ -462,6 +463,7 @@ export function aplikovatMetriky(
     if (udalost.typ !== "navsteva") {
       pricistSledovanouMetrikuDne(uloziste, udalost, casDavky, uzZapocteniLide);
     }
+    pricistKlikCistDalDne(uloziste, udalost, casDavky);
     aplikovatMetriku(agregovane, udalost);
     if (udalost.typ === "navsteva" && oblast) {
       pricistGeografiiNavstevy(uloziste, oblast, casDavky);
