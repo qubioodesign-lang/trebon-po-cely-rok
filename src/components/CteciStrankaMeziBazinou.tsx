@@ -1,13 +1,21 @@
 import type { ReactNode } from "react";
 
 /** Schválené znění záhlaví čtecí stránky. Zalamuje se podle šířky displeje. */
-export const CTENI_NADPIS = "Mezi bažinou a kavárnou";
+export const CTENI_NADPIS = "mezi bažinou a kavárnou";
 
 export const CTENI_PREDSTAVENi = [
-  "Kdysi jsem se do Třeboně jen občas vracel, dnes tu žiji.",
-  "Mezi bažinou a kavárnou, mezi touláním krajinou a návraty do města.",
-  "Poznávám Třeboň v čase letního ruchu i v měsících, kdy se všechno trochu ztiší.",
+  ["Před časem jsem se do Třeboně", "jen občas vracel, dnes už tu žiji."],
+  ["Mezi bažinou a kavárnou,", "mezi touláním krajinou a návraty do města."],
+  [
+    "Poznávám Třeboň v čase letního ruchu",
+    "i v měsících, kdy se všechno úplně ztiší.",
+  ],
 ] as const;
+
+/** Zachová členění uloženého textu a jen zobrazení odstavců. */
+function odstavceAutorskehoTextu(text: string): string[] {
+  return text.split("\n\n");
+}
 
 function IkonaSdileniCteni() {
   return (
@@ -74,27 +82,36 @@ export function CteciStrankaMeziBazinou({
             {CTENI_NADPIS}
           </h1>
           <div className="mt-4 space-y-0 text-[0.7rem] font-light leading-snug text-text-jemny">
-            {CTENI_PREDSTAVENi.map((veta) => (
-              <p key={veta}>{veta}</p>
+            {CTENI_PREDSTAVENi.map(([zacatek, pokracovani]) => (
+              <p key={zacatek}>
+                <span className="block">{zacatek}</span>
+                <span className="block">{pokracovani}</span>
+              </p>
             ))}
           </div>
         </header>
 
-        <div className="mx-auto mt-8 max-w-sm whitespace-pre-wrap break-words text-left text-[0.9375rem] font-normal leading-relaxed text-text">
-          {autorskyText}
+        <div className="mx-auto mt-8 flex max-w-sm flex-col gap-[1.14rem] text-left text-[0.9375rem] font-normal leading-relaxed text-text">
+          {odstavceAutorskehoTextu(autorskyText).map((odstavec, poradi) => (
+            <p key={poradi} className="whitespace-pre-wrap break-words">
+              {odstavec}
+            </p>
+          ))}
         </div>
       </div>
 
       <div className="flex flex-col items-center gap-2 px-6 pb-6 pt-2 text-center">
         {nahled || !akceChciSeVracet ? (
-          <span className="text-sm tracking-wide text-text-jemny">
+          <span className="inline-flex min-h-11 min-w-11 items-center justify-center text-sm tracking-wide text-text-jemny">
             Chci se vracet
           </span>
         ) : (
           akceChciSeVracet
         )}
         {nahled || !akceZpet ? (
-          <span className="text-sm tracking-wide text-text-velmiJemny">Zpět</span>
+          <span className="inline-flex min-h-11 min-w-11 items-center justify-center text-sm tracking-wide text-text-velmiJemny">
+            Zpět
+          </span>
         ) : (
           akceZpet
         )}

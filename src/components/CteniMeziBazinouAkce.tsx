@@ -91,7 +91,7 @@ export function CteniMeziBazinouChciSeVracet({
         oznacitZonuChciSeVracet();
         odeslat("klik_chci_se_vracet");
       }}
-      className="text-sm tracking-wide text-text-jemny"
+      className="inline-flex min-h-11 min-w-11 items-center justify-center text-sm tracking-wide text-text-jemny"
     >
       Chci se vracet
     </Link>
@@ -102,7 +102,7 @@ export function CteniMeziBazinouZpet({ polozkaId }: { polozkaId: string }) {
   return (
     <Link
       href={`/?polozka=${encodeURIComponent(polozkaId)}`}
-      className="text-sm tracking-wide text-text-velmiJemny"
+      className="inline-flex min-h-11 min-w-11 items-center justify-center text-sm tracking-wide text-text-velmiJemny"
     >
       Zpět
     </Link>

@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import Link from "next/link";
 import { useMetriky } from "@/hooks/useMetriky";
 
 interface PropsBlokPopisuCistDalGalerie {
@@ -20,7 +21,7 @@ export function BlokPopisuCistDalGalerie({
   const { odeslatAVypravit } = useMetriky();
 
   return (
-    <a
+    <Link
       href={`/mezi-bazinou-a-kavarnou?polozka=${encodeURIComponent(polozkaId)}`}
       className="flex flex-col items-center text-center no-underline"
       onClick={() => {
@@ -34,6 +35,6 @@ export function BlokPopisuCistDalGalerie({
           →
         </span>
       </span>
-    </a>
+    </Link>
   );
 }
