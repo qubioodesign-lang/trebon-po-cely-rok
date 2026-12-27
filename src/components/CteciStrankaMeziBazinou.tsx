@@ -63,58 +63,62 @@ export function CteciStrankaMeziBazinou({
 
   return (
     <div className="relative flex h-full w-full flex-col bg-krem text-text">
-      {nahled || !akceSdileni ? (
-        <div
-          className="pointer-events-none absolute right-3 top-3 text-text-jemny"
-          aria-hidden={nahled ? true : undefined}
-        >
-          <span className="flex h-11 w-11 items-center justify-center">
-            <IkonaSdileniCteni />
-          </span>
-        </div>
-      ) : (
-        akceSdileni
-      )}
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="relative flex min-h-full flex-col">
+          {nahled || !akceSdileni ? (
+            <div
+              className="pointer-events-none absolute right-3 top-3 text-text-jemny"
+              aria-hidden={nahled ? true : undefined}
+            >
+              <span className="flex h-11 w-11 items-center justify-center">
+                <IkonaSdileniCteni />
+              </span>
+            </div>
+          ) : (
+            akceSdileni
+          )}
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6 pt-14">
-        <header className="mx-auto max-w-sm text-center">
-          <h1 className="text-[0.9375rem] font-normal tracking-tight text-text">
-            {CTENI_NADPIS}
-          </h1>
-          <div className="mt-4 space-y-0 text-[0.7rem] font-light leading-snug text-text-jemny">
-            {CTENI_PREDSTAVENi.map(([zacatek, pokracovani]) => (
-              <p key={zacatek}>
-                <span className="block">{zacatek}</span>
-                <span className="block">{pokracovani}</span>
-              </p>
-            ))}
+          <div className="flex flex-1 flex-col px-6 pb-6 pt-14">
+            <header className="mx-auto max-w-sm text-center">
+              <h1 className="text-[0.9375rem] font-normal tracking-tight text-text">
+                {CTENI_NADPIS}
+              </h1>
+              <div className="mt-4 space-y-0 text-[0.7rem] font-light leading-snug text-text-jemny">
+                {CTENI_PREDSTAVENi.map(([zacatek, pokracovani]) => (
+                  <p key={zacatek}>
+                    <span className="block">{zacatek}</span>
+                    <span className="block">{pokracovani}</span>
+                  </p>
+                ))}
+              </div>
+            </header>
+
+            <div className="mx-auto mt-8 flex max-w-sm flex-col gap-[1.14rem] text-left text-[0.9375rem] font-normal leading-relaxed text-text">
+              {odstavceAutorskehoTextu(autorskyText).map((odstavec, poradi) => (
+                <p key={poradi} className="whitespace-pre-wrap break-words">
+                  {odstavec}
+                </p>
+              ))}
+            </div>
           </div>
-        </header>
 
-        <div className="mx-auto mt-8 flex max-w-sm flex-col gap-[1.14rem] text-left text-[0.9375rem] font-normal leading-relaxed text-text">
-          {odstavceAutorskehoTextu(autorskyText).map((odstavec, poradi) => (
-            <p key={poradi} className="whitespace-pre-wrap break-words">
-              {odstavec}
-            </p>
-          ))}
+          <div className="flex flex-col items-center gap-2 px-6 pb-6 pt-2 text-center">
+            {nahled || !akceChciSeVracet ? (
+              <span className="inline-flex min-h-11 min-w-11 items-center justify-center text-sm tracking-wide text-text-jemny">
+                Chci se vracet
+              </span>
+            ) : (
+              akceChciSeVracet
+            )}
+            {nahled || !akceZpet ? (
+              <span className="inline-flex min-h-11 min-w-11 items-center justify-center text-sm tracking-wide text-text-velmiJemny">
+                Zpět
+              </span>
+            ) : (
+              akceZpet
+            )}
+          </div>
         </div>
-      </div>
-
-      <div className="flex flex-col items-center gap-2 px-6 pb-6 pt-2 text-center">
-        {nahled || !akceChciSeVracet ? (
-          <span className="inline-flex min-h-11 min-w-11 items-center justify-center text-sm tracking-wide text-text-jemny">
-            Chci se vracet
-          </span>
-        ) : (
-          akceChciSeVracet
-        )}
-        {nahled || !akceZpet ? (
-          <span className="inline-flex min-h-11 min-w-11 items-center justify-center text-sm tracking-wide text-text-velmiJemny">
-            Zpět
-          </span>
-        ) : (
-          akceZpet
-        )}
       </div>
     </div>
   );
