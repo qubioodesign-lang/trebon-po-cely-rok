@@ -63,7 +63,7 @@ export function CteciStrankaMeziBazinou({
 
   return (
     <div className="relative flex h-full w-full flex-col bg-krem text-text">
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-none">
         <div className="relative flex min-h-full flex-col">
           {nahled || !akceSdileni ? (
             <div
